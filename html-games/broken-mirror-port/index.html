@@ -54,7 +54,7 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <link rel="stylesheet" href="mars-docking-contact.css?v=mars-contact-motion-4">
 <link rel="stylesheet" href="mars-upgrades.css?v=simple-mars-3-equipment-visible-4-inline-tiers-3-materials-review-2-resource-clarity-1-tier-bars-stats-3-open-stats-1">
 <link rel="stylesheet" href="mars-upgrade-shop.css?v=scrolling-shop-2-weapon-grades-1-fleet-inventory-2">
-<link rel="stylesheet" href="mars-upgrade-effects.css?v=installation-2-scrolling-shop-2-weapon-grades-1-fleet-inventory-2">
+<link rel="stylesheet" href="mars-upgrade-effects.css?v=installation-2-scrolling-shop-2-weapon-grades-1-fleet-inventory-2-release-checks-1">
 <link rel="stylesheet" href="mars-technology.css?v=1-compact-rows-3-fixed-card-1">
 <link rel="stylesheet" href="ship-loot-ui.css?v=dot-loot-1-inventory-loot-4-loot-inventory-pages-3-loot-compact-1">
 <link rel="stylesheet" href="opening-cinematic.css?v=campaign-20261025-1-film-refresh-1">
@@ -62,7 +62,7 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <link rel="stylesheet" href="map-controller.css?v=cinematic-map-1-black-pc-1">
 <link rel="stylesheet" href="../flashtrek-broken-mirror/ship-construction.css?v=1">
 <link rel="stylesheet" href="shipyard-progression.css?v=starter-fit-1-no-build-preview-1-fixed-order-2">
-<link rel="stylesheet" href="fleet-inventory.css?v=fleet-inventory-1-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2">
+<link rel="stylesheet" href="fleet-inventory.css?v=fleet-inventory-1-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-release-checks-1">
 </head>
 <body>
 <svg class="hud-filter" aria-hidden="true"><defs><filter id="vexed-hud-shadow-lift" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="0.86" offset="0"/><feFuncG type="gamma" amplitude="1" exponent="0.86" offset="0"/><feFuncB type="gamma" amplitude="1" exponent="0.86" offset="0"/></feComponentTransfer></filter></defs></svg>
@@ -182,7 +182,7 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="../flashtrek-broken-mirror/target-frame.js?v=shared-target-frame-1"></script>
 <script src="effect-visibility.js?v=fleet-foundation-1"></script>
 <script src="ore-sprite-cache.js?v=ore-culling-1"></script>
-<script src="weapon-rules.js?v=launch-velocity-3-projectile-flight-1-manual-fire-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2"></script>
+<script src="weapon-rules.js?v=launch-velocity-3-projectile-flight-1-manual-fire-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2-release-checks-1"></script>
 <script src="combat-shots.js?v=opening-isolation-20261026-1-game-sounds-1-system-defence-2-projectile-flight-1-manual-fire-1-quiet-local-dev-1-mvam-1-weapon-mounts-2-projectile-tail-1-mvam-robust-2-fleet-combat-flight-2-reduced-dev-traffic-1"></script>
 <script src="../flashtrek-broken-mirror/shield-flash.js?v=pooled-surfaces-1"></script>
 <script src="../flashtrek-broken-mirror/cthia-destruction.js?v=campaign-20261025-1"></script>
@@ -192,13 +192,13 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="../flashtrek-broken-mirror/shield-gpu-live.js?v=lamp-gpu-1"></script>
 <script src="ship-systems.js?v=halka-lore-3-device-condition-1-stutter-2-engine-slowdown-1-hull-thrusters-1-critical-manual-flight-1-system-defence-2-plasma-vortices-1-quiet-local-dev-1-shared-snapshot-1-lag-removal-1-turbulent-current-2-physical-mvam-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2"></script>
 <script src="faction-standing.js?v=shared-colors-1-dev-neighborhood-1-system-defence-2-dev-diplomacy-1"></script>
-<script src="faction-defence.js?v=system-defence-2-military-pursuit-2-ferengi-response-2-plasma-vortices-1-inventory-loot-4-mvam-1-fleet-orders-2-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2"></script>
+<script src="faction-defence.js?v=system-defence-2-military-pursuit-2-ferengi-response-2-plasma-vortices-1-inventory-loot-4-mvam-1-fleet-orders-2-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2-release-checks-1"></script>
 <script src="port-docking.js?v=civilian-access-1-stutter-2"></script>
 <script src="sol-economy.js?v=unified-equipment-1-seamless-warp-1-interstellar-1-freight-distance-2-freight-permits-1-plasma-vortices-1-dot-loot-1"></script>
 <script src="civilian-combat-ai.js?v=unified-equipment-1-system-defence-2-military-pursuit-2-lag-removal-1-fleet-combat-flight-2"></script>
 <script src="civilian-traffic.js?v=travel-corridors-1-quiet-flight-1-npc-warp-2-animated-federation-1-federation-npcs-2-system-defence-2-military-pursuit-2-faction-fleets-1-orion-fleet-2-plasma-vortices-1-quiet-local-dev-1-asteroid-gas-1-lag-removal-1-inventory-loot-4-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2-reduced-dev-traffic-1"></script>
 <script src="fleet-missions.js?v=fleet-orders-2-fleet-inventory-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-fleet-combat-flight-2"></script>
-<script src="npc-lives.js?v=free-flight-activity-2-stutter-2-warp-charge-1-npc-warp-1-federation-npcs-2-interstellar-1-federation-expansion-1-freight-distance-2-freight-permits-1-system-defence-2-military-pursuit-2-faction-fleets-1-ferengi-response-2-badlands-1-orion-fleet-2-dot-loot-1-badlands-casualties-2-fleet-orders-2-npc-mvam-3-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1"></script>
+<script src="npc-lives.js?v=free-flight-activity-2-stutter-2-warp-charge-1-npc-warp-1-federation-npcs-2-interstellar-1-federation-expansion-1-freight-distance-2-freight-permits-1-system-defence-2-military-pursuit-2-faction-fleets-1-ferengi-response-2-badlands-1-orion-fleet-2-dot-loot-1-badlands-casualties-2-fleet-orders-2-npc-mvam-3-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-release-checks-1"></script>
 <script src="../flashtrek-broken-mirror/repair-hull-work.js?v=fleet-repairs-2"></script>
 <script src="ship-repair-sites.js?v=fleet-repairs-2-expanded-hulls-1"></script>
 <script src="ship-repairs.js?v=shield-maintenance-1-device-condition-1-activity-1-warp-charge-1-hull-recovery-1-medical-distress-1-critical-manual-flight-1-quiet-local-dev-1-dot-loot-1-mvam-survival-1-interstellar-distress-2-fleet-inventory-2"></script>
@@ -244,7 +244,7 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="reincarnation.js?v=safe-timeline-2"></script>
 <script src="player-destruction.js?v=player-destruction-faction-4-safe-timeline-2"></script>
 <script src="ship-looting.js?v=dot-loot-1-inventory-loot-4-weapon-grades-1-fleet-orders-2"></script>
-<script src="ship-loot-ui.js?v=dot-loot-1-inventory-loot-4-publish-regressions-1-weapon-grades-1-loot-inventory-pages-3-loot-compact-1"></script>
+<script src="ship-loot-ui.js?v=dot-loot-1-inventory-loot-4-publish-regressions-1-weapon-grades-1-loot-inventory-pages-3-loot-compact-1-release-checks-1"></script>
 <link rel="stylesheet" href="prometheus-mvam.css?v=mvam-1">
 <script src="prometheus-tactics.js?v=squadron-2-npc-mvam-3"></script>
 <script src="prometheus-effects.js?v=mvam-blue-flames-1-physical-mvam-1-mvam-survival-1-coupling-jets-2-npc-mvam-3"></script>

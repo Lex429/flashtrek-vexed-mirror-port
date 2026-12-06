@@ -116,8 +116,36 @@
     "run": "python tests/browser-beam-targeting.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches",
-    "run": "python tests/browser-weapon-mounts.py"
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (1/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 0 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (2/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 1 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (3/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 2 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (4/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 3 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (5/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 4 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (6/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 5 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (7/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 6 --shards 8"
+  },
+  {
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (8/8)",
+    "run": "python tests/browser-weapon-mounts.py --shard 7 --shards 8"
   },
   {
     "name": "Newborn projectile tails stay ahead of the launch plane in GPU and Canvas",

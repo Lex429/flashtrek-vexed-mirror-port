@@ -131,7 +131,8 @@ test('a Badlands rescue uses normal DOT supplies and physically returns survivor
  Object.assign(s,{system:73,x:target.x-250,y:target.y,landed:false});const start=copy(f.lives.galaxyPosition(s,target)),spent=s.shipRepairs.ledger.consumed;
  for(let i=0;i<2400&&target.phase==='disabled';i++)f.step(.25);
  assert.notEqual(target.phase,'disabled');assert.equal(target.hull,w.nativeShipDefinitions.forEntity(s,target).hull);assert.ok(s.shipRepairs.ledger.consumed>spent);
- for(let i=0;i<800&&!target.journey;i++)f.step(.25);
+ // Recovery creates the return before another access audit or save can run.
+ assert.ok(target.journey,'A repaired casualty immediately retains its physical return');
  assert.ok(target.journey);assert.ok(w.nativeCivilianAccess.inhabited(s,target.journey.destination));assert.equal(target.journey.origin,73);
  assert.deepEqual(copy(target.journey.galaxyFrom),start);assert.equal(s.civilianTraffic.life.markets['73:0'],undefined);
  const saved=copy(s),g=await setup(saved,{badlands:true}),after=g.lives.find(g.state,target.id);

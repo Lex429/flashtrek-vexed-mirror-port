@@ -80,6 +80,7 @@ try:
           s.shipyardDock={version:1,station:nativeMarsShipyard.definitionFor(s).id,system:1,phase:'docked',plan};nativeShipyardServices.select();
         }''')
         yard_offer=page.evaluate('nativeShipThrusters.quote(__thrusterState)')
+        page.locator('[data-tech-mode="list"]').click()
         page.locator('[data-upgrade-card="thrusters"] .mars-shop-buy').click()
         station=page.evaluate('({level:nativeShipThrusters.level(__thrusterState),credits:__thrusterState.latinum,saved:nativeSaveStorage.read("normal").shipThrusters.level})')
         assert station['level']==station['saved']==2 and station['credits']==port['credits']-yard_offer['price'],station

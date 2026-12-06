@@ -1,10 +1,17 @@
 """Full-roster weapon outlets: actual aligned artwork, owned launches and Canvas pixels."""
-import base64,functools,http.server,json,os,threading
+import argparse,base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'test-results/weapon-mounts';OUT.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--shard',type=int,default=0)
+parser.add_argument('--shards',type=int,default=1)
+args=parser.parse_args()
+if not 0<=args.shard<args.shards:parser.error('The shard must be between zero and shards - 1.')
+OUT=ROOT/'test-results/weapon-mounts'
+if args.shards>1:OUT=OUT/f'shard-{args.shard}'
+OUT.mkdir(parents=True,exist_ok=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
@@ -80,19 +87,27 @@ SETUP=r'''async()=>{
 }'''
 try:
     with sync_playwright() as p:
-        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-        ids=page.evaluate(SETUP);assert len(ids)>=89
+        channel=os.environ.get('BROWSER_CHANNEL','msedge')
+        def open_browser():
+            browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
+            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
+            return browser,page,page.evaluate(SETUP)
+        browser,page,roster=open_browser();assert len(roster)>=89
+        ids=[id for index,id in enumerate(roster) if index%args.shards==args.shard]
         gallery=[]
         for index,id in enumerate(ids):
+            # Release decoded full-size damage plates and native Canvas memory
+            # between bounded groups while retaining every hull's pixel checks.
+            if index and index%4==0:
+                browser.close();browser,page,reloaded_roster=open_browser();assert reloaded_roster==roster
             result=page.evaluate('id=>__weaponMounts.inspect(id)',id);rows.append(result['report']);gallery.append(result['png'])
             if len(gallery)==24 or index==len(ids)-1:
                 png=page.evaluate('''async images=>{const c=document.createElement('canvas');c.width=1440;c.height=Math.ceil(images.length/6)*280;const g=c.getContext('2d');for(const [i,png]of images.entries()){const image=new Image();image.src='data:image/png;base64,'+png;await image.decode();g.drawImage(image,i%6*240,Math.floor(i/6)*280);}return c.toDataURL().split(',')[1];}''',gallery)
                 (OUT/f'firing-{index//24+1}.png').write_bytes(base64.b64decode(png));gallery=[]
             (OUT/'browser-progress.json').write_text(json.dumps(rows,indent=2),encoding='utf8');print(f'checked {index+1}/{len(ids)}: {id}',flush=True)
         assert not errors and not failed,(errors,failed)
-        report={'passed':True,'hulls':len(rows),'alignedDamageFrames':sum(len(r['stages']) for r in rows),'launches':sum(r['launches'] for r in rows),'visibleShots':sum(r['visibleShots'] for r in rows),'rows':rows,'javascriptErrors':errors,'failedRequests':failed}
+        report={'passed':True,'shard':args.shard,'shards':args.shards,'rosterHulls':len(roster),'hulls':len(rows),'alignedDamageFrames':sum(len(r['stages']) for r in rows),'launches':sum(r['launches'] for r in rows),'visibleShots':sum(r['visibleShots'] for r in rows),'rows':rows,'javascriptErrors':errors,'failedRequests':failed}
         (OUT/'browser-report.json').write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps({k:v for k,v in report.items() if k!='rows'}));browser.close()
 except Exception:
     if 'page' in locals():

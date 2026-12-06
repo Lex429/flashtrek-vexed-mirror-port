@@ -49,8 +49,9 @@ try:
    window.__ramSection=()=>{
     const s=__robust,e=s.prometheus.sections.find(e=>e.hull>0);if(!e)throw Error('No returning hull to collide');
     const d=nativeShipDefinitions.describe(s,e,{category:'prometheus'}),rammer=nativeNpcLives.find(s,__warIds[1]),other=nativeShipDefinitions.describe(s,rammer,{category:'civilian'});
-    nativeShipMotion.stop(rammer);Object.assign(rammer,{system:s.system,x:e.x+(d.hullRadii.rx+other.hullRadii.rx)*.6,y:e.y,previousX:e.x+100,previousY:e.y,vx:-220,vy:0,speed:220,heading:Math.PI,phase:'cruise'});
-    nativeShipSystems.refreshShip(s,rammer,'civilian');return {id:e.id,at:nativeSimulation.seconds(s)};
+    const offset=Math.max(1,Math.min(d.hullRadii.rx,d.hullRadii.ry,other.hullRadii.rx,other.hullRadii.ry)*.25);
+    nativeShipSystems.applyContact(s,other,{x:e.x+offset,y:e.y,heading:Math.PI,angularVelocity:0,vx:-220,vy:0});rammer.previousX=rammer.x;rammer.previousY=rammer.y;
+    return {id:e.id,at:nativeSimulation.seconds(s)};
    };
    window.__rockSection=()=>{
     const s=__robust,e=s.prometheus.sections.find(e=>e.hull>0),d=nativeShipDefinitions.describe(s,e,{category:'prometheus'}),rock=nativeSolAsteroids.forSystem(s.system)[0];

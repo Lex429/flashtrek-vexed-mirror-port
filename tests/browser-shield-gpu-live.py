@@ -69,7 +69,7 @@ try:
         # The shared overlay continues painting running lamps after shields expire.
         assert page.evaluate('vexedShieldGPU.canvas.hidden||vexedShieldGPU.snapshot().shipLamps.lastInstances>0')
         page.set_viewport_size({'width': 1024, 'height': 768})
-        page.evaluate('__shieldFrame(performance.now())')
+        page.wait_for_function('()=>{__shieldFrame(performance.now());return vexedShieldGPU.canvas.width===space.width&&vexedShieldGPU.canvas.height===space.height;}')
         assert page.evaluate('vexedShieldGPU.canvas.width===space.width&&vexedShieldGPU.canvas.height===space.height')
         page.evaluate('window.__previousGPU=vexedShieldGPU;window.__loseGPU=vexedShieldGPU.renderer.gl.getExtension("WEBGL_lose_context");__loseGPU.loseContext()')
         page.wait_for_function('() => !vexedShieldGPU.available', polling=100)

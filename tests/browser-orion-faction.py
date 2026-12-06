@@ -50,8 +50,11 @@ try:
   for ship_type in [449,446,447,448]:
    setup=page.evaluate('''({saved,type})=>{
     if(!nativeSaveStorage.write(JSON.parse(saved)).ok)throw Error('Fixture save failed');resumeNativeGame('dev');const s=nativeNpcDev.getState();
-    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===45&&e.shipType===type&&e.system===2&&!e.journey&&e.hull>0&&nativeFactionDefence.region(s,e)===2);
+    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===45&&e.shipType===type&&e.hull>0&&!e.interstellarDistress);
     if(!e)throw Error('Orion has no local '+type+' hull');
+    nativeNpcLives.interrupt(s,e,'Controlled Orion response fixture');nativePortDocking.release(s,e);
+    for(const key of ['localLeg','journey','dockingMove','dockIntent','navigationRequest'])delete e[key];
+    Object.assign(e,{system:2,factionDutySystem:2,x:1300,y:1200,phase:'holding',nextActionAt:1e9});nativeShipMotion.stop(e);nativeNpcLives.refreshLocation(s,e);nativeShipSystems.refreshShip(s,e,'civilian');
     const guards=s.civilianTraffic.ships.filter(e=>e.ownerGovernmentId===45&&e.role==='patrol'&&e.system===2&&!e.journey&&e.hull>0);
     if(guards.length<nativeFactionFleets.defenderTarget(s,2))throw Error('All Orion patrols left their home system');
     nativeNpcDev.visit(e.id);const target=nativeShipSystems.resolve(s,e.id);nativeShipMotion.stop(s);

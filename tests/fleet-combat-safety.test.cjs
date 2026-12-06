@@ -1,5 +1,16 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {fixture}=require('./npc-economy-fixture.cjs');
+test('isolated scenes read fleet ownership without starting a galaxy simulation',()=>{
+ const window={nativeNpcLives:{ready:()=>false,find(){throw Error('Ownership lookup initialized NPC lives');}}};
+ vm.runInNewContext(fs.readFileSync('html-games/broken-mirror-port/weapon-rules.js','utf8'),{window});
+ const scene={system:2,shipType:7,hull:50},saved=JSON.stringify(scene);
+ assert.equal(window.nativeWeaponRules.playerOwned(scene,{id:82}),false);
+ assert.equal(JSON.stringify(scene),saved);
+ const sparse={civilianTraffic:{ships:[{id:42,playerOwned:true}]}};
+ const before=JSON.stringify(sparse);
+ assert.equal(window.nativeWeaponRules.playerOwned(sparse,{id:'prometheus:npc:42:top'}),true);
+ assert.equal(JSON.stringify(sparse),before);
+});
 async function setup(saved){
  const f=await fixture({saved,full:false,economic:false,traffic:true}),{state:s,window:w}=f;
  vm.runInContext(fs.readFileSync('html-games/broken-mirror-port/fleet-missions.js','utf8'),f.context);

@@ -36,8 +36,9 @@ try:
           window.__distressSimulation=nativeSimulation;
           window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
           const s=JSON.parse(JSON.stringify(nativeNpcDev.getState()));
-          const medic=s.civilianTraffic.ships.find(e=>e.shipType===58&&!e.scriptedDemo&&!e.journey&&e.task?.kind!=='medical');
+          const medic=s.civilianTraffic.ships.find(e=>e.shipType===58&&!e.scriptedDemo&&!e.journey&&!nativeShipRepairs.missionFor(s,nativeShipRepairs.ref('civilian',e))&&e.repairBay.slots.filter(d=>d.hull>0&&d.phase==='stowed').length===6);
           if(!medic)throw Error('No existing available medical crew');
+          nativeNpcLives.interrupt(s,medic,'Player distress fixture');delete medic.task;medic.phase='holding';s.shipRepairs.calls=[];
           Object.assign(s,{devMode:false,shipType:7,system:medic.system,localBody:medic.system===1?3:0,
             x:4e6,y:4e6,angle:0,speed:0,vx:0,vy:0,hull:35,shields:50,phase:'flight',landed:false,
             localCruise:null,arrivalApproach:null,manualTargetSystem:0,deuranium:2,repairDroneMode:'manual'});
@@ -106,9 +107,15 @@ try:
         page.evaluate("""id=>{
           const s=__distressState,medic=s.civilianTraffic.ships.find(e=>e.id===id),p=s.system===1?vexedSolFlight.shipPosition(s):s;
           nativeNpcLives.interrupt(s,medic,'Browser medical response fixture');
-          Object.assign(medic,{x:p.x+320,y:p.y,heading:Math.PI,phase:'cruise',repairDeuranium:100});
-          delete medic.localLeg;delete medic.journey;nativeShipMotion.stop(medic);
-          nativeShipSystems.refreshShip(s,medic,'civilian');nativeShipRepairs.invalidateMembership(s);
+          delete medic.task;s.shipRepairs.calls=s.shipRepairs.calls.filter(c=>c.target.category==='player');
+          Object.assign(medic,{system:s.system,phase:'cruise',repairDeuranium:100});
+          for(const key of ['localLeg','lifeLeg','journey','dockingMove','navigationRequest'])delete medic[key];nativeShipMotion.stop(medic);
+          nativeNpcLives.invalidateMembership(s);nativeNpcLives.refreshLocation(s,medic);
+          const call=s.shipRepairs.calls.find(c=>c.target.category==='player'),goal=nativeShipRepairs.rendezvous(s,call,medic),bay=nativeShipRepairs.bayGeometry(nativeShipDefinitions.describe(s,medic,{category:'civilian'}));
+          // Keep the stationary fixture's launch corridor facing the casualty;
+          // navigation around a carrier is covered by the DOT flight suites.
+          const heading=Math.PI-Math.atan2(bay.localExit.y,bay.localExit.x)-Math.PI/2;
+          nativeShipSystems.applyContact(s,nativeShipDefinitions.describe(s,medic,{category:'civilian'}),{...goal,heading,angularVelocity:0,vx:0,vy:0});nativeShipRepairs.invalidateMembership(s);
           window.nativeSimulation=__distressSimulation;nativeSimulationHost.checkpoint();
         }""", medic_id)
         page.wait_for_function("()=>__distressState.shipRepairs.calls.find(c=>c.target.category==='player'&&c.playerRequested)?.status==='servicing'", timeout=90000)
@@ -118,7 +125,11 @@ try:
           return {call:c.status,carrier:m?.carrier.id,drones:m?.drones.length};
         }""")
         assert response['drones'] == 6 and response['carrier'] in before['fleet'], response
-        page.wait_for_function("()=>__distressState.shipRepairs.calls.find(c=>c.target.category==='player'&&c.playerRequested)?.status==='completed'", timeout=90000)
+        try:
+            page.wait_for_function("()=>__distressState.shipRepairs.calls.find(c=>c.target.category==='player'&&c.playerRequested)?.status==='completed'", timeout=90000)
+        except Exception:
+            print(json.dumps(page.evaluate('''id=>({clock:nativeSimulation.seconds(__distressState),debt:__distressState.shipSimulation.schedule.pendingSeconds,hull:__distressState.hull,calls:__distressState.shipRepairs.calls.filter(c=>c.target.category==='player'),missions:__distressState.shipRepairs.missions.filter(m=>m.target.category==='player'),medic:nativeNpcLives.find(__distressState,id)})''',medic_id)),flush=True)
+            raise
         page.evaluate('()=>{window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();}')
         after = page.evaluate("""()=>{
           const s=__distressState;return {hull:s.hull,phase:s.phase,material:s.deuranium,money:s.latinum,

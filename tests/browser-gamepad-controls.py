@@ -32,7 +32,7 @@ try:
             connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};
           Object.defineProperty(navigator,'getGamepads',{value:()=>{__padPolls++;return __padConnected?[null,__pad]:[];}});
         })();""")
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
 
         def polls(count=3):
@@ -151,7 +151,7 @@ try:
           s.civilianTraffic.ships=[0,1].map(i=>({...JSON.parse(JSON.stringify(__padTemplate)),id:98701+i,name:'Pad target '+i,
             system:2,phase:'cruise',scriptedDemo:'gamepad',x:s.x+220+i*80,y:s.y+i*30,speed:0,hull:100000,shields:100000,
             localLeg:null,journey:null,combatAI:null,retaliationTargetId:null}));
-          nativeCivilianTraffic.clearTarget();nativeSolEconomy.clearTarget();nativeAsteroidCombat.deselect();nativeShipSystems.invalidate(s);
+          nativeCivilianTraffic.clearTarget();nativeSolEconomy.clearTarget();nativeAsteroidCombat.deselect();nativeNpcLives.invalidateMembership(s);nativeShipSystems.invalidate(s);
         }""")
         button(6, 1)
         first = page.evaluate('nativeCivilianTraffic.target(__padState)?.id')

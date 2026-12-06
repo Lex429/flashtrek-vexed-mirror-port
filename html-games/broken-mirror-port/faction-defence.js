@@ -20,9 +20,9 @@
   }
   function resolve(state,id){
     if(id==='player')return state.hull>0&&!state.landed?window.nativeShipDefinitions.describe(state):null;
-    const tug=String(id).startsWith('tug:'),entity=tug?window.nativeSolEconomy?.find?.(state,Number(String(id).slice(4))):window.nativeNpcLives?.find?.(state,id);
+    const lives=window.nativeNpcLives,ready=lives?.ready?.(state),tug=String(id).startsWith('tug:'),entity=tug?state.solEconomy?.freighters?.find(e=>Number(e.id)===Number(String(id).slice(4))):ready?lives.find(state,id):state.civilianTraffic?.ships?.find(e=>String(e.id)===String(id));
     if(!entity||entity.hull<=0||entity.journey||['destroyed','disabled','warp','arriving'].includes(entity.phase))return null;
-    const pose=window.nativeNpcLives?.pose?.(state,entity)||entity;
+    const pose=ready?lives.pose(state,entity):entity;
     return {...window.nativeShipDefinitions.describe(state,entity,{category:tug?'tug':'civilian'}),...pose};
   }
   function sourceId(impact={}){

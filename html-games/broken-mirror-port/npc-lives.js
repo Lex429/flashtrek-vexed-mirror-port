@@ -1204,7 +1204,12 @@
       }else schedule(state,ship,at+.01);
       return true;
     }
-    delete ship.combatInterruption;interrupt(state,ship,reason,at);schedule(state,ship,at+.01);return true;
+    delete ship.combatInterruption;interrupt(state,ship,reason,at);
+    // Recovered crews outside inhabited space must retain a physical return
+    // journey immediately, including before the next access audit or save.
+    if(!inhabited(state,ship.system))returnToBase(state,ship,ship.operatingBase,at);
+    else schedule(state,ship,at+.01);
+    return true;
   }
   function returnPaidRepair(state,ship,at){
     const recovery=ship.combatReturn,berth=docking().request(state,ship,ship.system,recovery.port);

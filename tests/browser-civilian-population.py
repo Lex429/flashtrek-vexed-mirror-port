@@ -70,6 +70,12 @@ def main():
             # nearest available crew may be visiting from another regional base.
             report['medicalResponse']=page.evaluate('''()=>{
               const s=nativeNpcDev.getState(),ship=s.civilianTraffic.ships.find(e=>e.populationVersion===1&&e.system===1&&!e.journey&&e.hull>0&&e.phase!=='disabled'),ref=nativeShipRepairs.ref('civilian',ship);
+              // Isolate this regional dispatch from the separate full-world
+              // interstellar rescue regression, using an existing intact medic.
+              const medic=s.civilianTraffic.ships.find(e=>e.shipType===58&&!e.journey&&!e.scriptedDemo&&!nativeShipRepairs.missionFor(s,nativeShipRepairs.ref('civilian',e))&&e.repairBay.slots.some(d=>d.hull>0&&d.phase==='stowed'));
+              if(!medic)throw Error('No intact regional medical fixture crew');
+              nativeNpcLives.interrupt(s,medic,'Regional response fixture');delete medic.task;medic.phase='holding';
+              nativeShipRepairs.initialize(s).calls=[];nativeNpcLives.refreshLocation(s,medic);nativeShipRepairs.invalidateMembership(s);
               nativeNpcLives.interrupt(s,ship,'disabled');ship.hull=nativeShipDefinitions.forEntity(s,ship,{category:'civilian'}).hull*.1;ship.shields=0;ship.repairDeuranium=0;
               for(const dot of ship.repairBay.slots){dot.phase='destroyed';dot.hull=0;}
               nativeShipRepairs.observe(s,ship,'civilian');nativeShipSystems.refreshShip(s,ship,'civilian');
