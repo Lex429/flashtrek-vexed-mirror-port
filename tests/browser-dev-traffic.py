@@ -1,4 +1,5 @@
 """Ordinary Dev starts, retirement of saved test scenes, and traffic overrides."""
+from browser_fixture_support import use_legacy_dev_fixture
 import json,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -7,7 +8,7 @@ OUT=ROOT/'test-results/dev-traffic';OUT.mkdir(parents=True,exist_ok=True)
 report={'passed':False,'errors':[]}
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1366,'height':850})
   page.on('pageerror',lambda e:report['errors'].append(str(e)))
   url='http://127.0.0.1:7790/html-games/broken-mirror-port/index.html'

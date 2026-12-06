@@ -1,4 +1,5 @@
 """Saved player distress controls, real medical response, and responsive layout."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -26,6 +27,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')

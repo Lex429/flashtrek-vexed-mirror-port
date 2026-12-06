@@ -4,6 +4,7 @@ The controlled fixture reuses the existing civilian #2, equipment and real Sol
 inventories. It removes unrelated ships only for exact transaction assertions;
 browser-npc-performance.py separately measures the unchanged full population.
 """
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -92,6 +93,7 @@ def main():
         with sync_playwright() as playwright:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=playwright.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            use_legacy_dev_fixture(browser)
             # This suite deliberately freezes RAF for exact saved-life samples;
             # reduced motion lets Continue activate without a cinematic RAF.
             page=browser.new_page(viewport={'width':1280,'height':850},reduced_motion='reduce')

@@ -1,4 +1,5 @@
 """Actual cruise controls, manual detours, durable cancellation and body warp."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -9,7 +10,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[];failed=[];report={}
 try:
     with sync_playwright() as p:
-        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
+        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda error:errors.append(str(error)));page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.locator('[data-menu="dev"]').click(timeout=90000)
         page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)

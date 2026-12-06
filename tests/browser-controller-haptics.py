@@ -1,4 +1,5 @@
 """Real shared damage to browser actuator requests, including pause/settings gates."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -24,6 +25,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.add_init_script("""(()=>{

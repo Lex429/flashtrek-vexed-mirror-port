@@ -1,4 +1,5 @@
 """Fixed Earth ship ordering, separate information/queue windows and paid orders."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools, http.server, json, os, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,7 +12,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 threading.Thread(target=server.serve_forever,daemon=True).start();errors=[]
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce');page.set_default_timeout(30000)
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)

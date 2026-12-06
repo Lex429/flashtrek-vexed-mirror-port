@@ -3,6 +3,7 @@
 Sequential variants reuse the exact seed and viewport; these headless samples
 are not foreground monitor refresh qualification. Set WARP_PACING_LABEL.
 """
+from browser_fixture_support import use_legacy_dev_fixture
 import functools,hashlib,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -14,7 +15,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[];failed=[]
 try:
     with sync_playwright() as p:
-        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
+        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
         baseline={}
         if os.environ.get('WARP_PACING_SOURCE')=='before':
             for name in ['native-game.js','warp-transition.js','warp-transition.css','world-bootstrap.js','world-bootstrap-worker.js','system-streaming.js','ship-effects.js','showcase-stage-fragments.js']:

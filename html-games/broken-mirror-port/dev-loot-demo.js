@@ -33,7 +33,7 @@
     const candidates=state.civilianTraffic.ships.filter(e=>{
       if(e.playerOwned||e.system!==1||e.journey||e.hull<=0||['disabled','destroyed','warp','arriving'].includes(e.phase)||excluded.has(e.id))return false;
       const d=definitions.forEntity(state,e,{category:'civilian'}),pose=definitions.describe(state,e,{category:'civilian'});
-      return !d.capabilities.medical&&d.hull>=200&&d.cargo>=40&&Math.max(pose.dimensions.width,pose.dimensions.height)<=240&&
+      return !d.capabilities.medical&&d.hull>=50&&d.cargo>=40&&Math.max(pose.dimensions.width,pose.dimensions.height)<=240&&
         !repairs.missionFor(state,repairs.ref('civilian',e))&&e.repairBay?.slots.length>0&&e.repairBay.slots.every(dot=>dot.phase==='stowed'&&dot.hull>0);
     }).sort((a,b)=>definitions.forEntity(state,b).hull-definitions.forEntity(state,a).hull||a.id-b.id);
     const ships=[],types=new Set();

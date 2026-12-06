@@ -1,4 +1,5 @@
 """Actual active-entry controls, beam pixels, and shield-contact regressions."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -28,6 +29,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.add_init_script("""(() => {
           const raf=window.requestAnimationFrame.bind(window);
@@ -396,7 +398,7 @@ try:
               nativeSimulation.advance(state,.055);nativeCombatShots.advance(state,.055);
               const health={shields:target.shields,hull:target.hull};
               for(let i=0;i<8;i++){nativeSimulation.advance(state,.004);nativeCombatShots.advance(state,.004);}
-              if(event.hitTargetId!==target.id||target.shields!==saved.shields-saved.damage||target.hull!==saved.hull||hits!==1)throw Error('Continued beam did not resolve exactly once at the current pose');
+              if(event.hitTargetId!==target.id||target.shields!==saved.shields-saved.damage||target.hull!==saved.hull||hits!==1)throw Error('Continued beam did not resolve exactly once at the current pose '+JSON.stringify({target:target.id,hitTarget:event.hitTargetId,resolved:event.resolved,shields:target.shields,expectedShields:saved.shields-saved.damage,hull:target.hull,expectedHull:saved.hull,hits}));
               if(JSON.stringify(health)!==JSON.stringify({shields:target.shields,hull:target.hull}))throw Error('Continued beam damaged a second time');
               return {realPauseSave:true,pageReload:true,normalContinue:true,pendingAttackResolvedAtCurrentPose:true,ownedRechargePreserved:true,damageApplications:hits};
             }""", saved_attack)

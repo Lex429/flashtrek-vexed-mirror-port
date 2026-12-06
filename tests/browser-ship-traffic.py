@@ -1,4 +1,5 @@
 """Live frame wiring, native ship contact pixels and saved traffic/delivery behavior."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -28,6 +29,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)
@@ -113,7 +115,7 @@ try:
           elapsed=0;while(restored.deliveries!==1&&elapsed++<1200)tick(saved,.25);
           const src=nativeNpcLives.market(saved,1,3),dst=nativeNpcLives.market(saved,1,5);
           check(restored.deliveries===1&&restored.cargo===null,'Restored delivery did not finish');
-          check(src.stock[5]===before.source-4&&dst.stock[5]===before.buyer+4,'Delivery inventory mismatch');check(src.credits+dst.credits+restored.credits===before.money,'Delivery money mismatch');
+          check(src.stock[5]===before.source-4&&dst.stock[5]===before.buyer+4,'Delivery inventory mismatch');check(src.credits+dst.credits+restored.credits===before.money,'Delivery money mismatch '+JSON.stringify({before:before.money,after:src.credits+dst.credits+restored.credits,credits:restored.credits,ledger:saved.civilianTraffic.life.economicLedger}));
           // Head-on scheduled traffic, including the Sol company's tug owner.
           const traffic=fresh(),tug=put(traffic,'tug',1,-500,0,true),civilian=put(traffic,'civilian',2,500,Math.PI,true);
           const tugProfile=nativeShipDefinitions.forEntity(traffic,tug,{category:'tug'}).movement,civilianProfile=nativeShipDefinitions.forEntity(traffic,civilian,{category:'civilian'}).movement;

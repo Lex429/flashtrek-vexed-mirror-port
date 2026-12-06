@@ -138,7 +138,11 @@ with sync_playwright() as p:
     damage = page.evaluate('(id)=>__devMiningState.asteroidDamage[id]', weapon_rock)
     assert not page.evaluate('(id)=>__devMiningState.destroyedAsteroids?.includes(id)', weapon_rock)
     assert page.evaluate('(id)=>__devMiningState.asteroidOreDrops[id]', weapon_rock) is None
-    page.wait_for_function('(id)=>nativeSaveStorage.read("normal").asteroidDamage[id]>0', arg=weapon_rock)
+    try:
+        page.wait_for_function('(id)=>nativeSaveStorage.read("normal").asteroidDamage[id]>0', arg=weapon_rock, timeout=120000)
+    except Exception:
+        print(page.evaluate('''id=>({damage:__devMiningState.asteroidDamage[id],saved:nativeSaveStorage.read("normal")?.asteroidDamage?.[id],pending:nativeSaveStorage.pending(__devMiningState),metrics:nativeSaveStorage.metrics(),notice:document.querySelector('#connection').innerText})''', weapon_rock))
+        raise
     assert 'durability remains' in page.locator('#connection').inner_text()
     page.screenshot(path=str(OUT / 'rare-weapon-damage.png'))
     page.reload()

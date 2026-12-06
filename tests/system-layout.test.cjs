@@ -20,7 +20,7 @@ test('source-supported regional relationships survive the blended projection wit
 });
 test('all 91 asteroid fields retain their exact pre-layout positions, rewards, identities and depletion keys',async()=>{
  const f=await fixture({regional:true,full:false,economic:false});
- for(const s of f.window.VexedMirrorWorld.systems){const hash=createHash('sha256').update(JSON.stringify(f.window.nativeSolAsteroids.forSystem(s.id).map(r=>r.slotId<262?(({width,height,...rock})=>rock)(r):r))).digest('hex');assert.equal(hash,baseline.fieldHashes[s.id],s.name);}
+ for(const s of f.window.VexedMirrorWorld.systems){const hash=createHash('sha256').update(JSON.stringify(f.window.nativeSolAsteroids.forSystem(s.id).filter(rock=>!rock.rareDepositVersion).map(r=>r.slotId<262?(({width,height,...rock})=>rock)(r):r))).digest('hex');assert.equal(hash,baseline.fieldHashes[s.id],s.name);}
  assert.equal(f.window.nativeSolAsteroids.metrics().images,0);
  assert.notDeepEqual(plain(f.window.nativeRegionalMinerals.position(55)),plain(f.window.nativeRegionalMinerals.geologyPosition(55)));
 });

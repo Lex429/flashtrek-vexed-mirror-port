@@ -51,7 +51,7 @@ catalog = json.loads((ROOT / 'html-games/flashtrek-broken-mirror/showcase-assets
 files = set()
 for rock in catalog:
     files.add(rock['file'])
-    if not rock['file'].endswith(('_light.png', '_heavy.png', '_severe.png')):
+    if not rock['file'].startswith('rare-ores/') and not rock['file'].endswith(('_light.png', '_heavy.png', '_severe.png')):
         files.update(rock['file'][:-4] + '_' + stage + '.png' for stage in ('light', 'heavy', 'severe'))
 files.add('asteroids/asteroid_01_intact.png')
 # The owner's damage intersection is recursive; load/prepare plates in order.

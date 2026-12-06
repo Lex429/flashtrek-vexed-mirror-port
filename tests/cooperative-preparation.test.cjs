@@ -15,7 +15,8 @@ test('cooperative fleet restoration retains the complete saved graph, funded del
  w.nativeSolEconomy.initialize(cooperative);
  const invariant=()=>{assert.equal(w.nativeSimulation.seconds(cooperative),at);assert.equal(cooperative.shipSimulation.schedule.pendingSeconds,.0275);assert.equal(cooperative.civilianTraffic.ships.length,baseline.civilianTraffic.ships.length);};
  const repairSteps=await drain(w.nativeShipRepairs.prepare(cooperative),invariant),lifeSteps=await drain(l.prepare(cooperative),invariant);
- assert.ok(repairSteps>2000&&lifeSteps>4000,'Fleet restoration did not yield its individual records');
+ const records=baseline.civilianTraffic.ships.length;
+ assert.ok(repairSteps>=records*2&&lifeSteps>=records*2,`Fleet restoration did not yield its individual records: ${records} crews, ${repairSteps} repair and ${lifeSteps} life steps`);
  assert.deepEqual(copy(cooperative),copy(direct));
  const reservation=cooperative.civilianTraffic.life.reservations[delivery.taskId];assert.equal(reservation.payment,baseline.civilianTraffic.life.reservations[delivery.taskId].payment);
  assert.equal(cooperative.shipRepairs.ledger.medicalCapital,baseline.shipRepairs.ledger.medicalCapital);

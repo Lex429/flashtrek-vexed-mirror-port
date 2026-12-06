@@ -1,4 +1,5 @@
 """Separate native-combat verification, with normal ship lighting ON. Not 100-ship battle acceptance."""
+from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import collections
 import functools
@@ -41,7 +42,7 @@ def main():
         print('Native combat',variant,'setup',flush=True)
         source=(args.baseline/'shield-gpu.js').read_bytes() if variant=='baseline' else (ROOT/CORE).read_bytes()
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
-        browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));report['browser']=browser.version
+        browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);report['browser']=browser.version
         page=browser.new_page(viewport={'width':1280,'height':850},device_scale_factor=1);page.set_default_timeout(180000)
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)));page.add_init_script(driver['INIT'])
         page.route('**/shield-gpu.js*',lambda route:route.fulfill(status=200,content_type='text/javascript',body=source))

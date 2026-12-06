@@ -1,4 +1,5 @@
 """Visible star fade, empty buffer, colored wisps and unchanged Badlands interior."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,7 +12,7 @@ MOVE='''({x,y,seconds,system=73})=>{const s=nativeNpcDev.getState();nativeGalaxy
 CAPTURE='''()=>{const s=nativeNpcDev.getState(),p=vexedSolFlight.shipPosition(s),v={w:1280,h:850,playerX:p.x,playerY:p.y,cameraX:p.x,cameraY:p.y},a=nativeManualFlight.chartShipPosition(s),c=document.createElement('canvas');c.width=1280;c.height=850;const field=nativeRegionalStarfield.create();field.render(c.getContext('2d'),v,vexedSpaceModel.create(s.system).state);return {chart:a,approach:nativeBadlands.approach(a.x,a.y),stars:field.metrics(),suns:nativeStellarBackground.project(s.system,v).length,nebula:nativeParallaxNebulae.sample(s.system,v,s.shipSimulation.seconds),materials:nativeGalaxyFog.materials().map(m=>({id:m.id,ready:!!m.field?.ready})),gas:nativeNebulaGas.metrics()};}'''
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
   page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.locator('[data-menu="dev"]').click(timeout=60000)
   page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)

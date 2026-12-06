@@ -127,6 +127,12 @@ The second browser suite checks real Canvas beam emitters and target contacts ac
 
 Install Python test dependencies with `python -m pip install -r requirements-test.txt`. Pass an existing server URL, such as `http://127.0.0.1:7788`, to either browser script to check an installed copy. Browser reports and screenshots are written to the ignored `test-results` folder. Windows uses installed Microsoft Edge by default; set `BROWSER_CHANNEL` to an empty value to use Playwright Chromium after `python -m playwright install chromium`.
 
+Older browser regressions use `tests/browser_fixture_support.py` to choose their
+Danube through the real Dev ship controls. Their synthetic fleets of fewer than
+40 crews isolate contact and transaction tests from the galaxy roster migration.
+The full production fleet keeps its ordinary Sol policy; the newer Crossfield,
+Sol traffic, population, mining and market suites exercise the current game setup.
+
 The [test workflow](.github/workflows/test.yml) runs the Node and local-site suites, all gameplay browser regressions, player lighting/warp pixel checks and cold damage-art preparation checks on pushes and pull requests. It uploads reports as artifacts.
 
 Record a comparable scheduling benchmark with `python tests/browser-npc-performance.py --help`. Its before/after runs use the same saved population, viewport and browser. Measurements are diagnostic rather than machine-independent timing thresholds.

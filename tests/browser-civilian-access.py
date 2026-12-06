@@ -1,4 +1,5 @@
 """Civilian exclusions, old-save relocation and real mining-only journeys in a browser."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -40,6 +41,7 @@ def main():
         with sync_playwright() as p:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            use_legacy_dev_fixture(browser)
             page=browser.new_page(viewport={'width':1280,'height':850},reduced_motion='reduce');page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(base+'/html-games/broken-mirror-port/index.html');page.locator('[data-menu="dev"]').click(timeout=20000)
             page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length>0&&nativeSolAsteroids.placements.length>0',timeout=90000)

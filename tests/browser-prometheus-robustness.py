@@ -1,4 +1,5 @@
 """Live RAF, full saved population, combat/contact transitions and survivor UI."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -14,6 +15,7 @@ observe="""()=>{const owner=nativeCombatShots;window.nativeCombatShots={...owner
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
+  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1440,'height':1000})
   page.on('pageerror',lambda error:report['errors'].append(str(error)))
   def wait_live(*args,**kwargs):

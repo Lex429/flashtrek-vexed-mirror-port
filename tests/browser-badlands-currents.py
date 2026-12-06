@@ -1,4 +1,5 @@
 """Real current drift, counter-thrust, pause/save and shared gas rendering."""
+from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import base64
 import functools
@@ -31,6 +32,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport=dict(width=1280, height=800), reduced_motion='no-preference')
         page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
         page.add_init_script('''{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){const c=get.call(this,kind,...args);if(kind==='webgl2'&&this.dataset.nebulaMaterial)window.__currentGL=c;return c;};}''')

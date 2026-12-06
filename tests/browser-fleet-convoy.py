@@ -1,4 +1,5 @@
 """Eleven paid ships follow real manual controls out of Sol, turn and stop."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -9,7 +10,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 report={'errors':[],'stages':[]}
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:report['errors'].append(str(e)))
+  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:report['errors'].append(str(e)))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('()=>{const t=nativeCivilianTraffic;window.nativeCivilianTraffic={...t,initialize(s,...a){window.__convoy=s;return t.initialize(s,...a);}};window.__convoyFrame=nativeSimulationFrame;window.nativeSimulationFrame={...__convoyFrame,run(){}};}')
   page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>window.__convoy?.civilianTraffic?.ships.length===nativeCivilianPopulation.total&&!nativeMenuTransition.snapshot().active',timeout=120000)
@@ -47,7 +48,7 @@ try:
   except Exception:
    report['failedSettle']=page.evaluate('__convoyTake()');report['samples']=page.evaluate('__convoySamples');raise
   final=page.evaluate('__convoyTake()');report['stages'].append({'stage':'settled','sample':final});assert all(h['engine']==100 for h in final['ships']),final
-  assert any(v['region']!=1 for v in page.evaluate('__convoySamples')),report['stages'];assert page.evaluate('__convoy.civilianTraffic.ships.length')==1211
+  assert any(v['region']!=1 for v in page.evaluate('__convoySamples')),report['stages'];assert page.evaluate('__convoy.civilianTraffic.ships.length===nativeCivilianPopulation.total+11')
   page.screenshot(path=str(OUT/'all-eleven.png'));report['samples']=page.evaluate('__convoySamples');report['passed']=not report['errors'];assert report['passed'];browser.close()
 finally:
  (OUT/'browser-audit.json').write_text(json.dumps(report,indent=2),encoding='utf8');server.shutdown();print(json.dumps({k:v for k,v in report.items() if k!='samples'}),flush=True)

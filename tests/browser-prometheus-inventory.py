@@ -1,4 +1,5 @@
 """Four real Inventory views, owned weapon fitting, command switching and reload."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import importlib.util
@@ -19,6 +20,7 @@ errors=[]
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
+  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')

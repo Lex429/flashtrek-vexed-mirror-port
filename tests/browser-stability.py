@@ -8,6 +8,7 @@ class. --diagnostic-only records representative detail counts and mining read
 owners outside timing windows; it is not a substitute for the longer measures.
 No wall-clock timing threshold is a portable correctness assertion.
 """
+from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import hashlib
@@ -329,6 +330,7 @@ def main():
         with sync_playwright() as playwright:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=playwright.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            use_legacy_dev_fixture(browser)
             report['browserVersion']=browser.version;report['channel']=channel
             def open_page():
                 page=browser.new_page(viewport=report['viewport']);page.add_init_script('('+INSTRUMENT+')()')

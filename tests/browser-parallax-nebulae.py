@@ -1,4 +1,5 @@
 """Evolving GPU gas, fixed-camera deformation, fallback and foreground ordering."""
+from browser_fixture_support import use_legacy_dev_fixture
 import base64
 import functools
 import http.server
@@ -34,6 +35,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.add_init_script('''{
           const getContext=HTMLCanvasElement.prototype.getContext;

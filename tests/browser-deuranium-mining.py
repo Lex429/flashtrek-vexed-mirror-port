@@ -1,4 +1,5 @@
 """Production deuranium sprites, real player controls and an Olympic supply/rescue life."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -71,6 +72,7 @@ else:
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,**({'channel':os.environ.get('BROWSER_CHANNEL','msedge')} if os.environ.get('BROWSER_CHANNEL','msedge') else {}))
+        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1450,'height':1000})
         page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
         errors=[];failed=[]

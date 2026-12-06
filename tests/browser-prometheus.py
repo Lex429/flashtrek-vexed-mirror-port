@@ -1,4 +1,5 @@
 """Exercise Prometheus artwork and MVAM through the actual game owners."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import importlib.util
@@ -18,6 +19,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
+    use_legacy_dev_fixture(browser)
     page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
     errors=[]
     def on_error(error):

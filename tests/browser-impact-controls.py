@@ -1,4 +1,5 @@
 """Real keyboard input before/after a ram, speed/offset torque and native rendering."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -29,6 +30,7 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         host = browser.new_page(viewport={'width': 1280, 'height': 850})
         page = host
         page.on('pageerror', lambda error: errors.append(str(error)))
@@ -94,7 +96,7 @@ try:
             // collectable contacts have their own real-key browser regression.
             s.collectables=nativeCollectables.catalog.map(item=>({id:item.id}));
             if(speed!==null){
-              nativeShipDefinitions.register(s.shipType,{mass:1,geometry:{hull:{rx:5,ry:10},shield:{rx:20,ry:25}}});
+              nativeShipDefinitions.register(s.shipType,{...nativeShipDefinitions.get(s.shipType),mass:1,geometry:{hull:{rx:5,ry:10},shield:{rx:20,ry:25}}});
               nativeShipDefinitions.register(10,{mass:12,geometry:{hull:{rx:12,ry:60},shield:{rx:24,ry:70}}});
               Object.assign(s,{angle:Math.PI/2,speed,vx:0,vy:speed,hull:1000,shields:1000,dimensions:{width:10,height:20}});__impactPlayer(s,40,-90);
               const tug=copy(template);for(const k of ['motionKick','motionSpin','lifeLeg','journey'])delete tug[k];

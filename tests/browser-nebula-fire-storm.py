@@ -1,4 +1,5 @@
 """Local Dev fire/sheet controls, real material pixels, masks and GPU recovery."""
+from browser_fixture_support import use_legacy_dev_fixture
 import argparse,base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,7 +14,7 @@ if args.serve:
  server=http.server.ThreadingHTTPServer(('127.0.0.1',7790),functools.partial(Quiet,directory=str(ROOT)));threading.Thread(target=server.serve_forever,daemon=True).start()
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1280,'height':800},reduced_motion='no-preference')
   page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
   page.add_init_script('''{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){const c=get.call(this,kind,...args);if(kind==='webgl2'&&this.dataset.nebulaMaterial)window.__fireGL=c;return c;};}''')

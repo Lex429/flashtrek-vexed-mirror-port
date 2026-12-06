@@ -1,4 +1,5 @@
 """Actual Dev Sol controls and localized, cloud-masked lightning pixels."""
+from browser_fixture_support import use_legacy_dev_fixture
 import base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -52,6 +53,7 @@ try:
  with sync_playwright() as p:
   channel=os.environ.get('BROWSER_CHANNEL','msedge')
   browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1366,'height':768},reduced_motion='no-preference')
   page.on('pageerror',lambda e:report['errors'].append(str(e)))
   page.on('response',lambda r:report['failedRequests'].append(r.url) if r.status>=400 else None)

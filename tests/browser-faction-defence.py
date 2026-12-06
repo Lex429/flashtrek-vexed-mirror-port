@@ -2,6 +2,7 @@
 
 Controlled simulation steps test behavior; they do not qualify display FPS.
 """
+from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,7 +14,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));page=browser.new_page(viewport={'width':1280,'height':850});page.set_default_timeout(60000)
+  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850});page.set_default_timeout(60000)
   page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
   page.wait_for_function('()=>nativeWorldBootstrap.diagnostics().ready||nativeWorldBootstrap.diagnostics().error',timeout=120000)
   assert page.evaluate('nativeWorldBootstrap.diagnostics().ready')

@@ -25,5 +25,6 @@ test('thirty minutes of the full corridor fleet conserves money and deuranium, r
  const expected=reserve+(ledger.initialMarketGoods[7]-initial.initialMarketGoods[7])+(ledger.produced[7]-initial.produced[7])+(flows.produced[7]-flow.produced[7])-(ledger.consumed[7]-initial.consumed[7])-(flows.consumed[7]-flow.consumed[7])-(ledger.lost[7]-initial.lost[7])-(flows.lost[7]-flow.lost[7])-r.consumed-r.lost;
  assert.ok(Math.abs(supplies(f)-expected)<1e-4);assert.ok(r.consumed>0);
  assert.ok(f.state.minedAsteroids.some(id=>id>=1_000_000_000));assert.ok(f.state.civilianTraffic.ships.reduce((n,e)=>n+e.deliveries,0)>600);
- assert.ok(f.state.civilianTraffic.ships.filter(e=>e.shipType===58&&e.system===e.medicalRegion&&!e.journey).length>=90);
+ const atHome=f.state.civilianTraffic.ships.filter(e=>e.shipType===58&&e.system===e.medicalRegion&&!e.journey).length;
+ assert.ok(atHome>=Math.ceil(f.window.nativeCivilianPopulation.medicalTotal*.9),`Medical home coverage: ${atHome}/${f.window.nativeCivilianPopulation.medicalTotal}`);
 });

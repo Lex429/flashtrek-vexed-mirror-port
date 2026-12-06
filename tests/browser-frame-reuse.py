@@ -1,4 +1,5 @@
 """Retained layout measurements follow actual canvas, footer and viewport size."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -20,6 +21,7 @@ def main():
   with sync_playwright() as p:
    channel=os.environ.get('BROWSER_CHANNEL','msedge')
    browser=p.chromium.launch(**({'channel':channel} if channel else {}))
+   use_legacy_dev_fixture(browser)
    page=browser.new_page(viewport={'width':1200,'height':650});errors=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')

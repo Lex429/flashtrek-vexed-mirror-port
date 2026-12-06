@@ -1,4 +1,5 @@
 """Real Mars station clicks, shared flight, atomic purchases, fitting and saved docking."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -19,6 +20,7 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1440,'height':1000})
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('response',lambda response:errors.append(f'{response.status} {response.url}') if response.status>=400 else None)

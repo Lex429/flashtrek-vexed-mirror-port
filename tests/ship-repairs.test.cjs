@@ -70,7 +70,10 @@ test('the last recovered Dot leaves same-clock cached physical views without cha
 });
 
 test('exhausted self repair hails once, stays disabled and retains its cargo after reload',async()=>{
- let f=await small();disable(f,f.ship,10);f.ship.repairDeuranium=2;f.ship.cargo={good:5,tons:4,owner:f.ship.id};
+ let f=await small();
+ // This case isolates exhausted self repair; separate cases provide responders.
+ f.state.civilianTraffic.ships=[f.ship];f.lives.invalidateMembership(f.state);f.repairs.invalidateMembership(f.state);
+ disable(f,f.ship,10);f.ship.repairDeuranium=2;f.ship.cargo={good:5,tons:4,owner:f.ship.id};
  until(f,()=>f.state.shipRepairs.calls.length===1);near(f.ship.hull,20,'partial hull');near(f.state.shipRepairs.ledger.consumed,2,'spent');assert.equal(f.ship.phase,'disabled');
  f=await small(copy(f.state));for(let i=0;i<200;i++)f.step(.25);
  assert.equal(f.state.shipRepairs.calls.length,1);assert.equal(f.ship.cargo.tons,4);near(f.ship.hull,20,'saved partial hull');assert.equal(f.state.civilianTraffic.hails.filter(h=>h.text.startsWith('Distress')).length,1);

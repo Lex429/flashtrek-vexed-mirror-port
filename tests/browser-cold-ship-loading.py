@@ -1,4 +1,5 @@
 """Current damage plates stay visible while unused cold artwork is deferred."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -131,6 +132,7 @@ try:
     with sync_playwright() as playwright:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = playwright.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.route('**/ship-35-*.png', gate)

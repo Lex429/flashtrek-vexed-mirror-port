@@ -1,4 +1,5 @@
 """Real remote asteroid selection, mining, collection, refining and engineering."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -27,6 +28,7 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(base+'/html-games/broken-mirror-port/index.html')

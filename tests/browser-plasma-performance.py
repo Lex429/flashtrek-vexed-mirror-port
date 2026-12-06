@@ -3,6 +3,7 @@
 GPU timer queries are asynchronous; CPU submission is not GPU completion time.
 Keeps every measured frame/long task, including failed or interrupted windows.
 """
+from browser_fixture_support import use_legacy_dev_fixture
 import argparse, hashlib, json, os
 from urllib.parse import unquote,urlsplit
 from pathlib import Path
@@ -60,6 +61,7 @@ report={'passed':False,'scope':'Actual local Dev game, foreground RAF/draw deliv
 try:
  with sync_playwright() as pw:
   browser=pw.chromium.launch(headless=a.headless,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
+  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1280,'height':720},reduced_motion='no-preference')
   if a.module_root:
    frozen=a.module_root.resolve()

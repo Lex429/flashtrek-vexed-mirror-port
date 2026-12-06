@@ -1,4 +1,5 @@
 """Exercise real flight inputs and compare rendered low/high-speed star optics."""
+from browser_fixture_support import use_legacy_dev_fixture
 import base64,functools,http.server,json,math,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,6 +14,7 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1280,'height':850},reduced_motion='no-preference')
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')

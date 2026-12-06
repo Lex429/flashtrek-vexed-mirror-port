@@ -1,4 +1,5 @@
 """No Gamepad actuator: permission-gated HID output and the real fatal-hit handler."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -23,6 +24,7 @@ try:
     with sync_playwright() as p:
         brave = Path('C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe')
         browser = p.chromium.launch(headless=True, **({'executable_path': str(brave)} if brave.exists() else {'channel': 'msedge'}))
+        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.add_init_script("""(()=>{

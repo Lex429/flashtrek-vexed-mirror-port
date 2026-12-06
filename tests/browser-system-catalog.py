@@ -1,4 +1,5 @@
 """Real map selection, regional flight, Remus services and saved local destinations."""
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -20,6 +21,7 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1440,'height':960})
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)

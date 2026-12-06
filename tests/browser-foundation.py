@@ -3,6 +3,7 @@
 Synthetic host timestamps verify refresh independence, not physical120-Hz delivery.
 No performance claim is inferred from this correctness suite.
 """
+from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -250,7 +251,7 @@ def main():
     threading.Thread(target=server.serve_forever,daemon=True).start();errors=[]
     try:
         with sync_playwright() as p:
-            channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
             page=browser.new_page(viewport={'width':1280,'height':850});page.on('pageerror',lambda error:errors.append(str(error)))
             page.add_init_script("{const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>callback.name==='draw'&&(!window.__nativeFrame||window.__nativeFrame===callback)?(window.__nativeFrame=callback,0):raf(callback);}")
             page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
