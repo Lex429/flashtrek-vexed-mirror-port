@@ -56,7 +56,9 @@ try:
   report['layoutSizes']=[]
   for width,height in [(1366,768),(1280,720),(1024,600),(960,540),(800,600),(620,800),(1440,1000)]:
    page.set_viewport_size({'width':width,'height':height})
-   page.wait_for_timeout(350)
+   # Canvas preparation on a software renderer can delay the next layout
+   # frame. Wait for ResizeObserver pagination, then inspect every clip below.
+   page.wait_for_function('''()=>[...document.querySelectorAll('#ship-loot .inventory-weapons .inventory-slot:not([hidden]),#ship-loot .inventory-systems .inventory-slot:not([hidden])')].every(n=>{const r=n.getBoundingClientRect(),b=n.closest('.inventory-weapons,.inventory-systems').getBoundingClientRect();return r.height>0&&r.top>=b.top-1&&r.bottom<=b.bottom+1;})''',timeout=15000)
    clipping=page.evaluate('''()=>{
     const panel=document.querySelector('#ship-loot'),failures=[];
     for(const node of panel.querySelectorAll('.loot-page-nav,.loot-page-nav button,.loot-grid,.loot-grid .inventory-item,.inventory-bay-pages:not([hidden]),.inventory-rig .inventory-slot:not([hidden]),.inventory-drone-grid .inventory-slot:not([hidden])')){
