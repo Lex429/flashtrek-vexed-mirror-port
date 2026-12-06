@@ -40,7 +40,7 @@ test('cold, warm and offscreen asteroid explosions have identical real trajector
  for(const result of [warm,cold,offscreen]){
   assert.equal(result.emitted.pieces,22);assert.equal(result.emitted.requests,0,'physical emission does not request artwork');assert.equal(result.emitted.allocations,0,'physical emission does not allocate texture canvases');
   assert.ok(result.traces.length>0);assert.ok(result.ids.slice(1).some(id=>result.damage[id]>0),'real environmental fragments damage an intervening asteroid');
-  assert.deepEqual(result.traces,warm.traces);assert.deepEqual(result.progress,warm.progress);assert.equal(result.randomCalls,warm.randomCalls);assert.equal(result.ore[result.ids[0]],1,'one funded material entitlement remains exactly once');
+  assert.deepEqual(result.traces,warm.traces);assert.deepEqual(result.progress,warm.progress);assert.equal(result.randomCalls,warm.randomCalls);assert.deepEqual(result.ore,{},'weapon destruction never grants mining material');
  }
  assert.ok(warm.draws>0);assert.ok(cold.draws>0,'a cold physical fragment gains its original-art texture after loading');assert.equal(offscreen.requests,0);assert.equal(offscreen.allocations,0);assert.equal(offscreen.draws,0);
 });

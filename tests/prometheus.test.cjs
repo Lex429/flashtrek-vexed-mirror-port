@@ -19,6 +19,16 @@ function fixture({workerProfiles=false}={}){
  return {w,s,step};
 }
 
+test('restored captains reuse section reconstruction analysis until the artwork changes',async()=>{
+ const {w,s}=fixture(),types=w.nativePrometheusDefinitions.parts.map(p=>p.type),assets=new Map(types.map(type=>[type,{width:8,height:8,art:{}}]));let analyzed=0;
+ w.document.createElement=()=>({});w.nativeShipEffects.prepare=async type=>({assets:[assets.get(type)]});
+ w.nativeRepairWork={analyze(){analyzed++;return {regions:[],w:8,h:8,tile:2};},ordered:()=>[{x:1,y:1,nx:1,ny:0}]};
+ const before=JSON.stringify(s);await w.nativePrometheus.preload(s);await w.nativePrometheus.preload(plain(s));
+ assert.equal(analyzed,types.length,'A new saved-state identity must not repeat pixel analysis');assert.equal(JSON.stringify(s),before);
+ assets.set(types[0],{width:8,height:8,art:{}});await w.nativePrometheus.preload(plain(s));
+ assert.equal(analyzed,types.length+1,'An evicted and replaced artwork plate must be analyzed again');
+});
+
 test('dimension-only worker profiles retain all Prometheus damage references and match foreground hull geometry',()=>{
  const foreground=fixture().w,worker=fixture({workerProfiles:true}).w;
  for(const id of [37,3701,3702,3703]){

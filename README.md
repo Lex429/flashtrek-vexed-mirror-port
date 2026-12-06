@@ -6,7 +6,7 @@ Browser port of FlashTrek: Vexed Mirror, extracted from the local Games Hub.
 
 The public game is **https://vexedmirror.com/html-games/broken-mirror-port/index.html**.
 GitHub `main` is its source of truth. Pushes to `main` run the Node and Python
-regressions and all existing browser suites in eight parallel groups. Only a
+regressions and all existing browser suites in sixteen parallel groups. Only a
 fully passing revision can publish; pull requests and other branches cannot
 deploy. The `regression` check remains the local sync service's success gate.
 

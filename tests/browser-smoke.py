@@ -46,6 +46,11 @@ try:
           vexedSpace.render=function(...args){window.__layers=[];return render.apply(this,args);};
           mark(vexedSpace,'planetLight','planet');mark(nativeSolEconomy,'paint','freighter');mark(nativeCivilianTraffic,'paint','civilian');
           startNativeDevGame();
+          // Keep the layer-order fixture beside Earth, independently of the
+          // current Dev start's nearby-traffic placement.
+          const state=nativeNpcDev.getState();
+          Object.assign(state,{localBody:3,localBodySystem:1,x:260,y:0});
+          nativeShipMotion.stop(state);nativeShipSystems.refreshShip(state,state,'player',state.system);
         }""")
         page.wait_for_function('() => window.__flightState && window.__layers.includes("planet") && window.__layers.includes("civilian") && window.__testPlayerArtReady() && nativeSolAsteroids.placements.length', timeout=120000)
         layers = page.evaluate('window.__layers')
