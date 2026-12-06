@@ -33,7 +33,7 @@ try:
    window.__robustAudit={shots:[],friendlyDamage:[],enemyHits:0};const shots=nativeCombatShots,damage=nativeShipDamage;
    window.nativeCombatShots={...shots,fireFor(options){const r=shots.fireFor(options);if(r.ok)__robustAudit.shots.push({source:r.event.sourceId,target:r.event.targetId,at:nativeSimulation.seconds(options.state)});return r;}};
    window.nativeShipDamage={...damage,apply(target,amount,impact,...args){const r=damage.apply(target,amount,impact,...args);if(r.amount>0&&impact?.sourceId!=null){if(nativePrometheus.friendly({id:impact.sourceId},target))__robustAudit.friendlyDamage.push({source:impact.sourceId,target:target.id,amount:r.amount});else __robustAudit.enemyHits++;}return r;}};
-   window.__resetRobust=()=>{resumeNativeGame('normal',JSON.parse(JSON.stringify(__robustBase)));nativePrometheus.updateUi(__robust,true);};
+   window.__resetRobust=async()=>{resumeNativeGame('normal',JSON.parse(JSON.stringify(__robustBase)));await nativePrometheus.preload(__robust);nativePrometheus.updateUi(__robust,true);};
    window.__seedWar=()=>{
     const s=__robust,at=nativeSimulation.seconds(s),crew=s.civilianTraffic.ships.filter(e=>e.hull>0&&e.role!=='medical'&&nativeShipDefinitions.get(e.shipType).capabilities.armed!==false&&nativeShipDefinitions.get(e.shipType).hull>=200).slice(0,10);
     if(crew.length!==10)throw Error('Need ten existing armed crews');

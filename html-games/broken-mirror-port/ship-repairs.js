@@ -144,7 +144,8 @@
   function callFor(s,r){return s.shipRepairs.calls.find(c=>['queued','claimed','servicing'].includes(c.status)&&key(c.target)===key(r));}
   function distress(s,r,{playerRequested=false,notify=true}={}){
     const existing=callFor(s,r);if(existing)return existing;
-    const p=pose(s,r),c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
+    const p=pose(s,r);if(!p)return null;
+    const c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
     if(playerRequested)c.playerRequested=true;
     s.shipRepairs.calls.push(c);if(notify)announce(s,r,`Distress signal: disabled, ${status(s,resolve(s,r),r.category).reason||'repair assistance needed'}. Requesting medical assistance.`);
     return c;
@@ -728,7 +729,11 @@
     const pending=new Map([...rt.tugs,...rt.disabled,...rt.dead]);
     if(repairMode(s)==='auto')pending.set('player:player',{category:'player',entity:s});
     for(const {category,entity:e} of pending.values()){
-      const reference=ref(category,e),b=bay(s,e,category);
+      const reference=ref(category,e);
+      // Delayed work from an old roster must not operate on a removed crew or
+      // transfer its distress signal to a replacement with the same saved id.
+      if(resolve(s,reference)!==e){rt.dirty=true;continue;}
+      const b=bay(s,e,category);
       if(!alive(e)){
         destroyed(s,e,category);
         continue;
