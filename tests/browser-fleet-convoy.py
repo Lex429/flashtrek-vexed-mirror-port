@@ -31,7 +31,7 @@ try:
   report['stages'].append({'stage':'formed','sample':page.evaluate('__convoyTake()')})
   page.locator('#space').focus();page.keyboard.down('ArrowUp');page.wait_for_timeout(14000);page.keyboard.up('ArrowUp')
   report['stages'].append({'stage':'leaving-sol','sample':page.evaluate('__convoyTake()')});page.screenshot(path=str(OUT/'leaving-sol.png'))
-  page.keyboard.down('ArrowUp');page.keyboard.down('ArrowRight');page.wait_for_timeout(1800);page.keyboard.up('ArrowRight');page.wait_for_timeout(8000);page.keyboard.up('ArrowUp')
+  page.evaluate('window.__convoyTurn=__convoy.angle');page.keyboard.down('ArrowUp');page.keyboard.down('ArrowRight');page.wait_for_function('()=>Math.abs(nativeShipMotion.wrap(__convoy.angle-__convoyTurn))>=Math.PI/2',timeout=20000);page.keyboard.up('ArrowRight');page.wait_for_timeout(8000);page.keyboard.up('ArrowUp')
   moving=page.evaluate('__convoyTake()');report['stages'].append({'stage':'after-turn','sample':moving});assert all(h['speed']>20 for h in moving['ships']),moving;assert max(h['distance'] for h in moving['ships'])<1800,moving
   page.keyboard.down('KeyX');page.wait_for_timeout(2500);page.keyboard.up('KeyX')
   try:page.wait_for_function('()=>__convoyTake().ships.every(h=>h.error<100)',timeout=90000)

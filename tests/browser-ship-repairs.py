@@ -23,7 +23,7 @@ try:
         # The actual Dev menu starts the rescue without fixture damage or travel.
         demo=browser.new_page(viewport={'width':1280,'height':850})
         demo.on('pageerror',lambda e:errors.append(str(e)))
-        demo.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        demo.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         demo.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
         demo.locator('[data-menu="dev"]').click()
         demo.wait_for_function('()=>!!nativeNpcDev.getState()',timeout=30000)
@@ -61,7 +61,7 @@ try:
             'window.nativeDamageArtPreparation=parent.nativeDamageArtPreparation;',
             'window.nativeDamageArtPreparation={run:iterator=>new Promise((resolve,reject)=>{window.releaseDotPreparation=()=>parent.nativeDamageArtPreparation.run(iterator).then(resolve,reject);})};')
         cold.route('**/live-repair-assets.html*',lambda route:route.fulfill(content_type='text/html',body=cold_assets))
-        cold.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        cold.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         cold.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
         cold.evaluate('startNativeDevGame()')
         cold.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships.length')
@@ -134,7 +134,7 @@ try:
         page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate('startNativeDevGame()')
         page.wait_for_function('()=>nativeNpcDev.getState() && nativeSolAsteroids.placements.length',timeout=120000)
