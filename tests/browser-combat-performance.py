@@ -60,6 +60,7 @@ INSTALL = r"""() => {
     };
   }
   window.nativeSaveStorage=saves;
+  window.nativeCivilianTraffic={...nativeCivilianTraffic};
   const advance=nativeCivilianTraffic.advance;
   nativeCivilianTraffic.advance=function(state,...args){window.__combatState=state;return advance(state,...args);};
   const hit=nativeCivilianTraffic.hit;
@@ -157,7 +158,7 @@ def main():
                 report['device'] = page.evaluate('({hardwareConcurrency:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory,devicePixelRatio:devicePixelRatio,userAgent:navigator.userAgent})')
                 page.wait_for_function('() => nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
                 page.evaluate(INSTALL)
-                page.wait_for_function('() => __combatState && nativeCivilianTraffic.effectsReady() && nativeSolAsteroids.placements.length', timeout=120000)
+                page.wait_for_function('() => window.__combatState && nativeCivilianTraffic.effectsReady() && nativeSolAsteroids.placements.length', timeout=120000)
                 if not args.fixture.exists():
                     args.fixture.parent.mkdir(parents=True, exist_ok=True)
                     args.fixture.write_text(page.evaluate(MAKE_FIXTURE, args.mounts), encoding='utf-8')

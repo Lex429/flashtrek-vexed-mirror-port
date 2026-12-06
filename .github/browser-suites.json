@@ -1,11 +1,51 @@
 [
   {
+    "name": "Fixed Earth ship order panel, separate queue, paid orders and phone layouts",
+    "run": "python tests/browser-shipyard-order-panel.py"
+  },
+  {
+    "name": "Dev mixed starter fleet, safe firing lanes, eleven-ship combat and saved ownership",
+    "run": "python tests/browser-fleet-combat-safety.py"
+  },
+  {
+    "name": "Eleven escorts depart, follow manual flight out of Sol, turn and settle",
+    "run": "python tests/browser-fleet-convoy.py"
+  },
+  {
+    "name": "Fleet warp recovery, remote combat and loot, saved orders and physical following",
+    "run": "python tests/browser-fleet-warp.py"
+  },
+  {
+    "name": "NPC Prometheus assault, real section combat, targeting and saved recall",
+    "run": "python tests/browser-npc-prometheus.py"
+  },
+  {
+    "name": "Mars technology tree, real tier purchases, owned weapons and responsive inspection",
+    "run": "python tests/browser-mars-technology.py"
+  },
+  {
     "name": "Inventory Fleet tab, saved orders, command transfer and narrow layouts",
     "run": "python tests/browser-inventory-fleet.py"
   },
   {
+    "name": "Fleet inventory, paged layouts, selected-holder refits, saved equipment and live Follow",
+    "run": "python tests/browser-fleet-inventory.py"
+  },
+  {
+    "name": "Fleet transport, capacity and ownership conservation, saved cargo and large paged roster",
+    "run": "python tests/browser-fleet-transfers.py"
+  },
+  {
     "name": "Earth Heavy Shipyard construction, fleet purchases and saved command transfer",
     "run": "python tests/browser-ship-construction.py"
+  },
+  {
+    "name": "First shipyard rank fully visible without scrolling across laptops and phones",
+    "run": "python tests/browser-shipyard-first-rank.py"
+  },
+  {
+    "name": "Federation role paths, cinematic station ranks, live ship previews and saved purchases",
+    "run": "python tests/browser-shipyard-progression.py"
   },
   {
     "name": "Full construction visibility across desktop, phone and complete launch",
@@ -190,6 +230,10 @@
   {
     "name": "Interstellar fields, local travellers, partial mining and full-fleet Continue",
     "run": "python tests/browser-travel-corridors.py"
+  },
+  {
+    "name": "Persistent interstellar casualties, uneven routes, distress rescue and saved identities",
+    "run": "python tests/browser-interstellar-distress.py"
   },
   {
     "name": "Animated flight telemetry, actual system crossings and corridor ramming",
@@ -506,6 +550,10 @@
   {
     "name": "Prometheus moving separation and docking",
     "run": "python tests/browser-prometheus-moving.py"
+  },
+  {
+    "name": "Prometheus live battle, physical contacts, self-fire immunity and surviving sections",
+    "run": "python tests/browser-prometheus-robustness.py"
   },
   {
     "name": "Prometheus independent escort manoeuvres",

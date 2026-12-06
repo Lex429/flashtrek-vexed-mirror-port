@@ -28,12 +28,12 @@
   const eq=ensure(state,holder),ids=new Set([...eq.slots.weapon,...eq.locker]);
   return [...ids].filter(id=>eq.instances[id]?.category==='weapon').map(id=>({instance:eq.instances[id],weapon:forInstance(eq.instances[id]),slot:eq.slots.weapon.indexOf(id)}));
  }
- function advanceWeaponGrade(state,id){
-  const owned=ownedWeapons(state).find(entry=>entry.instance.id===id);
+ function advanceWeaponGrade(state,id,{holder=state}={}){
+  const owned=ownedWeapons(state,holder).find(entry=>entry.instance.id===id);
   if(!owned)return {ok:false,error:'Choose a weapon you own.'};
   const level=weaponGrade(owned.instance);if(level>=2)return {ok:false,error:'This weapon is fully upgraded.'};
   owned.instance.weaponGrade={version:1,level:level+1};
-  project(state,state.shipEquipment);fittingChanged(state,state);
+  project(holder,holder.shipEquipment);fittingChanged(state,holder);
   return {ok:true,instance:owned.instance};
  }
  function prepareDevCargo(state){
@@ -179,8 +179,9 @@
  }
  function equipped(state,holder=state,defaults){const eq=ensure(state,holder,defaults);return eq.slots.weapon.map((id,slot)=>({slot,instance:eq.instances[id],weapon:forInstance(eq.instances[id])})).filter(i=>i.instance&&i.weapon);}
  // Saved presentation positions reference owned items; quantities and fitting remain authoritative.
- function inventoryKeys(state){
-  const eq=ensure(state),positive=value=>Number(value)>0;
+ function inventoryKeys(state,holder=state){
+  const eq=ensure(state,holder),positive=value=>Number(value)>0;
+  if(holder!==state)return [...eq.locker.map(id=>'equipment:'+id),...(positive(holder.cargo?.tons)?['freight:hold']:[]),...(positive(holder.oreHold)?['freight:ore']:[]),...(positive(holder.repairDeuranium)?['supply:deuranium']:[]),...(positive(holder.credits)?['supply:latinum']:[]),...Object.entries(holder.fleetStores?.stacks||{}).filter(([,n])=>positive(n)).map(([key])=>key)];
   return [...eq.locker.map(id=>'equipment:'+id),...['antimatter','dilithium','deuranium','food'].filter(key=>positive(state[key])).map(key=>'supply:'+key),
    ...Object.entries(state.minerals||{}).filter(([,n])=>positive(n)).map(([key])=>'mineral:'+key),
    ...Object.entries(state.solFreightHold||{}).filter(([,n])=>positive(n)).map(([key])=>'freight:'+key),
@@ -193,45 +194,46 @@
   while(cells.length&&!cells[cells.length-1])cells.pop();
   return cells;
  }
- function inventoryLayout(state){
-  const previous=state.inventoryLayout?.version===1&&Array.isArray(state.inventoryLayout.cells)?state.inventoryLayout.cells:[];
-  state.inventoryLayout={version:1,cells:inventoryCells(inventoryKeys(state),previous)};return state.inventoryLayout;
+ function inventoryLayout(state,holder=state){
+  const previous=holder.inventoryLayout?.version===1&&Array.isArray(holder.inventoryLayout.cells)?holder.inventoryLayout.cells:[];
+  holder.inventoryLayout={version:1,cells:inventoryCells(inventoryKeys(state,holder),previous)};return holder.inventoryLayout;
  }
- function moveInventory(state,{from,to,layout:providedLayout}={}){
-  const eq=ensure(state),layout=providedLayout||inventoryLayout(state),cells=layout.cells;
+ function moveInventory(state,{from,to,layout:providedLayout,holder=state}={}){
+  const eq=ensure(state,holder),layout=providedLayout||inventoryLayout(state,holder),cells=layout.cells;
   const cell=at=>at?.type==='cell'&&Number.isInteger(at.index)&&at.index>=0&&at.index<100000;
   const bay=at=>at?.type==='slot'&&kinds.includes(at.category)&&Number.isInteger(at.index)&&at.index>=0&&at.index<eq.slots[at.category].length;
   if(!(cell(from)||bay(from))||!(cell(to)||bay(to)))return {ok:false,error:'Choose an inventory tile or a valid equipment bay.'};
   const key=cell(from)?cells[from.index]:'equipment:'+eq.slots[from.category][from.index];
   if(!key||from.key&&from.key!==key)return {ok:false,error:'That item has moved. Pick it up again.'};
   if(from.type===to.type&&from.index===to.index&&(cell(from)||from.category===to.category))return {ok:true};
-  if(cell(from)&&cell(to)){const other=cells[to.index]||null;cells[to.index]=key;cells[from.index]=other;inventoryLayout(state);return {ok:true};}
+  if(cell(from)&&cell(to)){const other=cells[to.index]||null;cells[to.index]=key;cells[from.index]=other;inventoryLayout(state,holder);return {ok:true};}
   const id=key.startsWith('equipment:')?key.slice(10):null,item=eq.instances[id];
   if(!item)return {ok:false,error:'Cargo belongs in your inventory; fit equipment into ship bays.'};
   const fromType=cell(from)?'locker':'slot',fromIndex=cell(from)?eq.locker.indexOf(id):from.index;
   if(cell(to)){
    const other=cells[to.index],otherId=other?.startsWith('equipment:')?other.slice(10):null;
    const swap=otherId&&eq.instances[otherId]?.category===item.category;
-   const result=move(state,{category:item.category,fromType,fromIndex,toType:'locker',toIndex:swap?eq.locker.indexOf(otherId):eq.locker.length});
+   const result=move(state,{holder,category:item.category,fromType,fromIndex,toType:'locker',toIndex:swap?eq.locker.indexOf(otherId):eq.locker.length});
    if(!result.ok)return result;
    if(other&&!swap){let free=0;while(cells[free]||free===to.index)free++;cells[free]=other;}
    cells[to.index]=key;
   }else{
    const other=eq.slots[to.category][to.index];
-   const result=move(state,{category:item.category,fromType,fromIndex,toType:'slot',toIndex:to.index,toCategory:to.category});
+   const result=move(state,{holder,category:item.category,fromType,fromIndex,toType:'slot',toIndex:to.index,toCategory:to.category});
    if(!result.ok)return result;
    if(cell(from))cells[from.index]=other?'equipment:'+other:null;
   }
-  inventoryLayout(state);return {ok:true};
+  inventoryLayout(state,holder);return {ok:true};
  }
  // Only the saved Dev starter-kit allowance is weightless. Additional freight,
  // minerals and contracted cargo retain the hull's normal capacity.
- function cargoUsed(state,holder=state){const qty=n=>Math.max(0,Number(n)||0),kit=holder.devMode?holder.devCargoKit:null,held=(values,allowance)=>Object.entries(values||{}).reduce((n,[key,v])=>n+Math.max(0,qty(v)-qty(allowance?.[key])),0);return holder===state?qty(holder.devMode?0:holder.deuranium)+held(holder.solFreightHold,kit?.freight)+(holder.localContracts||[]).reduce((n,j)=>n+qty(j.tons),0)+held(holder.minerals,kit?.minerals):qty(holder.cargo?.tons)+qty(holder.oreHold)+qty(holder.tons)+qty(holder.repairDeuranium);}
+ function storedCargoUsed(holder){const stacks=holder.fleetStores?.stacks;if(!stacks)return 0;let tons=0;for(const key in stacks)if(/^(mineral|freight):/.test(key))tons+=Math.max(0,Number(stacks[key])||0);return tons;}
+ function cargoUsed(state,holder=state){const qty=n=>Math.max(0,Number(n)||0),kit=holder.devMode?holder.devCargoKit:null,held=(values,allowance)=>Object.entries(values||{}).reduce((n,[key,v])=>n+Math.max(0,qty(v)-qty(allowance?.[key])),0);return holder===state?qty(holder.devMode?0:holder.deuranium)+held(holder.solFreightHold,kit?.freight)+(holder.localContracts||[]).reduce((n,j)=>n+qty(j.tons),0)+held(holder.minerals,kit?.minerals):qty(holder.cargo?.tons)+qty(holder.oreHold)+qty(holder.tons)+qty(holder.repairDeuranium)+storedCargoUsed(holder);}
  function canChangeHull(state,type,{holder=state}={}){const sections=holder===state&&window.nativePrometheus?.blockedTravel(state);if(sections)return sections;const def=window.nativeShipDefinitions.get(type),used=cargoUsed(state,holder);if(!(holder===state&&state.devMode)&&used>def.cargo)return {ok:false,error:`Cargo aboard is ${used} t; ${def.name} holds ${def.cargo} t. Deliver or sell cargo before buying this hull.`};const eq=ensure(state,holder);if(Object.values(eq.instances).some(i=>i.category==='repairDrone'&&!['stowed','destroyed'].includes(i.phase)))return {ok:false,error:'Recover deployed drones before changing hulls.'};return {ok:true};}
  function changeHull(state,type,{holder=state}={}){const allowed=canChangeHull(state,type,{holder});if(!allowed.ok)return allowed;const eq=ensure(state,holder),def=window.nativeShipDefinitions.get(type);holder.shipType=Number(type);window.nativeShipThrusters?.reset(holder);delete eq.bayLayout;delete holder.shipRefit;delete holder.shieldResponse;holder.shipClass=def.name;reconcile(holder,eq);holder.hull=window.nativeShipDefinitions.forEntity(state,holder).hull;holder.shields=0;holder.speed=0;holder.vitalsVersion=2;holder.phase='docked';fittingChanged(state,holder);return {ok:true};}
  function refit(state,ids,{holder=state}={}){const eq=ensure(state,holder);for(const kind of ['weapon','ability']){eq.locker.push(...eq.slots[kind].filter(Boolean));eq.slots[kind].fill(null);}for(const id of ids||[]){const kind=model(id)?.category;if(!kind)continue;const slot=eq.slots[kind].findIndex(id=>!id);grant(state,id,{holder,location:slot<0?'locker':'slot',slot});}eq.nextSlot=0;project(holder,eq);return holder.weaponLoadout;}
  function purchase(state,id,{holder=state}={}){const item=model(id);if(!item)return {ok:false,error:'Unknown equipment.'};if(item.shipyardOnly)return {ok:false,error:'Purchase Federation equipment at Mars Orbital Shipyard.'};if((holder===state?state.latinum:holder.credits)<item.price)return {ok:false,error:'Not enough credits for this equipment.'};const result=grant(state,id,{holder});if(result.ok){if(holder===state)state.latinum-=item.price;else holder.credits-=item.price;}return result;}
  const ready=(item,now)=>(Number(item?.readyAt)||0)<=now,consume=(item,spec,now)=>{item.readyAt=now+spec.recharge;};
- window.nativeShipEquipment=Object.freeze({condition,damageDevices,ensure,capacities,model,models,forInstance,weaponGrade,ownedWeapons,advanceWeaponGrade,restockDev,prepareDevCargo,compatible,grant,move,transfer,inventoryKeys,inventoryCells,inventoryLayout,moveInventory,bayLayout,placeBay,equipped,cargoUsed,canChangeHull,changeHull,purchase,kinds,project,has:(s,e,id)=>{const eq=ensure(s,e);return eq.slots[model(id)?.category]?.some(key=>eq.instances[key]?.modelId===id)||false;}});
+ window.nativeShipEquipment=Object.freeze({condition,damageDevices,ensure,capacities,model,models,forInstance,weaponGrade,ownedWeapons,advanceWeaponGrade,restockDev,prepareDevCargo,compatible,grant,move,transfer,inventoryKeys,inventoryCells,inventoryLayout,moveInventory,bayLayout,placeBay,equipped,cargoUsed,storedCargoUsed,canChangeHull,changeHull,purchase,kinds,project,has:(s,e,id)=>{const eq=ensure(s,e);return eq.slots[model(id)?.category]?.some(key=>eq.instances[key]?.modelId===id)||false;}});
  window.nativeWeaponLoadout=Object.freeze({ensure:(s,h=s,d)=>{ensure(s,h,d);return window.nativePrometheusLoadouts?.loadoutFor(s,h)||h.weaponLoadout;},equipped:(s,h=s,d)=>window.nativePrometheusLoadouts?.fitted(s,h)||equipped(s,h,d),grant,move,refit,ready,consume,project:(h)=>project(h,h.shipEquipment)});
 })();

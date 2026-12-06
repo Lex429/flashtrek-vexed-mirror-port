@@ -75,11 +75,17 @@
     if(typeof value==='object'&&Number.isFinite(value.x)&&Number.isFinite(value.y))return Math.round(value.x)+', '+Math.round(value.y)+' u';
     return typeof value==='object'?value.name||nameOf(value.system??value.systemId??value.id):nameOf(value);
   }
+  function interstellarPlace(ship){
+    if(ship.entity.phase!=='disabled'||!ship.entity.interstellarContact)return null;
+    if(ship.entity.interstellarDistress?.region==='badlands')return 'Badlands plasma storms';
+    const lane=Number(String(ship.entity.interstellarDistress?.site||'').split(':')[0]);
+    return lane?'Between '+nameOf(Math.floor(lane/1000))+' and '+nameOf(lane%1000):'Interstellar space';
+  }
   function location(ship){
     if(ship.location?.kind==='transit'||ship.journey)return 'In transit · '+destination(ship.journey?.origin??ship.system)+' → '+destination(ship.journey?.destination??ship.entity.destinationSystem);
     const port=ship.location?.port??ship.entity.port,label=Number(ship.system)===1&&window.nativeSolEconomy?.names?.[port];
     const anchor=flight.anchor?.(ship.system),pose=ship.position&&anchor?{x:ship.position.x-anchor.x,y:ship.position.y-anchor.y}:{x:ship.x,y:ship.y};
-    return nameOf(ship.system)+(label?' · '+label:'')+' · '+Math.round(pose.x)+', '+Math.round(pose.y)+' u';
+    return (interstellarPlace(ship)||nameOf(ship.system)+(label?' · '+label:''))+' · '+Math.round(pose.x)+', '+Math.round(pose.y)+' u';
   }
   function tradeStock(ship,task,cargo){
     const good=task?.requirements?.good??task?.good??cargo?.good;
@@ -142,7 +148,7 @@
   function activity(data){
     const phase=data.task?.phase||data.phase,goal=portName(data.task?.destination??data.destination??data.journey?.destination),source=portName(data.task?.origin??data.origin);
     if(data.phase==='destroyed')return ['Destroyed','This ship can no longer operate.'];
-    if(data.phase==='disabled')return ['Disabled',data.repairs?.mission?'Dot drones are repairing its hull.':data.repairs?.distress?'Broadcasting distress; awaiting Olympic medical assistance.':'Engines offline; checking repair supplies.'];
+    if(data.phase==='disabled')return ['Disabled',data.repairs?.mission?'Dot drones are repairing its hull.':(data.repairs?.reason?data.repairs.reason+'. ':'')+(data.repairs?.distress?'Broadcasting distress; awaiting medical assistance.':'Engines offline; awaiting assistance.')];
     if(data.phase==='fighting')return ['In combat','Engaging another ship.'];
     if(data.phase==='ore-theft')return ['Taking ore','Collecting ore claimed by another ship.'];
     if(data.journey)return ['Travelling to '+portName(data.journey.destination??data.journey.destinationSystem),'Flying between star systems.'];
@@ -184,14 +190,15 @@
     progress.hidden=typeof fraction!=='number';progress.value=Math.max(0,Math.min(1,num(fraction)));
     inspector.querySelector('[data-progress-label]').textContent=progress.hidden?'':Math.round(progress.value*100)+'% '+(journey?'of journey':'of task');
     table.replaceChildren();more.replaceChildren();
-    detail(table,'Location',journey?'Between '+portName(journey.origin??journey.originSystem)+' and '+portName(journey.destination??journey.destinationSystem):nameOf(data.system)+(Number(data.system)===1&&window.nativeSolEconomy?.names?.[data.location?.port]?' / '+window.nativeSolEconomy.names[data.location.port]:''));
+    detail(table,'Location',interstellarPlace(ship)||(journey?'Between '+portName(journey.origin??journey.originSystem)+' and '+portName(journey.destination??journey.destinationSystem):nameOf(data.system)+(Number(data.system)===1&&window.nativeSolEconomy?.names?.[data.location?.port]?' / '+window.nativeSolEconomy.names[data.location.port]:'')));
     const goal=data.task?.destination??data.destination??journey?.destination;
     if(goal!==undefined&&goal!==null)detail(table,'Destination',portName(goal));
     if(data.docking){
       const dock=data.docking,label=dock.kind==='berth'?'Assigned berth '+(dock.slot+1):dock.kind==='queue'?'Waiting: '+dock.queuePosition+' of '+dock.queueLength:dock.kind==='overflow'?'Holding outside the docking queue':'At a holding position';
       detail(table,'Docking',label+(dock.clearing?' · clearing the previous berth':''));
     }
-    if(data.repairs)detail(table,'Repair bay',data.repairs.drones+' Dot drones ? '+Math.round(data.repairs.supplies*10)/10+' t deuranium');
+    if(data.repairs)detail(table,'Repair bay',data.repairs.drones+' Dot drones \u00b7 '+Math.round(data.repairs.supplies*10)/10+' t deuranium');
+    if(data.repairs?.reason)detail(table,'Repair blocked',data.repairs.reason);
     detail(table,'Cargo',cargoText(data.cargo)+(ship.entity.oreHold?' · '+ship.entity.oreHold+' t ore':''));
     if(journey)detail(table,'Arrival in',Math.max(0,Math.ceil(num(journey.arrivalAt??journey.arriveAt??(num(journey.departedAt)+num(journey.duration)))-time()))+' simulation seconds');
     else if(data.nextActionAt!==null)detail(table,'Next step in',Math.max(0,Math.ceil(data.nextActionAt-time()))+' simulation seconds');

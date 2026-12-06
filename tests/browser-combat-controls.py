@@ -33,7 +33,7 @@ try:
         # This fixture advances RAF explicitly. Host admission uses that same
         # clock, so a slow browser round trip cannot invent extra manual steps.
         page.add_init_script("""Object.defineProperty(window,'nativeSimulationFrame',{configurable:true,set(api){delete window.nativeSimulationFrame;window.nativeSimulationFrame={...api,createHostTime:options=>api.createHostTime({...options,now:()=>window.__controlsClock??performance.now()})};}});""")
-        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('() => nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate("""() => {
           const advance=nativeCivilianTraffic.advance;

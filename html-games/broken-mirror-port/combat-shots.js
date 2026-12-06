@@ -34,6 +34,8 @@
     const result={};
     for(const key of ['id','category','shipType','system','x','y','heading','speed','vx','vy','previousX','previousY','hull','shields','targetable','rockId','slotId','size','radius'])if(target?.[key]!=null&&typeof target[key]!=='function')result[key]=target[key];
     for(const key of ['dimensions','radii'])if(target?.[key])result[key]={...target[key]};
+    if(rules.playerOwned?.(target?.state,target))result.playerOwned=true;
+    const carrier=target?.entity?.carrier||target?.carrier;if(carrier)result.carrier={...carrier};
     return result;
   }
   function player(state){
@@ -80,6 +82,16 @@
     const damageMultiplier=window.nativeShipDefinitions?.forEntity(state,holder,{category:holder===state?'player':'civilian'}).weaponDamageMultiplier||1;
     return rules.weaponSpec(weapon,kind,{damageMultiplier});
   }
+  function friendlyLine(state,source,target,spec,kind){
+    if(!target||!window.nativeFactionDefence?.friendly)return null;
+    const height=source.dimensions?.height||0,attachment=emitterLocal(source,kind,height,target,spec,(state.weaponCombat?.nextEventId||1)-1),from=rules.emitter(source,{kind,spec,emitter:attachment});
+    const aim=kind==='beam'?target:rules.intercept({...source,x:from.x,y:from.y},target,spec.speed),to={x:aim.x,y:aim.y},travel=kind==='beam'?.07:Math.min(2,Math.hypot(to.x-from.x,to.y-from.y)/Math.max(1,spec.speed)),padding=kind==='beam'?0:spec.radius||0;
+    const horizon=Math.ceil((travel+.1)*8)/8,box={system:source.system,minX:Math.min(from.x,to.x)-padding-8,minY:Math.min(from.y,to.y)-padding-8,maxX:Math.max(from.x,to.x)+padding+8,maxY:Math.max(from.y,to.y)+padding+8,predictSeconds:horizon};
+    const native=!sceneProvider&&window.nativeShipSystems?.neighborhood,nearby=native?window.nativeShipSystems.neighborhood(state,box):collisionScene(state,source.system);
+    const local=native?nearby:nearby.querySwept?.(from,to,padding,{instant:kind==='beam',horizon})||nearby,impact={sourceId:source.id,sourceGovernmentId:source.entity?.ownerGovernmentId,sourcePlayerOwned:rules.playerOwned?.(state,source)};
+    const friends=(local.bystanders||[]).filter(h=>String(h.id)!==String(target.id)&&!rules.sameOwner(source,h)&&window.nativeFactionDefence.friendly(state,h.entity||h,impact)).map(h=>({...h,previousX:h.x,previousY:h.y,x:h.x+(h.vx||0)*travel,y:h.y+(h.vy||0)*travel}));
+    return rules.firstContact(from,to,source,null,{bystanders:friends},undefined,undefined,padding)?.target||null;
+  }
   function firingStatus(state,source,target,{holder,defaults,selection,forward=false}={}){
     source=describe(state,source||player(state));holder||=source.id==='player'?state:source.entity||source;
     const result={ok:false,reason:'unavailable',message:'Target unavailable.',weapons:[],maxRange:0,range:0,remaining:0,distance:target?Math.hypot(target.x-source.x,target.y-source.y):0};
@@ -88,6 +100,8 @@
     if(source.hull===0||source.entity?.hull<=0)return finish('destroyed','This ship is destroyed.');
     if(source.entity?.phase==='disabled')return finish('disabled','Weapons disabled during hull repair.');
     if(source.definition?.capabilities?.armed===false)return finish('unarmed','This ship cannot fire weapons.');
+    if(target&&!rules.canHit(source,target))return finish('own-ship','Weapons cannot target your own ship sections.');
+    if(target&&rules.sameFleet?.(state,source,target))return finish('friendly-target','This ship belongs to your fleet.');
     const loadouts=window.nativeWeaponLoadout;if(!loadouts)return finish('no-weapons','Shared weapon equipment is unavailable.');
     defaults||=source.definition?.equipment;
     const fitted=choicesFor(loadouts.equipped(state,holder,defaults),selection),clock=now(state);
@@ -95,6 +109,8 @@
       const visual=weaponVisual(item.weapon),spec=effectiveSpec(state,holder,item.weapon,visual.kind),eligible=unguided?
         {ok:visual.kind!=='beam',reason:visual.kind==='beam'?'lock':'ready',inRange:true,inArc:true}:
         validTarget?rules.firingStatus(source,target,spec,visual.kind):{ok:false,reason:'unavailable',inRange:false,inArc:false};
+      const friend=eligible.ok&&!unguided?friendlyLine(state,source,target,spec,visual.kind):null;
+      if(friend){eligible.ok=false;eligible.reason='friendly-line';}
       const remaining=Math.max(0,(Number(item.instance.readyAt)||0)-clock),ready=loadouts.ready(item.instance,clock);
       return {...item,kind:visual.kind,spec,inRange:eligible.inRange,inArc:eligible.inArc,canReach:eligible.ok,ready,remaining,
         reason:!visual.style?'visuals':!eligible.ok?eligible.reason:!ready?'recharge':'ready'};
@@ -107,6 +123,7 @@
     if(reachable.length){result.remaining=Math.min(...reachable.map(item=>item.remaining));return finish('recharge',`${unguided?'Projectile weapons':'Weapons in range'} are recharging (${result.remaining.toFixed(1)} s).`);}
     if(result.weapons.every(item=>item.reason==='visuals'))return finish('visuals','Weapon visuals are unavailable or still loading.');
     if(unguided)return finish('lock','Phasers require a target lock. Torpedoes and disruptors can fire straight ahead.');
+    if(result.weapons.some(item=>item.reason==='friendly-line'))return finish('friendly-line','Holding fire: a friendly ship is crossing the firing line.');
     if(result.weapons.every(item=>!item.inRange))return finish('range',`Out of range. Fitted weapons reach up to ${result.maxRange} units.`);
     if(result.weapons.some(item=>item.reason==='blocked'))return finish('blocked','Projectile firing line is blocked.');
     return finish('arc','Target is outside the firing arc of weapons in range.');
@@ -172,10 +189,11 @@
     return {ok:false,error:!visible?'Weapon visuals are unavailable or still loading.':available?'Target is out of range, outside the firing arc, or blocked.':'All fitted weapons are recharging.'};
   }
   function applyHit(state,result,event,source){
+    if(result.target&&!rules.canHit(source||{id:event.sourceId},result.target))return {ok:false,reason:'own-ship'};
     if(options.applyHit)return options.applyHit(state,result,event,source);
     if(window.nativeShipSystems)return window.nativeShipSystems.applyHit(state,result,event,source);
     const target=result.target;if(!target)return {ok:false};
-    const impact={from:result.from||result.point,point:result.point,contact:result.contact,collision:result,kind:event.kind,weaponEventId:event.id,source:source.id==='player'?'player':'ai',sourceId:source.id,sourceGovernmentId:event.sourceGovernmentId??source.entity?.ownerGovernmentId};
+    const impact={from:result.from||result.point,point:result.point,contact:result.contact,collision:result,kind:event.kind,weaponEventId:event.id,source:source.id==='player'?'player':'ai',sourceId:source.id,sourceGovernmentId:event.sourceGovernmentId??source.entity?.ownerGovernmentId,sourcePlayerOwned:event.sourcePlayerOwned??rules.playerOwned?.(state,source)};
     if(target.rockId!=null)return window.nativeAsteroidCombat?.weaponHit(state,target.rockId,event.damage,impact)||{ok:false};
     if(target.id==='player')return window.nativeCombatShots.onPlayerHit?.(state,event.damage,impact)||{ok:false};
     if(String(target.id).startsWith('tug:'))return window.nativeSolEconomy?.hit(state,Number(String(target.id).slice(4)),event.damage,impact)||{ok:false};
@@ -202,21 +220,23 @@
     const {state,getTarget,owner,onHit,onResolved}=options;
     if(blocked()||window.vexedWarp?.active&&(!options.shooter||options.shooter.id==='player'))return {ok:false,error:'Resume flight before firing.'};
     const shooter=describe(state,options.getSource?.()||options.shooter||player(state)),target=getTarget?.()||options.target;
-    if(window.nativeDevTraffic?.active(state)&&shooter.id!=='player')return {ok:false,reason:'quiet-dev',error:'NPC weapons are suspended in the local Dev test.'};
+    if(window.nativeDevTraffic?.allowsSource(state,shooter.id)===false)return {ok:false,reason:'quiet-dev',error:'NPC weapons are suspended in the local Dev test.'};
     const unguided=options.forward===true&&!target;
     if(!unguided&&(!target||(target.system??shooter.system)!==shooter.system||target.targetable===false))return {ok:false,reason:'unavailable',error:'Target unavailable.'};
+    if(target&&!rules.canHit(shooter,target))return {ok:false,reason:'own-ship',error:'Weapons cannot target your own ship sections.'};
+    if(target&&rules.sameFleet?.(state,shooter,target))return {ok:false,reason:'friendly-target',error:'This ship belongs to your fleet.'};
     if(shooter.definition?.capabilities?.armed===false)return {ok:false,error:'This ship cannot fire weapons.'};
     if(shooter.entity?.hull<=0||shooter.hull===0)return {ok:false,error:'This ship is destroyed.'};
     if(shooter.entity?.phase==='disabled')return {ok:false,error:'Engines and weapons are disabled during hull repair.'};
     const system=shooter.system??state.system,holder=options.holder||(shooter.id==='player'?state:shooter.entity||options.shooter||shooter);
     const defaults=options.defaults||shooter.definition?.equipment||window.VexedMirrorWorld?.ships?.find(item=>item.id===Number(shooter.shipType))?.defaultWeapons;
-    const armed=arm(state,undefined,(spec,kind)=>unguided?kind!=='beam':rules.firingSolution(shooter,target,spec,kind),{holder,defaults,selection:options.weaponInstance?{instance:options.weaponInstance}:options.selection});
+    const armed=arm(state,undefined,(spec,kind)=>unguided?kind!=='beam':rules.firingSolution(shooter,target,spec,kind)&&!friendlyLine(state,shooter,target,spec,kind),{holder,defaults,selection:options.weaponInstance?{instance:options.weaponInstance}:options.selection});
     if(!armed.ok){const status=firingStatus(state,shooter,target,{holder,defaults,forward:unguided,selection:options.weaponInstance?{instance:options.weaponInstance}:options.selection});return {...armed,reason:status.reason,error:status.message};}
     const combat=combatState(state),clock=now(state),height=options.shipHeight??shooter.dimensions?.height??0;
     const attachment=emitterLocal(shooter,armed.kind,height,target,armed.spec,combat.nextEventId-1);
     const event=rules.startShot(armed.weapon,armed.kind,shooter,target,clock,height*.36,armed.spec,attachment);
     Object.assign(event,{id:combat.nextEventId++,system,owner:owner||shooter.category||'ship',weaponId:armed.weapon.id,weaponInstanceId:armed.instance?.id,
-      weapon:{...armed.weapon},slot:armed.slot,sourceGovernmentId:shooter.entity?.ownerGovernmentId,sourceSnapshot:snapshot(shooter),targetSnapshot:target?snapshot(target):null,resolved:false});
+      weapon:{...armed.weapon},slot:armed.slot,sourceGovernmentId:shooter.entity?.ownerGovernmentId,sourcePlayerOwned:rules.playerOwned?.(state,shooter)||false,sourceSnapshot:snapshot(shooter),targetSnapshot:target?snapshot(target):null,resolved:false});
     const muzzle=rules.emitter(shooter,event);
     if(event.projectile){event.x=muzzle.x;event.y=muzzle.y;}else{event.from=muzzle;const angle=Math.atan2(target.y-muzzle.y,target.x-muzzle.x);event.beamEnd={x:muzzle.x+Math.cos(angle)*event.spec.range,y:muzzle.y+Math.sin(angle)*event.spec.range};}
     const entry={getSource:options.getSource,getTarget,dimensions:options.dimensions,shielded:options.shielded,onHit,onResolved};
@@ -308,17 +328,22 @@
     if(!Number.isFinite(dt)||dt<=0||blocked())return;
     if(!window.nativeSimulation)combat.clock+=dt;else combat.clock=now(state);
     for(const event of [...combat.events]){
-      if(window.nativeDevTraffic?.active(state)&&event.sourceId!=='player'){event.cancelled=true;event.alive=false;continue;}
+      if(window.nativeDevTraffic?.allowsSource(state,event.sourceId)===false){event.cancelled=true;event.alive=false;continue;}
       if(event.cancelled||event.resolved)continue;
       if(event.sourceId==='player'&&(event.system!==state.system||window.vexedWarp?.active)){event.cancelled=true;event.alive=false;continue;}
       // A pending instantaneous beam has no flight to integrate. Its preview
       // reads current poses when painted; resolve those poses only when due.
       if(!event.projectile&&now(state)<event.dueAt)continue;
       const entry=cache(state).get(event.id),sourceShip=event.projectile?(event.sourceSnapshot?.id!=null?event.sourceSnapshot:{id:event.sourceId}):liveSource(state,event,entry),current=liveTarget(state,event,entry);
+      if(current&&rules.sameFleet?.(state,sourceShip,current)){event.cancelled=true;event.alive=false;continue;}
       const target=event.unguided?null:fitTarget(current||{...event.targetSnapshot,targetable:false},entry);
       if(current)event.targetSnapshot=snapshot(current);
       const result=rules.stepShot(event,sourceShip,target,collisionScene(state,event.system),now(state),dt,target?.radii,target?.dimensions);
       if(!result)continue;
+      // A teammate can enter after the launch decision. The shared contact is
+      // still an obstruction: abort here, consuming the shot, rather than
+      // damaging the fleet mate or passing through to the hostile behind it.
+      if(result.kind==='hit'&&rules.sameFleet?.(state,sourceShip,result.target)){result.kind='abort';result.reason='friendly-crossing';event.safeAbort=true;event.obstructedBy=result.target.id;}
       event.resolved=true;event.alive=false;event.resolvedAt=now(state);event.point=result.point;
       if(result.kind==='hit'){
         event.hitTargetId=result.target.id;event.hitTargetSnapshot=snapshot(result.target);event.contact=result.contact;
@@ -400,7 +425,7 @@
     return true;
   }
   function paintAll(ctx,view){
-    for(const event of combatState(view.state).events)if(event.system===view.state.system&&(!window.nativeDevTraffic?.active(view.state)||event.sourceId==='player'))paint(ctx,visualFor(view.state,event),view);
+    for(const event of combatState(view.state).events)if(event.system===view.state.system&&window.nativeDevTraffic?.allowsSource(view.state,event.sourceId)!==false)paint(ctx,visualFor(view.state,event),view);
   }
   return {fork,arm,fire,fireFor,advance,cancel,isVisible,create,source,paint,paintAll,hitDelay,weaponVisual,reset,contact,worldPoint,ready,setVisualCatalog,applyHit,
     scene,configureScene:provider=>{sceneProvider=provider;},importEvent,migrate,restore:migrate,snapshot,beamContactFor,firingStatus,threats,activeProjectile,hasActiveProjectiles,awarenessMetrics:state=>({...awareness.get(state)}),isReady:()=>styles.size>0};

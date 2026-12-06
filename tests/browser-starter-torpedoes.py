@@ -43,7 +43,7 @@ try:
             page.locator('#inventoryBtn').click()
             page.wait_for_selector('#ship-inventory canvas.ready',timeout=60000)
             page.locator('#ship-inventory [data-equipment-kind="weapon"][data-equipment-place="slot"][data-equipment-index="1"]').click()
-            assert page.locator('.inventory-detail-heading strong').inner_text()=='Photon Torpedo'
+            assert page.locator('.inventory-detail-heading strong').inner_text()=='Light Photon Torpedo Launcher I'
             page.screenshot(path=str(OUT/(name.lower()+'-inventory.png')))
             page.locator('.inventory-close').click()
             page.locator('#pauseBtn').click()

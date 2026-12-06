@@ -145,6 +145,7 @@
       window.nativeSimulationFrame?.count(scene.state,'tacticalDecisions');
     }else{command=previous.command;window.nativeSimulationFrame?.count(scene.state,'tacticalDecisionReuses');}
     if(actor){command=scene.state&&window.nativeShipTraffic?.avoidance?window.nativeShipTraffic.avoidance(scene.state,actor,scene.bystanders||[],command,movement):window.nativeShipMotion.avoidShips(actor,scene.bystanders||[],command,movement);command=window.nativeShipMotion.avoidBodies(actor,command,movement,[...window.nativeShipMotion.navigationBodies(ship.system),...(scene.bodies||[]),...(scene.rocks||[]).map(r=>({x:r.x,y:r.y,radius:r.radius??r.size*.43}))]);}
+    if(!movement.propulsion)command=window.nativeShipMotion.forwardCommand(ship,command,movement);
     ship.motionTime=scene.clock;window.nativeShipMotion.step(ship,command,movement,scene.dt,scene.state);return ship.combatAI;
   }
   function coast(ship,dt,state){if(ship.combatAI)window.nativeShipMotion.step(ship,{coast:true},window.nativeShipMotion.profiles.coast(),dt,state);}

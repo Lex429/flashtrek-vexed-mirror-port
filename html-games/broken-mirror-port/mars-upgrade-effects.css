@@ -26,9 +26,9 @@
 .mars-install-scan>i{position:absolute;inset:0;background:linear-gradient(transparent 32%,#b5f3dd18 44%,#d5ffe182 49%,#c3f4e01f 51%,transparent 64%);animation:mars-installed-scan 1.4s .28s both}
 .mars-install-card-frame{position:absolute;left:var(--cardLeft);top:var(--cardTop);width:var(--cardWidth);height:var(--cardHeight);border:2px solid #ffe0a5;border-radius:3px;box-shadow:0 0 18px #edc08755,inset 0 0 20px #b9f8de20;animation:mars-installed-card 2.5s both}
 .mars-install-perimeter{position:absolute;inset:1px;border:1px solid #d7efb6;box-shadow:inset 0 0 40px #9bdccb18;animation:mars-installed-perimeter 1.2s both}
-#shipyard-services[data-upgrade-installing] [data-installed-upgrade]{color:#d9edbc;border-color:#f4d49b}
-#shipyard-services[data-upgrade-installing]>header>div:first-child{opacity:0}
-#shipyard-services[data-upgrade-installing] .yard-build-stats [data-installed-upgrade] strong{color:#d9f3c6}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory])[data-upgrade-installing] [data-installed-upgrade]{color:#d9edbc;border-color:#f4d49b}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory])[data-upgrade-installing]>header>div:first-child{opacity:0}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory])[data-upgrade-installing] .yard-build-stats [data-installed-upgrade] strong{color:#d9f3c6}
 @keyframes mars-installed-banner{0%{opacity:0;transform:translateY(-28px)}12%,86%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-15px)}}
 @keyframes mars-installed-seal{0%{opacity:0;transform:rotate(-40deg) scale(.55)}70%{opacity:1;transform:rotate(-5deg) scale(1.08)}100%{opacity:1;transform:rotate(-8deg) scale(1)}}
 @keyframes mars-installed-number{0%{opacity:0;transform:translateY(12px) scale(.8)}70%{opacity:1;transform:translateY(-2px) scale(1.08)}100%{opacity:1;transform:translateY(0) scale(1)}}
@@ -57,19 +57,19 @@
 .mars-install-lock>i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
 .mars-install-lock>i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
 .mars-install-lock>i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
-#shipyard-services .mars-shop-card{overflow:hidden}
-#shipyard-services .mars-shop-card[data-installed-upgrade="card"]::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(105deg,transparent 10%,#efffd652 48%,transparent 75%);animation:mars-installed-tile-sweep .85s both;animation-delay:calc(0s - var(--install-elapsed,0ms))}
-#shipyard-services .mars-tier-bar[data-installed-upgrade="tier"]{border-color:#d9ffe5;transform-origin:left center;animation:mars-installed-tier 1.35s .85s both;animation-delay:calc(.85s - var(--install-elapsed,0ms))}
-#shipyard-services [data-installed-upgrade="stat"] strong{position:relative}
-#shipyard-services [data-installed-upgrade="stat"] strong>b{animation:mars-installed-stat-in .9s .55s both;animation-delay:calc(.55s - var(--install-elapsed,0ms))}
-#shipyard-services .mars-installed-old{position:absolute;left:0;top:0;font:inherit;color:#a7c6cc;white-space:nowrap;animation:mars-installed-stat-out .9s .55s both;animation-delay:calc(.55s - var(--install-elapsed,0ms))}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) .mars-shop-card{overflow:hidden}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) .mars-shop-card[data-installed-upgrade="card"]::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(105deg,transparent 10%,#efffd652 48%,transparent 75%);animation:mars-installed-tile-sweep .85s both;animation-delay:calc(0s - var(--install-elapsed,0ms))}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) .mars-tier-bar[data-installed-upgrade="tier"]{border-color:#d9ffe5;transform-origin:left center;animation:mars-installed-tier 1.35s .85s both;animation-delay:calc(.85s - var(--install-elapsed,0ms))}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) [data-installed-upgrade="stat"] strong{position:relative}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) [data-installed-upgrade="stat"] strong>b{animation:mars-installed-stat-in .9s .55s both;animation-delay:calc(.55s - var(--install-elapsed,0ms))}
+:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) .mars-installed-old{position:absolute;left:0;top:0;font:inherit;color:#a7c6cc;white-space:nowrap;animation:mars-installed-stat-out .9s .55s both;animation-delay:calc(.55s - var(--install-elapsed,0ms))}
 @keyframes mars-installed-packet{0%{opacity:0;transform:translateX(0) scaleX(.4)}20%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateX(var(--rayLength)) scaleX(1.4)}}
 @keyframes mars-installed-lock{0%{opacity:0;transform:scale(1.4) rotate(8deg)}24%,60%{opacity:1;transform:scale(.9) rotate(0)}100%{opacity:0;transform:scale(.96)}}
 @keyframes mars-installed-tile-sweep{0%{opacity:0;transform:translateX(-100%)}20%{opacity:1}100%{opacity:0;transform:translateX(100%)}}
 @keyframes mars-installed-tier{0%{opacity:.15;transform:scaleX(.12)}45%{opacity:1;transform:scaleX(1.15) scaleY(1.7)}75%{opacity:.65;transform:scaleX(1)}100%{opacity:1;transform:scale(1)}}
 @keyframes mars-installed-stat-in{0%,20%{opacity:0;transform:translateY(9px)}75%{opacity:1;transform:translateY(-2px)}100%{opacity:1;transform:translateY(0)}}
 @keyframes mars-installed-stat-out{0%,20%{opacity:1;transform:translateY(0)}75%,100%{opacity:0;transform:translateY(-10px)}}
-@media(prefers-reduced-motion:reduce){.mars-install-ray>b,.mars-install-lock,#shipyard-services .mars-shop-card[data-installed-upgrade]::after,#shipyard-services .mars-installed-old{display:none}#shipyard-services [data-installed-upgrade],#shipyard-services [data-installed-upgrade] strong>b{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.mars-install-ray>b,.mars-install-lock,:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) .mars-shop-card[data-installed-upgrade]::after,:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) .mars-installed-old{display:none}:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) [data-installed-upgrade],:is(#shipyard-services,#ship-inventory[data-fleet-inventory]) [data-installed-upgrade] strong>b{animation:none!important}}
 @media(max-width:680px){
  .mars-install-fx[data-weapon-upgrade] .mars-install-message>strong{font-size:11px;line-height:1.15}
  .mars-install-fx[data-weapon-upgrade] .mars-install-message>small{line-height:1.1}

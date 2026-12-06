@@ -3,6 +3,28 @@
   'use strict';
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
+  let ownedParts=null,ownedIds=new Set(['player']);
+  function sameOwner(source,target){
+    const a=source?.id,b=target?.id;if(a==null||b==null)return false;
+    if(String(a)===String(b))return true;
+    const owner=id=>{const match=/^prometheus:npc:([^:]+):(top|middle|bottom)$/.exec(String(id));return match?decodeURIComponent(match[1]):String(id);};
+    if(owner(a)===owner(b))return true;
+    // Use definition data in both foreground and lightweight startup workers.
+    // Identity survives docking, pilot changes and saved in-flight weapons.
+    const parts=window.nativePrometheusDefinitions?.parts;
+    if(parts&&parts!==ownedParts){ownedParts=parts;ownedIds=new Set(['player',...parts.map(part=>'prometheus:'+part.key)]);}
+    return ownedIds.has(a)&&ownedIds.has(b);
+  }
+  const canHit=(source,target)=>!!target&&!sameOwner(source,target);
+  // Captain ownership is separate from physical assembly identity: allied
+  // hulls still block shots, but may never become deliberate fleet targets.
+  function playerOwned(state,ship){
+    if(!ship)return false;const e=ship.entity||ship,id=ship.id??e.id;
+    if(e===state||id==='player'||ownedIds.has(id)||e.playerOwned||ship.playerOwned||e.carrier?.category==='player')return true;
+    const match=/^prometheus:npc:([^:]+):(top|middle|bottom)$/.exec(String(id)),parent=e.carrier?.category==='civilian'?e.carrier.id:match?decodeURIComponent(match[1]):id;
+    return !!state&&!!window.nativeNpcLives?.find?.(state,parent)?.playerOwned;
+  }
+  const sameFleet=(state,a,b)=>playerOwned(state,a)&&playerOwned(state,b);
   const velocity=ship=>({x:Number.isFinite(ship.vx)?ship.vx:Math.cos(ship.heading||0)*(Number(ship.speed)||0),y:Number.isFinite(ship.vy)?ship.vy:Math.sin(ship.heading||0)*(Number(ship.speed)||0)});
   // Motor speeds are relative to inherited launch velocity, shared by every shooter.
   const torpedoes=Object.freeze({13:{speed:900,turn:3.2},15:{speed:1350,turn:2.4},16:{speed:1650,turn:2.8},
@@ -62,6 +84,7 @@
     // the launcher's translating frame is a direction, not a second range test.
     const distance=Math.hypot(target.x-ship.x,target.y-ship.y);
     const inRange=distance<=spec.range,inArc=Math.abs(wrap(Math.atan2(dy,dx)-(ship.heading||0)))<=spec.arc;
+    if(!canHit(ship,target))return {ok:false,reason:'own-ship',distance,inRange,inArc};
     if(!inRange)return {ok:false,reason:'range',distance,inRange,inArc};
     if(!inArc)return {ok:false,reason:'arc',distance,inRange,inArc};
     // Fire at the lock even when another surface occupies the line. The shared
@@ -98,6 +121,7 @@
       best={kind:'hit',t,target:candidate,point:contact.world,sweepPoint:intersection,from:{...from},contact};
     };
     const testShip=original=>{
+      if(!canHit(source,original))return;
       let candidate=original;
       if(candidate.rockId!=null)return; // Asteroids use their physical rock outline below.
       if(instant)candidate={...candidate,previousX:candidate.x,previousY:candidate.y};
@@ -226,5 +250,5 @@
     if(attachment){const angle=(source.heading||0)+Math.PI/2,c=Math.cos(angle),s=Math.sin(angle);return {x:source.x+attachment.x*c-attachment.y*s,y:source.y+attachment.x*s+attachment.y*c};}
     return {x:source.x+Math.cos(source.heading||0)*(event.muzzle||0),y:source.y+Math.sin(source.heading||0)*(event.muzzle||0)};
   }
-  window.nativeWeaponRules={weaponSpec,intercept,circleSweep,targetSweep,obstacleHit,firstContact,collisionContact,canFire,launch,stepProjectile,firingSolution,firingStatus,projectileThreat,startShot,stepShot,beamTrace,emitter,wrap};
+  window.nativeWeaponRules={sameOwner,canHit,playerOwned,sameFleet,weaponSpec,intercept,circleSweep,targetSweep,obstacleHit,firstContact,collisionContact,canFire,launch,stepProjectile,firingSolution,firingStatus,projectileThreat,startShot,stepShot,beamTrace,emitter,wrap};
 })();

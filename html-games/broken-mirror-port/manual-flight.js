@@ -101,7 +101,7 @@
   function enter(state,system) {
     const ship=position(state),origin=anchor(system.id);
     if(!ship||!origin)return false;
-    state.system=system.id;
+    const previousSystem=state.system;state.system=system.id;
     state.planet=system.name;
     state.x=ship.x-origin.x;
     state.y=ship.y-origin.y;
@@ -111,6 +111,9 @@
     window.vexedSolFlight?.setTarget(state.localBody,state.system);
     state.landed=false;
     state.discovered=[...new Set([...(state.discovered||[]),system.id])];
+    // Continuous flight changes the coordinate view for the whole escort.
+    // Their absolute positions and velocities survive; no warp is started.
+    window.nativeNpcLives?.followFrame(state,previousSystem);
     return true;
   }
   // Recovery refuge stays in the existing coordinate frame, including Sol's

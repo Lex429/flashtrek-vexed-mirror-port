@@ -70,15 +70,28 @@
   const current=level(s,kind),factor=current+1;
   return {...u,kind,level:current,price:u.price*factor,materials:Object.fromEntries(Object.entries(u.materials).map(([k,n])=>[k,n*factor])),allowed:current<u.max};
  }
- function atomic(s,action,save,{atPort=false}={}){
+ function serviceStatus(s,holder=s){
+  if(holder!==s&&(!holder?.playerOwned||!s.civilianTraffic?.ships.includes(holder)))return {ok:false,error:'Choose a ship in your fleet.'};
+  if(!docked(s))return {ok:false,error:'Dock your flagship at a shipyard to purchase upgrades.'};
+  if(holder!==s){
+   if(holder.system!==s.system||holder.journey)return {ok:false,error:'Bring this ship to the same shipyard.'};
+   const a=window.nativeShipDefinitions.describe(s,s),b=window.nativeNpcLives.pose(s,holder);
+   if(Math.hypot(a.x-b.x,a.y-b.y)>1400)return {ok:false,error:'Bring this ship within 1,400 units of your docked flagship.'};
+   if(window.nativeFleetMissions?.working(holder))return {ok:false,error:'Let this ship finish its mining or cargo delivery first.'};
+  }
+  return {ok:true};
+ }
+ function atomic(s,action,save,{atPort=false,holder=s}={}){
+  if(holder!==s){const allowed=serviceStatus(s,holder);if(!allowed.ok)return allowed;}
   if(!docked(s)&&!atPort)return {ok:false,error:'Complete docking at a shipyard first.'};
   const fields=['latinum','dilithium','minerals','shipyardLedger','shipRefit','shipThrusters','shipEquipment','weaponLoadout','weapons','weaponInventory','repairBay','miningTool','hull','shields','inventoryLayout'];
   const snapshot=JSON.stringify(Object.fromEntries(fields.filter(k=>Object.hasOwn(s,k)).map(k=>[k,s[k]])));
+  const other=holder!==s?JSON.stringify(holder):null;
   try{
    const result=action();if(!result.ok)throw Error(result.error);
    const saved=(save||(()=>window.nativeSaveStorage.write(s)))();if(!saved?.ok)throw Error(saved?.error||'Save failed. Purchase cancelled.');
    window.nativeShipSystems?.invalidate(s);return result;
-  }catch(e){const restored=JSON.parse(snapshot);for(const key of fields)delete s[key];Object.assign(s,restored);window.nativeShipEquipment.ensure(s);if(!Object.hasOwn(restored,'shipThrusters'))delete s.shipThrusters;window.nativeShipSystems?.invalidate(s);return {ok:false,error:e.message};}
+  }catch(e){const restored=JSON.parse(snapshot);for(const key of fields)delete s[key];Object.assign(s,restored);window.nativeShipEquipment.ensure(s);if(!Object.hasOwn(restored,'shipThrusters'))delete s.shipThrusters;if(other){for(const key of Object.keys(holder))delete holder[key];Object.assign(holder,JSON.parse(other));window.nativeShipEquipment.ensure(s,holder);}window.nativeShipSystems?.invalidate(s);return {ok:false,error:e.message};}
  }
  function charge(s,offer){
   const held=k=>window.nativeRegionalMinerals.held(s,k);
@@ -94,25 +107,25 @@
   return {quote:q,before:window.nativeShipDefinitions.forEntity(s),after:window.nativeShipDefinitions.forEntity(draft),
    newBay:category&&q.level<q.max?{category,index:window.nativeShipEquipment.capacities(s)[category]}:null};
  }
- function upgrade(s,kind,save,placement){return atomic(s,()=>{
-  const q=quote(s,kind);if(!q?.allowed)return {ok:false,error:'Maximum upgrade tier reached.'};
+ function upgrade(s,kind,save,placement,{holder=s}={}){return atomic(s,()=>{
+  const q=quote(holder,kind);if(!q?.allowed)return {ok:false,error:'Maximum upgrade tier reached.'};
   const paid=charge(s,q);if(!paid.ok)return paid;
-  const before=window.nativeShipDefinitions.forEntity(s),category=bayKind(kind),index=category?window.nativeShipEquipment.capacities(s)[category]:null;
-  if(s.shipRefit?.version!==1||s.shipRefit.hullType!==s.shipType)s.shipRefit={version:1,hullType:s.shipType,levels:{}};
-  s.shipRefit.levels[kind]=q.level+1;window.nativeShipEquipment.ensure(s);
+  const before=window.nativeShipDefinitions.forEntity(s,holder),category=bayKind(kind),index=category?window.nativeShipEquipment.capacities(s,holder)[category]:null;
+  if(holder.shipRefit?.version!==1||holder.shipRefit.hullType!==holder.shipType)holder.shipRefit={version:1,hullType:holder.shipType,levels:{}};
+  holder.shipRefit.levels[kind]=q.level+1;window.nativeShipEquipment.ensure(s,holder);
   if(placement){if(!category)return {ok:false,error:'This upgrade does not add an equipment bay.'};const placed=window.nativeShipEquipment.placeBay(s,{...placement,category,index});if(!placed.ok)return placed;}
-  const after=window.nativeShipDefinitions.forEntity(s);
+  const after=window.nativeShipDefinitions.forEntity(s,holder);
   // Preserve damage fraction; installing capacity cannot act as a free repair.
-  s.hull=Math.min(after.hull,(Number(s.hull)||0)*after.hull/Math.max(1,before.hull));
-  s.shields=Math.min(after.shields,(Number(s.shields)||0)*after.shields/Math.max(1,before.shields));
+  holder.hull=Math.min(after.hull,(Number(holder.hull)||0)*after.hull/Math.max(1,before.hull));
+  holder.shields=Math.min(after.shields,(Number(holder.shields)||0)*after.shields/Math.max(1,before.shields));
   return {ok:true,message:q.name+' installed.'};
- },save);}
+ },save,{holder});}
  function upgradeThrusters(s,save,options){return atomic(s,()=>{
-  const quote=window.nativeShipThrusters.quote(s);
+  const holder=options?.holder||s,quote=window.nativeShipThrusters.quote(holder);
   if(!quote.allowed)return {ok:false,error:'This hull already has maximum thruster upgrades.'};
-  if(!(s.hull>0)||s.phase==='destroyed')return {ok:false,error:'Repair the hull before upgrading thrusters.'};
+  if(!(holder.hull>0)||holder.phase==='destroyed')return {ok:false,error:'Repair the hull before upgrading thrusters.'};
   const paid=charge(s,quote);if(!paid.ok)return paid;
-  window.nativeShipThrusters.ensure(s).level=quote.level+1;
+  window.nativeShipThrusters.ensure(holder).level=quote.level+1;
   return {ok:true,message:`Built-in thrusters upgraded to Mk ${quote.level+2}.`};
  },save,options);}
  function remove(s,kind,save){return atomic(s,()=>{
@@ -131,20 +144,20 @@
   const paid=charge(s,offer);if(!paid.ok)return paid;const result=window.nativeShipEquipment.grant(s,offer.id);
   return {...result,message:(window.nativeWeaponGrades?.model(offer)?.name||offer.name)+' added to your locker. Fit it in Equipment.'};
  },save);}
- function weaponQuote(s,id){
-  const entry=window.nativeShipEquipment.ownedWeapons(s).find(value=>value.instance.id===id);
+ function weaponQuote(s,id,{holder=s}={}){
+  const entry=window.nativeShipEquipment.ownedWeapons(s,holder).find(value=>value.instance.id===id);
   if(!entry)return null;
   const equipment=window.nativeShipEquipment,stage=equipment.weaponGrade(entry.instance),base=equipment.model(entry.instance.modelId),factor=stage===0?.5:1;
   const materials=Object.keys(base.materials||{}).length?base.materials:{tritanium:Math.max(2,Math.ceil((base.price||1000)/2000)),dilithium:Math.max(1,Math.ceil((base.power||1)*2))};
   return {...entry,level:stage+1,max:3,before:equipment.forInstance(entry.instance),after:equipment.forInstance(entry.instance,Math.min(2,stage+1)),price:Math.max(1,Math.round((base.price||1000)*factor)),materials:Object.fromEntries(Object.entries(materials).map(([key,n])=>[key,Math.max(1,Math.ceil(n*factor))])),allowed:stage<2};
  }
- function upgradeWeapon(s,id,save){return atomic(s,()=>{
-  const q=weaponQuote(s,id);if(!q)return {ok:false,error:'Choose a weapon you own.'};
+ function upgradeWeapon(s,id,save,{holder=s}={}){return atomic(s,()=>{
+  const q=weaponQuote(s,id,{holder});if(!q)return {ok:false,error:'Choose a weapon you own.'};
   if(!q.allowed)return {ok:false,error:'This weapon is fully upgraded.'};
   const paid=charge(s,q);if(!paid.ok)return paid;
-  const result=window.nativeShipEquipment.advanceWeaponGrade(s,id);
+  const result=window.nativeShipEquipment.advanceWeaponGrade(s,id,{holder});
   return {...result,message:q.after.name+' installed. Recharge improved.'};
- },save);}
+ },save,{holder});}
  function fit(s,id,slot,save){return atomic(s,()=>{
   const eq=window.nativeShipEquipment.ensure(s),item=eq.instances[id],index=eq.locker.indexOf(id);
   if(!item||index<0)return {ok:false,error:'Choose owned equipment in your locker.'};
@@ -167,6 +180,6 @@
   const adapted=shield.id==='fed-adaptive'&&family!=='unknown'&&previous?.family===family&&now-previous.lastHit<=8;
   s.shieldResponse={lastHit:now,family};return adapted?Math.max(0,amount-Math.min(amount,Math.max(0,Number(s.shields)||0)/.8)*.2):amount;
  }
- window.nativeShipyardRefits=Object.freeze({upgrades,weapons,shields,model:id=>models.get(String(id)),level,budget,slots,stats,quote,preview,validateFit,docked,upgrade,upgradeThrusters,remove,buy,weaponQuote,upgradeWeapon,fit,unfit,advance,shieldHit,
+ window.nativeShipyardRefits=Object.freeze({upgrades,weapons,shields,model:id=>models.get(String(id)),level,budget,slots,stats,quote,preview,validateFit,docked,serviceStatus,upgrade,upgradeThrusters,remove,buy,weaponQuote,upgradeWeapon,fit,unfit,advance,shieldHit,
   canMineralUpgrade:()=>true});
 })();

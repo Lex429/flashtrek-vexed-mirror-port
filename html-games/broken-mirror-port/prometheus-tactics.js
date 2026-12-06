@@ -3,8 +3,8 @@
  'use strict';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const policy=Object.freeze({flank:Math.PI*2/3,sweep:.27,sweepRate:.15,courseRate:.7,rangeRate:100,retreatHull:.36,recoverHull:.55});
- function plan(state,entity,target,lead,dt){
-  const g=state.prometheus,parts=window.nativePrometheusDefinitions.parts,others=parts.filter(p=>p.type!==g.leadType),side=others.findIndex(p=>p.type===entity.shipType)===0?-1:1;
+ function plan(state,entity,target,lead,dt,carrier=state){
+  const g=carrier.prometheus,parts=window.nativePrometheusDefinitions.parts,others=parts.filter(p=>p.type!==g.leadType),side=others.findIndex(p=>p.type===entity.shipType)===0?-1:1;
   const actor=window.nativeShipDefinitions.describe(state,entity,{category:'prometheus'}),fitted=window.nativeWeaponLoadout.equipped(state,entity);
   const weapons=fitted.filter(v=>v.weapon.damage>0).map(v=>({...v,spec:window.nativeWeaponRules.weaponSpec(v.weapon,window.nativeCombatShots.weaponVisual(v.weapon).kind)}));
   const weight=weapons.reduce((n,v)=>n+v.spec.damage,0)||1,range=weapons.length?Math.max(...weapons.map(v=>v.spec.range)):0;
@@ -29,7 +29,7 @@
   let goal={x:target.x+vx*leadTime+c*pilot.radius,y:target.y+vy*leadTime+s*pilot.radius,
    vx:vx-s*omega*pilot.radius+c*dr,vy:vy+c*omega*pilot.radius+s*dr};
   // Keep the physical route outside both the enemy hull and the piloted hull.
-  for(const obstacle of [target,window.nativeShipDefinitions.describe(state,state,{category:'player'})]){
+  for(const obstacle of [target,window.nativeShipDefinitions.describe(state,carrier,{category:carrier===state?'player':'civilian'})]){
    const routed=window.nativeShipMotion.attachmentGoal(actor,obstacle,goal);
    if(routed!==goal)goal={...routed,vx,vy};
   }

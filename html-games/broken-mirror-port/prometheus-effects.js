@@ -6,8 +6,8 @@
  const pose=d=>window.nativeSimulationFrame?.renderPose?.(d.state,d)||d;
  const ports=type=>window.nativeShipDefinitions.artworkProfile(type)?.effectPorts;
  function reset(state){histories.delete(state);}
- function advance(state,ships){
-  let tracks=histories.get(state);if(!tracks)histories.set(state,tracks=new Map());
+ function advance(state,ships,carrier=state){
+  let tracks=histories.get(carrier);if(!tracks)histories.set(carrier,tracks=new Map());
   for(const ship of ships){
    const applied=ship.entity?.motionActuation,jets=applied?.jets||[],engines=jets.filter(j=>j.kind==='engine'),rear=jets.filter(j=>j.dy>0),front=jets.filter(j=>j.dy<0);
    tracks.set(ship.id,{...applied,jets,thrust:Math.max(0,...(engines.length?engines:rear).map(j=>j.level)),braking:Math.max(0,...front.map(j=>j.level)),yaw:applied?.alpha||0});
@@ -66,13 +66,13 @@
   for(const point of hardpoints)bloom(ctx,point.x*w,point.y*h,3.4,strength*.45,color);
   ctx.restore();
  }
- function paint(ctx,state,lead,escorts,view,layer){
-  const g=state.prometheus;if(!g)return;
+ function paint(ctx,state,lead,escorts,view,layer,carrier=state){
+  const g=carrier.prometheus;if(!g)return;
   const at=now(state),age=at-g.startedAt,joined=g.mode==='joined',docking=g.mode==='recalling'&&g.dockingAt!=null;
   const z=view.zoom||1,d=pose(lead),ships=[lead,...escorts],coupling=g.mode==='separating'||g.mode==='recalling';
   ctx.save();ctx.translate(view.cx-view.ship.x*z,view.cy-view.ship.y*z);ctx.scale(z,z);ctx.globalCompositeOperation='screen';
   for(const ship of ships){
-    if(coupling)plume(ctx,ship,at,docking,histories.get(state)?.get(ship.id),layer);
+    if(coupling)plume(ctx,ship,at,docking,histories.get(carrier)?.get(ship.id),layer);
   }
   if(layer!=='under'){
    if(g.mode==='separating'){

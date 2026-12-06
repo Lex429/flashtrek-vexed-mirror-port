@@ -110,6 +110,7 @@ try:
    page.locator('[data-yard-tab="upgrades"]').click()
    before=page.evaluate('()=>({latinum:__yardState.latinum,price:nativeShipThrusters.quote(__yardState).price})')
    if yard['id']=='mars-earth-shipyard-01':
+    page.locator('[data-tech-mode="list"]').click()
     page.locator('.mars-shop-card[data-upgrade-card="thrusters"] h2').click()
     assert page.evaluate('()=>__yardState.latinum')==before['latinum']
     page.locator('[data-yard-action="buy-upgrade"][data-kind="thrusters"]').click()

@@ -8,8 +8,8 @@
     const lives=window.nativeNpcLives,repairs=window.nativeShipRepairs,definitions=window.nativeShipDefinitions;
     repairs.initialize(state);lives.initialize(state);
     const ships=state.civilianTraffic.ships;
-    const target=ships.find(ship=>ship.shipType===52&&ship.system===state.system&&!ship.journey&&!ship.cargo&&ship.phase!=='destroyed');
-    const medic=ships.find(ship=>ship.shipType===58&&ship.system===state.system&&!ship.journey&&ship.phase!=='destroyed');
+    const target=ships.find(ship=>!ship.playerOwned&&ship.shipType===52&&ship.system===state.system&&!ship.journey&&!ship.cargo&&ship.phase!=='destroyed');
+    const medic=ships.find(ship=>!ship.playerOwned&&ship.shipType===58&&ship.system===state.system&&!ship.journey&&ship.phase!=='destroyed');
     if(!target||!medic)return {ok:false,error:'No local rescue pair is available.'};
 
     // Equip the existing Olympic at a real berth, with its own credits and

@@ -1,0 +1,289 @@
+/* Fleet pages fit their viewport; additional vessels and belongings use pages. */
+/* Each fleet task gets the available width; the roster stays bounded and paged. */
+.mars-install-fx[data-fleet-upgrade]{position:fixed;z-index:130}
+#ship-inventory[data-right-page=fleet] :is(.inventory-fleet-page,.fleet-roster-list,.fleet-order-panel){overflow:hidden!important}
+#ship-inventory[data-right-page=fleet] .inventory-panel{grid-template-rows:auto minmax(0,1fr)}
+#ship-inventory[data-right-page=fleet] .inventory-inspector{display:none}
+#ship-inventory[data-right-page=fleet] .fleet-workspace{height:100%;flex-shrink:1;gap:9px;min-height:0}
+#ship-inventory[data-right-page=fleet] .fleet-topline h3{font-size:20px;margin:2px 0}
+#ship-inventory[data-right-page=fleet] .fleet-topline p{font-size:11px}
+#ship-inventory[data-right-page=fleet] .fleet-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(290px,1fr);gap:18px;flex:1;min-height:0}
+#ship-inventory[data-right-page=fleet] .fleet-roster-panel{gap:8px;min-height:0}
+#ship-inventory[data-right-page=fleet] .fleet-roster-list{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--fleet-roster-rows),minmax(0,1fr));flex:1;min-height:0;max-height:none;gap:7px}
+.fleet-roster-entry{display:grid;grid-template-columns:minmax(0,1fr) 66px;gap:5px;min-width:0;min-height:0}
+#ship-inventory .fleet-roster-entry .fleet-vessel{min-height:0;height:100%;padding:6px 9px;gap:8px;grid-template-columns:18px 37px minmax(0,1fr) auto}
+#ship-inventory .fleet-roster-entry .fleet-vessel-check{position:static}
+#ship-inventory .fleet-roster-entry .fleet-vessel-order{position:static;align-self:center;padding:3px;font-size:8px}
+#ship-inventory .fleet-roster-entry .fleet-vessel-art{width:37px;height:56px}
+#ship-inventory .fleet-roster-entry .fleet-vessel-art canvas{width:37px;height:56px}
+#ship-inventory .fleet-roster-entry .fleet-vessel-main{gap:3px;min-width:0}
+#ship-inventory .fleet-roster-entry .fleet-vessel-main strong{font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#ship-inventory .fleet-roster-entry .fleet-vessel-class{font-size:9px}
+#ship-inventory .fleet-roster-entry .fleet-vessel-status{min-height:0;font-size:9px;line-height:1.2;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#ship-inventory .fleet-roster-entry .fleet-vessel-bottom{font-size:8px;margin:0}
+#ship-inventory .fleet-open-inventory{padding:6px;border:1px solid #77b5b655;border-radius:6px;background:linear-gradient(140deg,#284c50,#142d37);color:#c8e9e5;font-size:10px;min-width:0}
+.fleet-roster-pages{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;color:#91b1b7;font-size:10px}
+.fleet-roster-pages>div{display:flex;gap:5px}
+#ship-inventory .fleet-roster-pages button{width:30px;height:26px;padding:0;border:1px solid #638b8d55;border-radius:4px;background:#17333d;color:#d5efed;font-size:19px}
+.fleet-step-tabs{display:none}
+.fleet-order-back,.fleet-order-next,.fleet-confirm-title{display:none}
+.fleet-roster-list>.fleet-empty{grid-row:1/-1;min-height:0;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#ship-inventory[data-right-page=fleet] .fleet-order-panel{min-height:0;gap:8px}
+#ship-inventory[data-right-page=fleet] .fleet-mission{min-height:56px;padding:8px;gap:3px 7px}
+#ship-inventory[data-right-page=fleet] .fleet-mission strong{font-size:11px}
+#ship-inventory[data-right-page=fleet] .fleet-mission span{font-size:9px}
+#ship-inventory[data-right-page=fleet] .fleet-mission-explain{margin:0;font-size:10px;line-height:1.4}
+#ship-inventory[data-right-page=fleet] .fleet-destination{gap:4px}
+#ship-inventory[data-right-page=fleet] .fleet-destination select{padding:7px;font-size:11px}
+#ship-inventory[data-right-page=fleet] .fleet-order-footer{gap:6px;margin-top:auto}
+#ship-inventory[data-right-page=fleet] .fleet-assign{min-height:35px;font-size:12px}
+#ship-inventory[data-right-page=fleet] .fleet-bottomline{padding-top:5px;font-size:9px}
+#ship-inventory[data-right-page=fleet] .fleet-transfer{padding-top:6px;gap:3px 7px}
+#ship-inventory[data-right-page=fleet] .fleet-command-note{line-height:1.3}
+#ship-inventory[data-fleet-inventory] :is(.inventory-loadout,.inventory-cargo,.inventory-body){overflow:hidden!important;min-height:0}
+#ship-inventory[data-fleet-inventory] .inventory-panel{grid-template-rows:auto minmax(0,1fr) auto auto}
+#ship-inventory[data-fleet-inventory] .inventory-header{padding:14px 20px;gap:14px}
+#ship-inventory[data-fleet-inventory] .inventory-header h2{font-size:23px;line-height:1.2}
+#ship-inventory[data-fleet-inventory] .inventory-kicker{display:block;margin:6px 0 4px;font-size:8px}
+#ship-inventory[data-fleet-inventory] .fleet-back{padding:0;border:0;background:none;color:#b4dedb;font-size:11px}
+#ship-inventory[data-fleet-inventory] :is(.inventory-loadout,.inventory-cargo){padding:14px 18px;gap:10px;min-width:0}
+.fleet-vessel-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;flex:none;padding-bottom:10px;border-bottom:1px solid #7da9ad33;font-variant-numeric:tabular-nums}
+.fleet-vessel-stats>span{min-width:0;display:grid;gap:4px}
+.fleet-vessel-stats small{font-size:8px;color:#88adb6;letter-spacing:.08em}
+.fleet-vessel-stats strong{font-size:13px;color:#d5e8e7;white-space:nowrap}
+#ship-inventory[data-fleet-inventory] .outfit-loadout{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
+#ship-inventory[data-fleet-inventory] .inventory-rig{flex:1;min-height:0;padding-bottom:0}
+#ship-inventory[data-fleet-inventory] .inventory-ship{min-height:0}
+#ship-inventory[data-fleet-inventory] .inventory-drone-bays{flex:none}
+#ship-inventory[data-fleet-inventory] .inventory-inspector{margin:0 14px 10px;min-height:50px}
+#ship-inventory[data-fleet-inventory] .inventory-inspector.has-selection{max-height:210px}
+#ship-inventory[data-fleet-inventory] .inventory-detail-actions{align-items:center}
+#ship-inventory[data-fleet-inventory] .inventory-detail-actions button{font-size:11px!important;padding:7px 11px;border:1px solid #6d9f9e77;border-radius:4px;background:#23444b;color:#d6ece6;min-height:30px}
+.fleet-vessel-note{margin:0;padding:5px 18px;font-size:10px;line-height:1.3;color:#94b6bc;min-height:23px}
+.fleet-vessel-note.is-error{color:#efb2a0}
+.fleet-holder-capacity{display:flex;justify-content:space-between;gap:8px;flex:none;font-size:11px;color:#9fbfc4}
+#ship-inventory[data-fleet-inventory] .fleet-holder-grid{flex:1;min-height:0;grid-template-columns:repeat(var(--inventory-columns),minmax(0,1fr));grid-template-rows:repeat(var(--inventory-rows),minmax(0,1fr))}
+#ship-inventory[data-fleet-inventory] .fleet-holder-grid .inventory-item{min-height:0;aspect-ratio:auto}
+#ship-inventory[data-fleet-inventory] .inventory-right-tabs{flex:none;display:flex;gap:5px}
+#ship-inventory[data-fleet-inventory] .inventory-right-tabs button{flex:1;padding:9px 5px;border:1px solid #648f9566;background:#142c36;color:#aac9cd;font-size:11px;border-radius:5px}
+#ship-inventory[data-fleet-inventory] .inventory-right-tabs button[aria-pressed=true]{background:#294b50;border-color:#92cbb788;color:#e5f1eb}
+#ship-inventory[data-fleet-inventory][data-service-tab=upgrades] .yard-catalog{overflow:hidden!important;container-type:inline-size;scrollbar-gutter:auto;padding:14px 18px}
+.fleet-service-status{flex:none;margin:0;font-size:10px;line-height:1.4;color:#a8cbbf}
+.fleet-service-status.is-unavailable{color:#e0c291}
+#ship-inventory[data-fleet-inventory] .fleet-upgrade-list{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--fleet-upgrade-rows),minmax(0,1fr));gap:10px}
+#ship-inventory[data-fleet-inventory] .mars-shop-card{min-height:0;padding:12px;gap:8px}
+#ship-inventory[data-fleet-inventory] .mars-shop-heading{min-height:30px}
+#ship-inventory[data-fleet-inventory] .mars-shop-heading h2{font-size:14px}
+#ship-inventory[data-fleet-inventory] .mars-tier-meter{display:flex;align-items:center;width:72px;min-width:0}
+#ship-inventory[data-fleet-inventory] .mars-tier-bars{display:flex;gap:4px;width:100%;height:6px}
+#ship-inventory[data-fleet-inventory] .mars-tier-bar{display:block;flex:1;min-width:0;height:100%;border:1px solid #6a85916b;border-radius:2px;background:#081821;box-shadow:inset 0 1px 2px #0005}
+#ship-inventory[data-fleet-inventory] .mars-tier-bar.installed{border-color:#b6f6d4;background:linear-gradient(90deg,#78d9b4,#cbffe1);box-shadow:0 0 7px #87edba70}
+#ship-inventory[data-fleet-inventory] .mars-shop-requirements{min-height:0}
+#ship-inventory[data-fleet-inventory] .mars-shop-costs td{height:25px;padding:4px 6px}
+#ship-inventory[data-fleet-inventory] .mars-shop-change{font-size:17px}
+#ship-inventory[data-fleet-inventory] .mars-shop-actions{grid-template-columns:minmax(0,1fr) auto}
+#ship-inventory[data-fleet-inventory] .mars-shop-actions button{min-height:31px;font-size:11px}
+#ship-inventory[data-fleet-inventory] .mars-shop-actions [hidden]{display:none!important}
+@media(max-width:900px),(max-height:700px){
+ #ship-inventory[data-right-page=fleet] .inventory-header{padding:10px 16px}
+ #ship-inventory[data-right-page=fleet] .fleet-layout{display:flex;flex-direction:column;gap:0}
+ #ship-inventory[data-right-page=fleet] .fleet-step-tabs{display:flex;gap:5px;flex:none}
+ #ship-inventory[data-right-page=fleet] .fleet-step-tabs button{flex:1;border:1px solid #6a9c9b55;border-radius:5px;background:#152e38;padding:7px;color:#a7c4c9;font-size:11px}
+ #ship-inventory[data-right-page=fleet] .fleet-step-tabs button[aria-pressed=true]{border-color:#9ddac177;color:#def1e9;background:#294d50}
+ #ship-inventory[data-right-page=fleet] .fleet-workspace[data-stage=ships] .fleet-order-panel,#ship-inventory[data-right-page=fleet] .fleet-workspace[data-stage=orders] .fleet-roster-panel{display:none}
+ #ship-inventory[data-right-page=fleet] :is(.fleet-roster-panel,.fleet-order-panel){flex:1;min-height:0;padding:0;border:0}
+ #ship-inventory[data-right-page=fleet] .fleet-mission-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #ship-inventory[data-right-page=fleet] .fleet-mission{min-height:54px;padding:7px 5px;grid-template-columns:18px minmax(0,1fr)}
+ #ship-inventory[data-right-page=fleet] .fleet-mission svg{width:17px;height:17px}
+ #ship-inventory[data-right-page=fleet] .fleet-flagship{max-width:140px}
+ #ship-inventory[data-right-page=fleet] .fleet-bottomline>span{display:none}
+ #ship-inventory[data-right-page=fleet] .fleet-bottomline{justify-content:flex-end}
+ #ship-inventory[data-right-page=fleet] .fleet-order-panel[data-order-step=job] :is(.fleet-destination,.fleet-follow-help,.fleet-order-footer),#ship-inventory[data-right-page=fleet] .fleet-order-panel[data-order-step=confirm] .fleet-mission-grid{display:none}
+ #ship-inventory[data-right-page=fleet] .fleet-order-panel[data-order-step=job] .fleet-order-next{display:block;margin-top:auto;width:100%}
+ #ship-inventory[data-right-page=fleet] .fleet-order-panel[data-order-step=confirm] :is(.fleet-order-back,.fleet-confirm-title){display:block}
+ #ship-inventory[data-right-page=fleet] .fleet-order-panel[data-order-step=confirm] .fleet-section-heading>div{display:none}
+ #ship-inventory[data-right-page=fleet] :is(.fleet-order-back,.fleet-order-next){padding:8px 10px;border:1px solid #7daaa777;border-radius:5px;background:#23454b;color:#d5eae4;font-size:11px}
+ #ship-inventory[data-right-page=fleet] .fleet-order-panel .fleet-confirm-title{margin:0;font-size:15px;color:#e0ece7}
+ #ship-inventory[data-right-page=fleet] .fleet-destination>small{display:none}
+ #ship-inventory[data-right-page=fleet] .fleet-roster-panel>.fleet-transfer{flex:none;margin:0}
+}
+@media(max-width:760px){
+ #ship-inventory[data-fleet-inventory] .inventory-panel{grid-template-rows:auto auto minmax(0,1fr) auto auto}
+ #ship-inventory[data-fleet-inventory] .inventory-header{padding:10px 13px}
+ #ship-inventory[data-fleet-inventory] .inventory-heading h2{font-size:20px}
+ #ship-inventory[data-fleet-inventory] .inventory-resources{display:none}
+ #ship-inventory[data-fleet-inventory] :is(.inventory-loadout,.inventory-cargo){padding:10px 12px}
+ #ship-inventory[data-fleet-inventory] .fleet-vessel-stats strong{font-size:11px}
+ #ship-inventory[data-fleet-inventory] .inventory-inspector.has-selection{max-height:none}
+ #ship-inventory[data-fleet-inventory][data-details=overlay] .inventory-inspector.has-selection{inset:100px 10px 10px;gap:12px;padding:15px;margin:0;overflow:hidden}
+ #ship-inventory[data-fleet-inventory] .inventory-drone-grid .inventory-slot{min-height:40px}
+ #ship-inventory[data-fleet-inventory] .inventory-hull-system{min-height:55px;flex-basis:55px}
+}
+@media(max-height:650px){
+ #ship-inventory[data-fleet-inventory] .inventory-header{padding:8px 14px}
+ #ship-inventory[data-fleet-inventory] .inventory-header h2{font-size:19px}
+ #ship-inventory[data-fleet-inventory] .inventory-ship-caption{font-size:9px;margin:3px 0}
+ #ship-inventory[data-fleet-inventory] .fleet-vessel-stats{padding-bottom:6px;gap:6px}
+ #ship-inventory[data-fleet-inventory] .mars-shop-card{padding:9px;gap:6px}
+ #ship-inventory[data-fleet-inventory] .mars-shop-costs td{height:21px;padding:3px 5px}
+ #ship-inventory[data-fleet-inventory] .mars-shop-costs small{font-size:8px}
+ #ship-inventory[data-fleet-inventory] .mars-shop-change{font-size:15px}
+ #ship-inventory[data-fleet-inventory] .fleet-vessel-note{font-size:9px;padding:3px 12px;min-height:18px}
+}
+
+/* Roomier fleet roster, with dedicated order and inventory views. */
+#ship-inventory[data-right-page=fleet] .inventory-panel{width:min(1520px,100%);height:min(960px,100%)}
+#ship-inventory[data-right-page=fleet] .inventory-header{padding:18px 26px}
+#ship-inventory[data-right-page=fleet] .inventory-standing{display:none}
+#ship-inventory[data-right-page=fleet] .fleet-workspace{gap:12px}
+#ship-inventory[data-right-page=fleet] .fleet-layout{display:flex;flex-direction:column;gap:0}
+#ship-inventory[data-right-page=fleet] .fleet-step-tabs{display:flex;gap:8px;flex:none}
+#ship-inventory[data-right-page=fleet] .fleet-step-tabs button{min-height:38px;padding:9px 22px;border:1px solid #70a6aa40;border-radius:6px;background:#122933;color:#a5c2c9;font-size:12px}
+#ship-inventory[data-right-page=fleet] .fleet-step-tabs button b{margin-left:8px;font-weight:500;color:#d7eeeb}
+#ship-inventory[data-right-page=fleet] .fleet-step-tabs button[aria-pressed=true]{background:#26474b;color:#e9f5ef;border-color:#a3d9bd80;box-shadow:inset 0 -2px #93d8b2}
+#ship-inventory[data-right-page=fleet] .fleet-workspace[data-stage=ships] .fleet-order-panel,#ship-inventory[data-right-page=fleet] .fleet-workspace[data-stage=orders] .fleet-roster-panel{display:none}
+#ship-inventory[data-right-page=fleet] :is(.fleet-roster-panel,.fleet-order-panel){flex:1;min-height:0;padding:0;border:0;gap:10px}
+#ship-inventory[data-right-page=fleet] .fleet-order-panel{width:min(1050px,100%);align-self:center;padding:14px 0}
+#ship-inventory[data-right-page=fleet] .fleet-roster-list{grid-template-columns:repeat(var(--fleet-roster-columns),minmax(0,1fr));gap:12px;grid-template-rows:repeat(var(--fleet-roster-rows),minmax(0,1fr))}
+#ship-inventory[data-right-page=fleet] .fleet-roster-entry{grid-template-columns:minmax(0,1fr) 90px;gap:9px}
+#ship-inventory .fleet-roster-entry .fleet-vessel{padding:12px;gap:12px;grid-template-columns:18px 42px minmax(0,1fr)}
+#ship-inventory .fleet-roster-entry .fleet-vessel-main{gap:6px}
+#ship-inventory .fleet-roster-entry .fleet-vessel-main strong{font-size:14px;font-weight:550}
+#ship-inventory .fleet-roster-entry .fleet-vessel-status{font-size:11px}
+#ship-inventory .fleet-roster-entry .fleet-vessel-bottom{font-size:10px}
+#ship-inventory .fleet-open-inventory{font-size:12px;border-radius:8px;transition:border-color .15s,background .15s,box-shadow .15s}
+#ship-inventory .fleet-open-inventory:hover{border-color:#a8e3cb;background:#2e5457;box-shadow:0 0 16px #72d9ba22}
+.fleet-roster-filters{display:flex;gap:12px;flex:none}
+.fleet-roster-filters label{display:flex;align-items:center;gap:8px;color:#8fadb5;font-size:10px}
+#ship-inventory .fleet-roster-filters select{padding:6px 26px 6px 9px;min-width:145px;border:1px solid #749ba43d;border-radius:5px;background:#122630;color:#d0e4e2;font-size:11px}
+#ship-inventory .fleet-roster-pages{font-size:11px;min-height:32px}
+.fleet-page-jump{display:flex;align-items:center;gap:6px;margin-right:6px;font-size:10px}
+#ship-inventory .fleet-page-jump input{width:54px;height:29px;padding:4px 6px;border:1px solid #66959855;border-radius:5px;background:#0b1d26;color:#d8ebe7;font:inherit}
+#ship-inventory[data-fleet-inventory] .inventory-panel{width:min(1480px,100%);height:min(940px,100%)}
+#ship-inventory[data-fleet-inventory] :is(.inventory-loadout,.inventory-cargo){padding:20px 24px;gap:14px}
+#ship-inventory[data-fleet-inventory] .fleet-vessel-stats{padding-bottom:14px;gap:16px}
+#ship-inventory[data-fleet-inventory] .fleet-vessel-stats strong{font-size:15px}
+#ship-inventory[data-fleet-inventory] .inventory-inspector:not(.has-selection){display:none}
+#ship-inventory[data-fleet-inventory] .fleet-holder-capacity{align-items:center;flex-wrap:wrap;gap:8px;font-size:11px}
+#ship-inventory .fleet-open-transfer{padding:8px 12px;border:1px solid #a3d6b777;border-radius:5px;background:#284e47;color:#ddf4e6;font-size:11px;white-space:nowrap}
+#ship-inventory .fleet-open-transfer:hover{background:#38695a;box-shadow:0 0 15px #9fefc222}
+/* Ship-to-ship transport remains inside the existing Inventory window. */
+#ship-inventory[data-transferring=true] .fleet-vessel-panel>:not(.fleet-logistics){visibility:hidden;pointer-events:none}
+.fleet-logistics{position:absolute;inset:0;z-index:12;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:18px;padding:28px 32px;background:radial-gradient(ellipse at 75% 0,#173e4138,transparent 65%),#0b171f;overflow:hidden}
+.fleet-transport-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.fleet-transport-heading span{font-size:9px;letter-spacing:.16em;color:#8bafb6}
+.fleet-transport-heading h3{margin:3px 0 0;font-size:26px;font-weight:500;color:#edf5f0}
+#ship-inventory .fleet-logistics button{border:1px solid #709fa34d;border-radius:6px;background:#172f39;color:#cde3e1;padding:8px 12px;font-size:12px;min-width:0}
+#ship-inventory .fleet-logistics button:focus-visible,#ship-inventory .fleet-logistics input:focus-visible{outline:2px solid #9cdec6;outline-offset:2px}
+.fleet-transport-capacities{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.fleet-transport-capacity{min-width:0;padding:16px 18px;background:#142932b3;border:1px solid #729ba32e;border-radius:8px}
+.fleet-transport-capacity>span{display:block;font-size:9px;letter-spacing:.1em;color:#8fadb5}
+.fleet-transport-capacity>strong{display:block;margin:4px 0 10px;font-size:16px;color:#e4f1ec;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:500}
+.fleet-transport-meter{height:4px;background:#07151b;border-radius:3px;overflow:hidden}
+.fleet-transport-meter i{display:block;height:100%;background:linear-gradient(90deg,#54878d,#a7d9ba);transition:width .3s}
+.fleet-transport-capacity>small{display:block;margin-top:8px;font-size:11px;color:#8baab4;font-variant-numeric:tabular-nums}
+.fleet-transport-capacity>small b{font-weight:500;color:#c1e2d6}
+.fleet-transport-tools{display:flex;gap:12px}
+#ship-inventory .fleet-logistics :is(input,select){min-width:0;padding:9px 12px;border:1px solid #719ca43d;border-radius:5px;background:#091b25;color:#d2e4e4;font:inherit;font-size:12px;color-scheme:dark}
+.fleet-transport-tools input{flex:1}
+.fleet-transport-tools select{width:210px}
+.fleet-transport-side-tabs{display:none}
+.fleet-transport-holds{display:grid;grid-template-columns:1fr 1fr;gap:24px;min-height:0}
+.fleet-transport-hold{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.fleet-transport-hold>header{display:flex;justify-content:space-between;gap:8px;align-items:center;flex:none}
+.fleet-transport-hold h4{margin:0;font-size:12px;font-weight:500;color:#a4c7c8}
+.fleet-transport-hold header small{font-size:10px;color:#799ba6;white-space:nowrap}
+.fleet-transport-items{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--transfer-rows),minmax(0,1fr));gap:8px;overflow:hidden}
+#ship-inventory .fleet-transport-item{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 12px;text-align:left;background:#10263080;border-color:#67959c2e;min-height:0}
+#ship-inventory .fleet-transport-item[aria-pressed=true]{background:#24443f;border-color:#a2d3b8;box-shadow:inset 3px 0 #a2dfbe,0 0 18px #7ce5b010}
+.fleet-transport-art{display:grid;place-items:center;width:36px;height:38px;min-width:0;overflow:hidden}
+.fleet-transport-art :is(img,svg){max-width:100%;max-height:100%;object-fit:contain}
+.fleet-transport-item>span:nth-child(2){min-width:0}
+.fleet-transport-item strong{display:block;font-size:12px;color:#d8eae5;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fleet-transport-item small{display:block;font-size:10px;color:#8daab3;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fleet-transport-item>b{font-size:12px;font-weight:500;color:#b6d3c9;font-variant-numeric:tabular-nums}
+.fleet-transport-pages{display:flex;justify-content:space-between;align-items:center;flex:none;font-size:11px;color:#88a7b0}
+.fleet-transport-pages>div{display:flex;gap:6px}
+#ship-inventory .fleet-transport-pages button{padding:2px 12px;font-size:20px;line-height:24px}
+.fleet-transport-empty{grid-row:1/-1;align-self:center;justify-self:center;color:#779aa6;font-size:12px}
+.fleet-transport-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px 24px;align-items:center;border-top:1px solid #7ca4a530;padding-top:18px;min-width:0}
+.fleet-transport-selection{min-width:0}
+.fleet-transport-selection strong{display:block;color:#d7eae3;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fleet-transport-selection span{display:block;margin-top:4px;font-size:11px;color:#92afb7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fleet-transport-quantity{display:flex;gap:8px;align-items:end}
+.fleet-transport-quantity label{display:grid;gap:4px;font-size:9px;color:#9bb9bf}
+#ship-inventory .fleet-transport-quantity input{width:106px;height:35px}
+#ship-inventory .fleet-transport-quantity button{height:35px;font-size:11px}
+#ship-inventory .fleet-transport-send{background:linear-gradient(120deg,#37604f,#26463e);border-color:#a0d4b883;min-height:42px;color:#e5f8eb}
+.fleet-transport-send span{margin-left:12px}
+.fleet-transport-feedback{grid-column:1/-1;margin:0;min-height:18px;font-size:11px;line-height:1.4;color:#a5cabc}
+.fleet-transport-feedback.is-error{color:#e6b89f}
+.fleet-transport-capacity.just-received{animation:fleet-transport-received .85s ease-out both}
+@keyframes fleet-transport-received{0%{box-shadow:inset 0 0 0 1px #a6ffd9,0 0 28px #6bf2bc55;background:#326759}100%{box-shadow:inset 0 0 0 1px transparent,0 0 0 transparent;background:#142932b3}}
+@media(max-width:900px),(max-height:700px){
+ #ship-inventory[data-right-page=fleet] .inventory-header{padding:10px 16px}
+ #ship-inventory[data-right-page=fleet] .fleet-workspace{gap:8px}
+ #ship-inventory[data-right-page=fleet] .fleet-roster-filters{gap:8px}
+ #ship-inventory[data-right-page=fleet] .fleet-roster-filters label{flex:1;min-width:0;font-size:9px}
+ #ship-inventory .fleet-roster-filters select{width:100%;min-width:0;font-size:10px;padding:5px}
+ #ship-inventory[data-right-page=fleet] .fleet-step-tabs button{padding:6px 14px;min-height:30px}
+ #ship-inventory[data-right-page=fleet] .fleet-order-panel{padding:0}
+ #ship-inventory[data-right-page=fleet] .fleet-roster-entry{grid-template-columns:minmax(0,1fr) 72px}
+ #ship-inventory .fleet-roster-entry .fleet-vessel{padding:8px;gap:8px;grid-template-columns:17px 32px minmax(0,1fr)}
+ #ship-inventory .fleet-roster-entry .fleet-vessel-art,#ship-inventory .fleet-roster-entry .fleet-vessel-art canvas{width:32px;height:48px}
+ #ship-inventory .fleet-roster-entry .fleet-vessel-main strong{font-size:12px}
+ #ship-inventory .fleet-roster-entry .fleet-vessel-status{font-size:10px}
+ #ship-inventory .fleet-open-inventory{font-size:10px}
+ .fleet-logistics{padding:16px;gap:12px}
+ .fleet-transport-capacities,.fleet-transport-holds{gap:14px}
+ .fleet-transport-capacity{padding:12px}
+ .fleet-transport-controls{gap:10px;padding-top:12px}
+}
+@media(max-width:760px){
+ #ship-inventory[data-fleet-inventory] :is(.inventory-loadout,.inventory-cargo){padding:12px;gap:12px}
+ #ship-inventory[data-fleet-inventory] .fleet-vessel-stats{gap:8px}
+ #ship-inventory[data-fleet-inventory] .fleet-vessel-stats strong{font-size:11px}
+ .fleet-logistics{grid-template-rows:auto auto auto auto minmax(0,1fr) auto;padding:14px 12px;gap:10px}
+ .fleet-transport-heading{gap:8px}
+ .fleet-transport-heading h3{font-size:21px}
+ .fleet-transport-heading span{font-size:8px}
+ #ship-inventory .fleet-transport-heading button{font-size:10px;padding:8px}
+ .fleet-transport-capacities{gap:8px}
+ .fleet-transport-capacity{padding:10px;min-width:0}
+ .fleet-transport-capacity>strong{font-size:12px;margin:4px 0 8px}
+ .fleet-transport-capacity>span{font-size:8px}
+ .fleet-transport-capacity>small{font-size:9px}
+ .fleet-transport-tools{gap:7px}
+ #ship-inventory .fleet-transport-tools :is(input,select){font-size:10px;padding:8px}
+ .fleet-transport-tools select{width:127px}
+ .fleet-transport-side-tabs{display:flex;gap:7px}
+ #ship-inventory .fleet-transport-side-tabs button{flex:1;font-size:10px;padding:8px 4px}
+ #ship-inventory .fleet-transport-side-tabs button[aria-pressed=true]{border-color:#a0d6b9;background:#27473f;color:#e2f5e8}
+ .fleet-transport-holds{display:flex;min-height:0}
+ .fleet-transport-hold{flex:1}
+ .fleet-logistics[data-active-side="0"] [data-transfer-side="1"],.fleet-logistics[data-active-side="1"] [data-transfer-side="0"]{display:none}
+ .fleet-transport-controls{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ .fleet-transport-selection{grid-column:1/-1}
+ .fleet-transport-selection strong{font-size:12px}
+ .fleet-transport-selection span{font-size:10px}
+ #ship-inventory .fleet-transport-quantity input{width:72px;padding:7px;font-size:11px}
+ #ship-inventory .fleet-transport-quantity button{font-size:10px;padding:7px}
+ #ship-inventory .fleet-transport-send{font-size:10px;padding:9px;min-height:35px;align-self:end}
+ .fleet-transport-send span{margin-left:4px}
+ .fleet-transport-feedback{font-size:10px;min-height:28px}
+ .fleet-page-jump{font-size:0;margin:0;gap:0}
+ #ship-inventory .fleet-page-jump input{font-size:10px;width:43px}
+}
+@media(max-height:650px){
+ .fleet-logistics{gap:8px;padding:12px}
+ .fleet-transport-heading h3{font-size:20px}
+ .fleet-transport-capacity{padding:8px 10px}
+ .fleet-transport-capacity>strong{margin:2px 0 6px}
+ .fleet-transport-capacity>small{margin-top:5px}
+ .fleet-transport-controls{padding-top:8px;gap:6px 10px}
+ #ship-inventory[data-right-page=fleet] .fleet-topline{display:none}
+ #ship-inventory[data-right-page=fleet] .fleet-section-heading{display:none}
+ #ship-inventory[data-right-page=fleet] .fleet-selection-hint{margin:0;font-size:9px}
+ #ship-inventory[data-right-page=fleet] .fleet-roster-panel{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){.fleet-transport-capacity.just-received{animation:none}.fleet-transport-meter i{transition:none}}

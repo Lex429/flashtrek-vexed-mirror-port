@@ -1,0 +1,322 @@
+/* Earth facility progression; construction artwork stays with the shared painter. */
+#ship-construction[hidden],#ship-construction [hidden]{display:none!important}
+#ship-construction{position:fixed;z-index:10019;inset:12px;margin:auto;width:min(1580px,calc(100% - 24px));height:min(960px,calc(100dvh - 24px));box-sizing:border-box;padding:18px;display:flex;flex-direction:column;gap:16px;overflow:hidden;border-radius:12px;border-color:#426575;background:radial-gradient(ellipse at 25% 0,#12344566,transparent 65%),#08131d;box-shadow:0 24px 100px #000c;color:#dce8ed;color-scheme:dark}
+#ship-construction *{box-sizing:border-box}
+#ship-construction .build-page-header{flex:none;gap:16px;margin:0;padding:0 0 12px;border-bottom:1px solid #34515d66}
+#ship-construction h1{font-size:24px;font-weight:600;margin:0;letter-spacing:-.02em}
+#ship-construction .build-eyebrow{margin:0 0 5px;font-size:9px;letter-spacing:.15em}
+#ship-construction .build-header-actions{display:flex;align-items:center;gap:14px;flex:none}
+#ship-construction .build-wallet{display:flex;flex-direction:column;text-align:right;font-variant-numeric:tabular-nums}
+#ship-construction .build-wallet small{color:#94adba;font-size:8px;letter-spacing:.15em}
+#ship-construction .build-wallet strong{color:#e2c68d;font-size:16px}
+#ship-construction button{font:inherit}
+#ship-construction button:not(:disabled):hover{border-color:#83c5d2}
+#ship-construction [data-build-close]{width:36px;height:36px;padding:0;line-height:1;border-color:#527180}
+#ship-construction [data-build-open-fleet]{font-size:12px;padding:8px 12px}
+#ship-construction .build-facility{display:grid;grid-template-columns:minmax(220px,.9fr) minmax(0,1.7fr) minmax(205px,.8fr);align-items:center;gap:18px;flex:none;padding:14px;border:1px solid #3d677777;border-radius:8px;background:#102532a8}
+#ship-construction .build-facility-current{display:flex;align-items:center;gap:12px;min-width:0}
+#ship-construction .build-facility-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid #6dafa688;transform:rotate(45deg);color:#98d6d5;background:#163b4366}
+#ship-construction .build-facility-icon svg{width:30px;height:30px;transform:rotate(-45deg)}
+#ship-construction .build-facility-current>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+#ship-construction .build-facility-current small{color:#88a9b7;font-size:8px;letter-spacing:.12em}
+#ship-construction .build-facility-current strong{font-size:13px;color:#d8ebed;font-weight:600}
+#ship-construction .build-facility-current>div>span{font-size:10px;color:#92afbb;line-height:1.4}
+#ship-construction .build-facility-path{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;position:relative}
+#ship-construction .build-facility-path:before{content:'';position:absolute;top:16px;left:6%;right:6%;height:1px;background:#416674}
+#ship-construction .build-facility-path button{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;color:#698794;min-width:0}
+#ship-construction .build-facility-path button>span{display:grid;place-items:center;width:32px;height:32px;border:1px solid #486776;border-radius:4px;background:#0e1f2b;font-size:13px;font-weight:600}
+#ship-construction .build-facility-path small{font-size:9px;line-height:1.3;max-width:85px;text-align:center}
+#ship-construction .build-facility-path .is-complete{color:#9ad0c6}
+#ship-construction .build-facility-path .is-complete>span{border-color:#4f958b;background:#173d3d}
+#ship-construction .build-facility-path .is-current{color:#e9cf96}
+#ship-construction .build-facility-path .is-current>span{border-color:#dcc58c;background:#5a4929;box-shadow:0 0 14px #e0c48b20}
+#ship-construction .build-upgrade-action{display:flex;flex-direction:column;gap:6px;min-width:0}
+#ship-construction [data-build-upgrade]{width:100%;padding:10px 9px;background:#264c50;border-color:#83bcb4;color:#e4f5ee;font-size:12px;font-weight:600}
+#ship-construction .build-upgrade-action small{color:#9db5be;font-size:10px;line-height:1.4;text-align:center}
+#ship-construction .build-tech-workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;min-height:0;flex:1;overflow:hidden}
+#ship-construction .build-catalog{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#ship-construction .build-catalog-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;margin-bottom:12px}
+#ship-construction .build-catalog-tools h2{font-size:15px;margin:0 0 3px;font-weight:600}
+#ship-construction .build-catalog-tools p{margin:0;color:#8faab6;font-size:11px}
+#ship-construction .build-search{width:min(230px,42%);flex:none}
+#ship-construction .build-search input{font-size:12px;padding:8px 10px;border-color:#355969;background:#0d202d}
+#ship-construction .build-tree{overflow:auto;min-height:0;padding:3px 10px 16px 0;scrollbar-width:thin;scrollbar-color:#416674 #0a1822;scroll-padding-top:8px}
+#ship-construction .build-tier{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;padding:0 0 22px}
+#ship-construction .build-tier-rail{position:relative;display:flex;justify-content:center;padding-top:4px}
+#ship-construction .build-tier-rail:after{content:'';position:absolute;top:34px;bottom:-5px;left:50%;width:1px;background:#355d6d}
+#ship-construction .build-tier:last-of-type .build-tier-rail:after{display:none}
+#ship-construction .build-tier-rail>span{display:grid;place-items:center;width:29px;height:29px;color:#91ccc9;background:#16353d;border:1px solid #559998;transform:rotate(45deg);font:600 12px system-ui}
+#ship-construction .build-tier.is-locked .build-tier-rail>span{color:#72909c;background:#14232d;border-color:#3a5360}
+#ship-construction .build-tier-rail b{font:inherit;transform:rotate(-45deg)}
+#ship-construction .build-tier-heading{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;min-height:38px}
+#ship-construction .build-tier-heading:before{content:'';position:absolute;left:-18px;top:18px;width:13px;height:1px;background:#355d6d}
+#ship-construction .build-tier-heading h2{font-size:12px;margin:0;font-weight:600;color:#a0cdcf}
+#ship-construction .build-tier-heading h2>span{margin-left:8px;color:#d3e4e9;font-size:13px;font-weight:500}
+#ship-construction .build-tier-heading p{margin:3px 0 0;font-size:10px;color:#839faa}
+#ship-construction [data-tier-status]{font-size:8px;letter-spacing:.07em;color:#86c1b5;white-space:nowrap;flex:none}
+#ship-construction .build-tier.is-locked [data-tier-status]{color:#8496a0}
+#ship-construction .build-ship-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:9px}
+#ship-construction .build-ship-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;min-width:0;padding:8px 6px 7px;min-height:151px;border:1px solid #3c7f94;border-radius:5px;background:linear-gradient(160deg,#133746,#0d212e);text-align:center;box-shadow:inset 0 1px #91d7e00b}
+#ship-construction .build-ship-card.is-locked{background:linear-gradient(160deg,#132730,#0c1c26);border-color:#344f5c}
+#ship-construction .build-ship-card.is-selected{border-color:#edce8b;box-shadow:0 0 0 1px #e9c87b88,inset 0 0 20px #cfac4b0b}
+#ship-construction .build-ship-art{position:relative;display:block;flex:none;width:88px;height:64px;max-width:100%;overflow:hidden}
+#ship-construction .build-ship-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px #0009)}
+#ship-construction .build-ship-card.is-locked .build-ship-art img{opacity:.55;filter:grayscale(.6)}
+#ship-construction .build-ship-card>strong{font-size:11px;font-weight:600;line-height:1.25;min-height:28px;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ship-construction .build-card-stats{font-size:8px;color:#91adb9;white-space:nowrap}
+#ship-construction .build-card-stats>span{margin:0 2px;color:#567887}
+#ship-construction .build-card-price{font-size:11px;color:#dbc28e;font-variant-numeric:tabular-nums;margin-top:auto}
+#ship-construction .build-card-access{display:flex;align-items:center;justify-content:center;gap:4px;color:#8cc9b9;font-size:8px;min-height:12px}
+#ship-construction .is-locked>.build-card-access{color:#8d9ba4}
+#ship-construction .build-card-access svg{width:11px;height:11px}
+#ship-construction .build-tree-empty{padding:30px;color:#9cb7c3;font-size:12px;text-align:center}
+#ship-construction .build-detail{min-height:0;min-width:0;overflow:auto;padding:1px 9px 16px 0;scrollbar-width:thin;scrollbar-color:#416674 #0a1822}
+#ship-construction .build-order{padding:14px;border:1px solid #35566a;border-radius:8px;background:#10232fa3;margin-bottom:14px}
+#ship-construction .build-selected-heading{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:13px;min-width:0}
+#ship-construction .build-selected-heading>div{min-width:0}
+#ship-construction .build-selected-art{position:relative;display:block;width:64px;height:76px;overflow:hidden}
+#ship-construction .build-selected-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+#ship-construction .build-selected-heading h2{font-size:18px;margin:0 0 5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+#ship-construction .build-selected-price{font-size:15px;color:#e2c691;font-variant-numeric:tabular-nums}
+#ship-construction .build-requirement{border:1px solid #5ba59244;border-radius:4px;background:#1e4a3a33;padding:7px 9px;margin:10px 0 0!important;font-size:10px!important;line-height:1.5;color:#a3d1c2}
+#ship-construction .build-requirement.is-locked{color:#c0b39b;background:#443b262f;border-color:#a68b504d}
+#ship-construction .build-specs{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:13px 0 16px}
+#ship-construction .build-specs span{font-size:8px;letter-spacing:.06em}
+#ship-construction .build-specs strong{font-size:13px}
+#ship-construction .build-order label{margin:0 0 12px;font-size:11px;gap:5px}
+#ship-construction .build-order input{font-size:12px;padding:8px 10px}
+#ship-construction .build-order .build-primary{font-size:12px;padding:11px}
+#ship-construction [data-build-location]{font-size:9px;line-height:1.4;margin:8px 0 0}
+#ship-construction [data-build-notice]{font-size:10px;line-height:1.5;margin:8px 0 0;min-height:15px;color:#b7d8ce}
+
+#ship-construction .build-queue-section h2{font-size:13px;margin:0 0 4px}
+#ship-construction .build-queue-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:9px 0;min-width:0;align-items:center}
+#ship-construction .build-queue-item [data-build-watch]{grid-column:1;grid-row:1;text-align:left}
+#ship-construction .build-queue-item [data-build-cancel]{grid-column:2;grid-row:1}
+#ship-construction .build-queue-item small{grid-column:1;grid-row:2}
+#ship-construction .build-queue-item [data-build-remaining]{grid-column:2;grid-row:2;color:#91adba;font-size:9px;white-space:nowrap;text-align:right}
+#ship-construction [data-build-progress]{grid-column:1/-1;grid-row:3;display:block;width:100%;height:4px;margin-top:3px;border:0;border-radius:2px;overflow:hidden;accent-color:#8acbc3;background:#243e4c}
+#ship-construction [data-build-progress]::-webkit-progress-bar{background:#243e4c}
+#ship-construction [data-build-progress]::-webkit-progress-value{background:#8acbc3}
+#ship-construction [data-build-progress]::-moz-progress-bar{background:#8acbc3}
+#ship-construction .build-queue-item>button:first-child{font-size:11px;line-height:1.4;max-width:100%;overflow-wrap:anywhere}
+#ship-construction .build-queue-item small{font-size:9px}
+#ship-construction .build-queue-item [data-build-cancel]{font-size:10px;padding:4px 7px;margin-left:auto}
+#ship-construction .build-sr-only{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(max-width:1200px){#ship-construction .build-facility{grid-template-columns:minmax(0,1fr) 245px;gap:12px}#ship-construction .build-facility-path{grid-column:1/-1;grid-row:2}#ship-construction .build-facility-path small{max-width:none}#ship-construction .build-tech-workspace{grid-template-columns:minmax(0,1fr) 300px;gap:12px}#ship-construction .build-tier{grid-template-columns:32px minmax(0,1fr);gap:8px}#ship-construction .build-tier-heading>span{display:none}#ship-construction .build-ship-grid{grid-template-columns:repeat(auto-fill,minmax(116px,1fr))}}
+@media(max-width:900px){#ship-construction{padding:14px;overflow:auto;height:calc(100dvh - 16px);width:calc(100% - 16px);inset:8px;gap:14px}#ship-construction .build-tech-workspace{display:flex;flex-direction:column;flex:none;overflow:visible;gap:18px}#ship-construction .build-catalog{min-height:0;overflow:visible}#ship-construction .build-tree{overflow:auto;max-height:460px;padding-right:7px}#ship-construction .build-detail{overflow:visible;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px;padding:0}#ship-construction .build-order{grid-row:span 2;margin:0}#ship-construction .build-queue-section{min-width:0}#ship-construction .build-tier-heading h2>span{font-size:12px}#ship-construction .build-catalog-tools p{font-size:10px}}
+@media(max-width:600px){#ship-construction{padding:12px;border-radius:8px}#ship-construction h1{font-size:18px}#ship-construction .build-header-actions{gap:8px}#ship-construction .build-wallet{display:none}#ship-construction [data-build-open-fleet]{font-size:10px;padding:6px 8px}#ship-construction .build-page-header{gap:8px;padding-bottom:10px}#ship-construction .build-eyebrow{font-size:7px}#ship-construction .build-facility{display:flex;flex-direction:column;align-items:stretch;padding:12px;gap:12px}#ship-construction .build-facility-path{order:1;gap:5px}#ship-construction .build-upgrade-action{order:2}#ship-construction .build-facility-path small{display:none}#ship-construction .build-facility-icon{width:32px;height:32px;margin-left:5px}#ship-construction .build-facility-current strong{font-size:13px}#ship-construction .build-facility-current>div>span{font-size:9px}#ship-construction .build-catalog-tools{align-items:stretch;flex-direction:column;gap:9px}#ship-construction .build-search{width:100%}#ship-construction .build-tier{grid-template-columns:27px minmax(0,1fr);gap:7px}#ship-construction .build-tier-rail>span{width:23px;height:23px;font-size:10px}#ship-construction .build-tier-heading{gap:6px}#ship-construction .build-tier-heading h2{font-size:10px}#ship-construction .build-tier-heading h2>span{display:block;margin:2px 0 0;font-size:11px}#ship-construction .build-tier-heading p{display:none}#ship-construction .build-ship-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#ship-construction .build-ship-card{min-height:148px;padding:7px 4px}#ship-construction .build-ship-card>strong{font-size:10px}#ship-construction .build-card-stats{font-size:7px}#ship-construction .build-ship-art{width:75px;height:60px}#ship-construction .build-detail{display:flex;flex-direction:column;gap:14px}#ship-construction .build-order,#ship-construction .build-queue-section{width:100%}#ship-construction .build-tree{max-height:420px}}
+
+/* Role lanes, live hull presentation and the station's rank ceremony. */
+#ship-construction{width:min(1680px,calc(100% - 24px));background:radial-gradient(ellipse at 0 0,#154c5a55,transparent 60%),#07111c}
+#ship-construction .build-tech-workspace{grid-template-columns:minmax(0,1fr) 360px;gap:22px}
+#ship-construction .build-page-header{background:none;box-shadow:none}
+#ship-construction .build-facility{gap:12px 18px;padding:12px 14px}
+#ship-construction .build-next-unlocks{grid-column:1/-1;display:flex;gap:16px;border-top:1px solid #39596866;padding-top:9px;min-width:0}
+#ship-construction .build-next-unlocks>span{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0;font-size:10px;color:#a2b8c3}
+#ship-construction .build-next-unlocks b{font-weight:500;font-size:9px;color:var(--branch-color,#c5dce4)}
+#ship-construction .build-catalog-tools{margin-bottom:10px}
+#ship-construction .build-catalog-tools h2{font-size:21px;letter-spacing:-.025em;color:#eff4f7}
+#ship-construction .build-branch-tabs{display:flex;gap:6px;flex:none;margin-bottom:18px}
+#ship-construction .build-branch-tabs button{padding:7px 10px;font-size:10px;flex:1;border-color:#365566;background:#0b1d2a;color:#95adba}
+#ship-construction .build-branch-tabs [aria-pressed=true]{background:#234454;color:var(--branch-color,#e6d2a7);border-color:var(--branch-color,#b8a476)}
+#ship-construction .build-role-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#ship-construction .build-role-columns:has(>.build-branch-lane[hidden]){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+#ship-construction .build-branch-lane{position:relative;min-width:0;padding:10px 8px 12px;border:1px solid color-mix(in srgb,var(--branch-color) 25%,#182934);border-top:2px solid var(--branch-color);border-radius:5px;background:#0b1c2866}
+#ship-construction .build-branch-lane:before{content:'';position:absolute;height:25px;border-left:1px solid var(--branch-color);top:-26px;left:50%;opacity:.35;pointer-events:none}
+#ship-construction .build-branch-lane h3{margin:0 0 10px;color:var(--branch-color);font-size:10px;font-weight:500;letter-spacing:.025em}
+#ship-construction .build-ship-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+#ship-construction .build-ship-card{min-height:180px;padding:8px 5px;gap:5px;background:linear-gradient(160deg,#17364699,#0a1d29)}
+#ship-construction .build-ship-card>strong{font-size:10px}
+#ship-construction .build-card-role{font-size:8px;line-height:1.3;color:var(--branch-color);min-height:20px}
+#ship-construction .build-card-stats{font-size:8px;white-space:normal;line-height:1.4;min-height:14px}
+#ship-construction .build-ship-art{height:60px;width:80px}
+#ship-construction .build-ship-card.is-path:not(.is-selected){border-color:var(--branch-color);box-shadow:inset 3px 0 var(--branch-color)}
+#ship-construction .build-ship-card.is-new{animation:blueprint-online 2s ease-out 3;border-color:#e1d199}
+#ship-construction .build-branch-complete{font-size:10px;line-height:1.6;color:#7f99aa;padding:20px 6px;margin:0;text-align:center}
+#ship-construction .build-tier{padding-bottom:28px}
+#ship-construction .build-detail{scroll-padding-top:2px}
+#ship-construction .build-hero{position:relative;overflow:hidden;isolation:isolate;border:1px solid #3b6174;border-radius:8px;background:#030a13;margin-bottom:14px}
+#ship-construction .build-hero canvas{display:block;width:100%;height:auto;aspect-ratio:3/2}
+#ship-construction .build-hero-top{position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+#ship-construction .build-hero-top>span{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#badbe6}
+#ship-construction [data-preview-motion]{pointer-events:auto;padding:5px 7px;font-size:8px;background:#081a27b8}
+#ship-construction .build-hero-caption{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:7px;letter-spacing:.1em;color:#c3ab7e}
+#ship-construction .build-hero-caption small{font-size:8px;letter-spacing:0;color:#86a7b9}
+#ship-construction .build-order{padding:16px}
+#ship-construction .build-selected-role{margin:10px 0 0;font-size:10px;color:#95b8c8}
+#ship-construction .build-lineage{padding:12px 0;border-top:1px solid #2e485b;border-bottom:1px solid #2e485b;margin-bottom:12px}
+#ship-construction .build-lineage h3{font-size:8px;font-weight:500;color:#91b1c1;letter-spacing:.1em;margin:0 0 8px}
+#ship-construction [data-build-lineage]{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+#ship-construction [data-build-lineage]>span{align-self:center;color:#597b90;font-size:10px;line-height:8px}
+#ship-construction [data-build-related]{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:right;font-size:10px;padding:6px 8px;background:#0a1c28;border-color:#284b5d;overflow-wrap:anywhere}
+#ship-construction [data-build-related] small{flex:none;font-size:7px;color:#83a5b8;white-space:nowrap}
+#ship-construction [data-build-related][aria-current=step]{border-color:#c0a66a;color:#ecd49b;background:#3d382833}
+#ship-construction .build-lineage>p{font-size:9px;line-height:1.4;margin:8px 0 0;color:#829cac}
+#ship-construction .build-comparison{margin:0 0 16px}
+#ship-construction .build-comparison h3{font-size:10px;font-weight:400;color:#a9c3cd;margin:0 0 8px}
+#ship-construction .build-comparison>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#ship-construction .build-comparison span{display:flex;flex-direction:column;gap:4px;font-size:8px;color:#96acb9}
+#ship-construction .build-comparison strong{font-size:11px;font-weight:500;color:#abb9bf}
+#ship-construction .build-comparison .is-gain strong{color:#92d2b7}
+#ship-construction .build-comparison .is-tradeoff strong{color:#d4b489}
+#ship-construction .build-comparison p{font-size:10px;margin:0}
+#ship-construction .build-rank-cinematic{position:absolute;z-index:20;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:18px;padding:28px;background:#030a13;isolation:isolate;overflow:hidden;text-align:center;border-radius:10px}
+#ship-construction .build-rank-cinematic>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-2;opacity:.85}
+#ship-construction .build-rank-cinematic:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#030a13ee,transparent 43%,transparent 55%,#030a13 86%)}
+#ship-construction .build-rank-heading{width:100%;flex:none}
+#ship-construction .build-rank-cinematic{user-select:none}
+#ship-construction .build-rank-heading .build-eyebrow{color:#9ebfcf;letter-spacing:.3em;font-size:9px}
+#ship-construction .build-rank-badge{width:80px;height:80px;display:grid;place-items:center;margin:28px auto 20px;border:1px solid #b5dbe6;outline:1px solid #a6d9e72d;outline-offset:8px;background:#12374a77;border-radius:16px;color:#ebddae;font-size:42px;font-weight:300;box-shadow:0 0 50px #77ccff22}
+#ship-construction .build-rank-phase{font-size:10px;letter-spacing:.18em;color:#a7ceda;margin:0 0 10px}
+#ship-construction .build-rank-heading h2{font-size:36px;letter-spacing:-.025em;margin:0;color:#f5e4b7;font-weight:500;text-shadow:0 2px 20px #000}
+#ship-construction .build-rank-reveal{width:min(850px,100%);flex:none}
+#ship-construction [data-rank-unlocks]{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;transition:opacity .7s,transform .7s}
+#ship-construction [data-rank-unlocks]>section{display:flex;flex-direction:column;gap:7px;min-width:0;padding:16px;border:1px solid #456373;background:#0b1e2dee;border-top:2px solid var(--branch-color);text-align:left;border-radius:5px}
+#ship-construction [data-rank-unlocks] small{font-size:10px;color:var(--branch-color)}
+#ship-construction [data-rank-unlocks] strong{font-size:17px;font-weight:500;color:#e8f1f3}
+#ship-construction [data-rank-unlocks] span{font-size:10px;line-height:1.5;color:#9db9c8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ship-construction .build-rank-cinematic:not(.is-revealed) [data-rank-unlocks]{opacity:0;transform:translateY(14px)}
+#ship-construction [data-rank-skip]{margin:18px 0 0;min-width:210px;font-size:12px;color:#f4e2b2;border-color:#aa945d;background:#383225}
+#ship-construction[data-cinematic=true]>.build-page-header,#ship-construction[data-cinematic=true]>.build-facility,#ship-construction[data-cinematic=true]>.build-tech-workspace{visibility:hidden}
+@keyframes blueprint-online{0%,100%{box-shadow:0 0 0 #e5d78e00}30%{box-shadow:0 0 14px #e5d78e77}}
+@media(max-width:1200px){#ship-construction .build-tech-workspace{grid-template-columns:minmax(0,1fr) 355px;gap:16px}#ship-construction .build-role-columns{gap:8px}#ship-construction .build-branch-lane{padding:8px 6px}#ship-construction .build-ship-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+@media(max-width:1100px){#ship-construction{overflow:auto}#ship-construction .build-tech-workspace{display:flex;flex-direction:column;flex:none;overflow:visible}#ship-construction .build-tree{max-height:510px}#ship-construction .build-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px;overflow:visible;padding:0}#ship-construction .build-order{grid-column:2;grid-row:1/span 3;margin:0}#ship-construction .build-hero,#ship-construction .build-queue-section{grid-column:1;margin:0}#ship-construction .build-hero{grid-row:1}#ship-construction .build-role-columns{gap:12px}#ship-construction .build-ship-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+@media(max-width:600px){#ship-construction .build-next-unlocks{order:3;gap:8px}#ship-construction .build-next-unlocks>span{font-size:9px}#ship-construction .build-next-unlocks b{font-size:8px}#ship-construction .build-facility{padding:10px}#ship-construction .build-role-columns{grid-template-columns:1fr;gap:16px}#ship-construction .build-role-columns:has(>.build-branch-lane[hidden]){grid-template-columns:1fr}#ship-construction .build-branch-lane{padding:9px}#ship-construction .build-ship-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ship-construction .build-branch-tabs{gap:4px}#ship-construction .build-branch-tabs button{font-size:8px;padding:7px 4px}#ship-construction .build-card-stats{font-size:8px}#ship-construction .build-detail{display:flex;flex-direction:column}#ship-construction .build-hero{width:100%}#ship-construction .build-rank-cinematic{padding:20px 14px;gap:10px}#ship-construction .build-rank-badge{width:54px;height:54px;font-size:30px;margin:20px auto 18px}#ship-construction .build-rank-heading h2{font-size:25px}#ship-construction .build-rank-phase{font-size:8px}#ship-construction .build-rank-heading .build-eyebrow{font-size:7px;letter-spacing:.15em}#ship-construction [data-rank-unlocks]{grid-template-columns:1fr;gap:7px}#ship-construction [data-rank-unlocks]>section{padding:10px;gap:3px}#ship-construction [data-rank-unlocks] strong{font-size:13px}#ship-construction [data-rank-unlocks] span{-webkit-line-clamp:1;font-size:9px}#ship-construction [data-rank-skip]{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){#ship-construction .build-ship-card.is-new{animation:none}#ship-construction [data-rank-unlocks]{transition:none}}
+
+/* Keep the entire starter rank in view; later ranks still scroll normally. */
+#ship-construction{padding:14px;gap:10px}
+#ship-construction .build-page-header{padding-bottom:7px;gap:10px}
+#ship-construction h1{font-size:21px}
+#ship-construction .build-eyebrow{font-size:8px;margin-bottom:3px}
+#ship-construction .build-header-actions{gap:10px}
+#ship-construction [data-build-close]{width:30px;height:30px}
+#ship-construction [data-build-open-fleet]{padding:6px 9px;font-size:10px}
+#ship-construction .build-facility{grid-template-columns:minmax(180px,1fr) minmax(180px,1.4fr) minmax(190px,1fr);padding:9px 11px;gap:6px 14px}
+#ship-construction .build-facility-current{gap:10px}
+#ship-construction .build-facility-icon{width:28px;height:28px;margin:0 3px}
+#ship-construction .build-facility-icon svg{width:23px;height:23px}
+#ship-construction .build-facility-current>div>span{display:none}
+#ship-construction .build-facility-current strong{font-size:12px}
+#ship-construction .build-facility-path{gap:6px}
+#ship-construction .build-facility-path:before{top:13px}
+#ship-construction .build-facility-path button>span{width:26px;height:26px;font-size:11px}
+#ship-construction .build-facility-path small{display:none}
+#ship-construction [data-build-upgrade]{padding:7px 9px;font-size:11px}
+#ship-construction .build-upgrade-details{grid-column:1/-1;min-width:0}
+#ship-construction summary{cursor:pointer;color:#9fbac8;font-size:10px;line-height:1.5}
+#ship-construction summary:focus-visible{outline:2px solid #f0cc86;outline-offset:3px}
+#ship-construction .build-upgrade-details>summary{font-size:9px;min-height:15px}
+#ship-construction .build-next-unlocks{margin-top:7px;padding-top:7px;gap:12px}
+#ship-construction .build-tech-workspace{gap:16px}
+#ship-construction .build-catalog-tools{gap:10px;margin-bottom:7px}
+#ship-construction .build-catalog-tools h2{font-size:17px;margin:0}
+#ship-construction .build-catalog-tools p{display:none}
+#ship-construction .build-search input{padding:6px 8px;font-size:11px}
+#ship-construction .build-branch-tabs{gap:5px;margin-bottom:11px}
+#ship-construction .build-branch-tabs button{font-size:10px;padding:6px 8px}
+#ship-construction .build-tier{padding-bottom:18px;gap:10px;grid-template-columns:34px minmax(0,1fr)}
+#ship-construction .build-tier-heading{margin-bottom:7px;min-height:30px;gap:8px}
+#ship-construction .build-tier-heading p{font-size:9px}
+#ship-construction .build-role-columns{gap:9px}
+#ship-construction .build-branch-lane{padding:7px;min-width:0}
+#ship-construction .build-branch-lane h3{margin-bottom:7px;font-size:10px}
+#ship-construction .build-ship-grid{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px}
+#ship-construction .build-ship-card{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:minmax(24px,auto) auto auto;align-content:center;align-items:center;justify-content:normal;column-gap:6px;row-gap:2px;min-height:78px;padding:6px;text-align:left}
+#ship-construction .build-ship-art{grid-column:1;grid-row:1/span 3;align-self:center;width:40px;height:52px;max-width:100%}
+#ship-construction .build-ship-card>strong{grid-column:2;grid-row:1;min-height:0;font-size:10px;line-height:1.25}
+#ship-construction .build-card-role,#ship-construction .build-card-stats{display:none}
+#ship-construction .build-card-price{grid-column:2;grid-row:2;margin:0;font-size:10px;line-height:1.3}
+#ship-construction .build-card-access{grid-column:2;grid-row:3;justify-content:flex-start;font-size:8px;line-height:1.3;min-height:10px}
+#ship-construction .build-card-access svg{width:10px;height:10px;flex:none}
+#ship-construction .build-hero{margin-bottom:10px}
+#ship-construction .build-hero canvas{height:clamp(140px,22dvh,220px);aspect-ratio:auto;object-fit:contain}
+#ship-construction .build-order{padding:12px;margin-bottom:10px}
+#ship-construction .build-specs{margin:10px 0 12px;gap:8px}
+#ship-construction .build-design-details{padding:8px 0;margin-bottom:12px;border-top:1px solid #2e485b;border-bottom:1px solid #2e485b}
+#ship-construction .build-design-details>summary{font-size:10px}
+#ship-construction .build-lineage{margin:9px 0;padding:0 0 10px;border-top:0}
+#ship-construction .build-comparison{margin-bottom:2px}
+@media(max-width:1200px){#ship-construction .build-facility{grid-template-columns:minmax(0,1fr) 215px;gap:5px 12px}#ship-construction .build-facility-current{grid-column:1;grid-row:1}#ship-construction .build-upgrade-action{grid-column:2;grid-row:1}#ship-construction .build-facility-path{grid-column:1/-1;grid-row:2}#ship-construction .build-upgrade-details{grid-column:1/-1;grid-row:3}#ship-construction .build-role-columns{gap:8px}}
+@media(max-width:1100px){#ship-construction .build-tree{max-height:min(510px,calc(100dvh - 190px))}#ship-construction .build-detail{gap:12px}#ship-construction .build-order,#ship-construction .build-hero{margin:0}}
+@media(max-width:600px){#ship-construction{padding:10px;gap:8px}#ship-construction h1{font-size:16px}#ship-construction .build-page-header{padding-bottom:5px;gap:8px}#ship-construction .build-page-header .build-eyebrow{display:none}#ship-construction .build-header-actions{gap:6px}#ship-construction [data-build-close]{width:28px;height:28px}#ship-construction [data-build-open-fleet]{font-size:9px;padding:5px 7px}#ship-construction .build-facility{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:7px 8px;gap:4px 8px}#ship-construction .build-facility-current{gap:7px}#ship-construction .build-facility-current small{display:none}#ship-construction .build-facility-current strong{font-size:11px;line-height:1.3}#ship-construction .build-facility-icon{width:20px;height:20px;margin:0 2px}#ship-construction .build-facility-icon svg{width:18px;height:18px}#ship-construction [data-build-upgrade]{font-size:10px;line-height:1.3;padding:6px}#ship-construction .build-facility-path button>span{width:24px;height:24px;font-size:10px}#ship-construction .build-facility-path:before{top:12px}#ship-construction .build-upgrade-details>summary{font-size:9px}#ship-construction .build-catalog-tools{display:block;margin-bottom:6px}#ship-construction .build-catalog-tools>div{display:none}#ship-construction .build-search{display:block;width:100%}#ship-construction .build-search input{height:28px;padding:5px 8px}#ship-construction .build-branch-tabs{gap:4px;margin-bottom:9px}#ship-construction .build-branch-tabs button{font-size:8px;padding:6px 4px}#ship-construction .build-tier{grid-template-columns:25px minmax(0,1fr);gap:7px;padding-bottom:13px}#ship-construction .build-tier-heading{min-height:26px;margin-bottom:6px}#ship-construction .build-tier-heading h2>span{font-size:10px}#ship-construction .build-role-columns{grid-template-columns:1fr;gap:8px}#ship-construction .build-branch-lane{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:6px;padding:6px}#ship-construction .build-branch-lane h3{margin:0;font-size:9px;line-height:1.35}#ship-construction .build-ship-grid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px}#ship-construction .build-ship-card{grid-template-columns:30px minmax(0,1fr);column-gap:4px;min-height:72px;padding:5px}#ship-construction .build-ship-art{width:30px;height:46px}#ship-construction .build-ship-card>strong{font-size:9px;line-height:1.25}#ship-construction .build-card-price{font-size:9px}#ship-construction .build-card-access{font-size:7px}#ship-construction .build-tree{max-height:min(510px,calc(100dvh - 190px))}#ship-construction .build-branch-complete{padding:8px 0;font-size:9px}}
+
+/* Fixed ship ordering: only the catalog and explicitly opened windows scroll. */
+#ship-construction[data-order-layout=fixed]{overflow:hidden}
+#ship-construction[data-order-layout=fixed] .build-tech-workspace{display:grid;grid-template-columns:minmax(0,1fr) 360px;flex:1;min-height:0;overflow:hidden}
+#ship-construction[data-order-layout=fixed] .build-catalog{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#ship-construction[data-order-layout=fixed] .build-tree{flex:1;min-height:0;max-height:none;overflow:auto}
+#ship-construction[data-order-layout=fixed] .build-detail{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;padding:0;overflow:hidden}
+#ship-construction[data-order-layout=fixed] .build-order{display:flex;flex-direction:column;flex:1;gap:10px;min-height:0;margin:0;padding:14px;overflow:visible}
+#ship-construction[data-order-layout=fixed] .build-selected-heading{grid-template-columns:44px minmax(0,1fr) 28px;gap:9px;align-items:center;flex:none}
+#ship-construction[data-order-layout=fixed] .build-selected-art{width:44px;height:56px}
+#ship-construction[data-order-layout=fixed] .build-selected-heading h2{font-size:17px;line-height:1.2;margin:0 0 4px;overflow-wrap:anywhere}
+#ship-construction[data-order-layout=fixed] .build-selected-price{font-size:14px}
+#ship-construction[data-order-layout=fixed] .build-design-button{display:grid;place-items:center;align-self:start;width:28px;height:28px;padding:0;border-radius:50%;border-color:#6e959d80;color:#b4d9da;background:#17313b;font:italic 600 15px Georgia,serif}
+#ship-construction[data-order-layout=fixed] .build-requirement{flex:none;margin:0!important;padding:6px 8px;font-size:10px!important;line-height:1.35;overflow-wrap:anywhere}
+#ship-construction[data-order-layout=fixed] .build-specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;margin:0;gap:8px}
+#ship-construction[data-order-layout=fixed] .build-specs span{min-width:0;font-size:7px;line-height:1.35}
+#ship-construction[data-order-layout=fixed] .build-specs strong{font-size:13px;margin-top:3px}
+#ship-construction[data-order-layout=fixed] .build-order-actions{display:flex;flex-direction:column;flex:none;gap:8px;margin-top:auto}
+#ship-construction[data-order-layout=fixed] .build-order label{display:flex;flex-direction:column;margin:0;gap:4px;font-size:10px}
+#ship-construction[data-order-layout=fixed] .build-order input{height:32px;min-width:0;padding:7px 9px;font-size:12px}
+#ship-construction[data-order-layout=fixed] [data-build-order]{min-height:36px;padding:9px;font-size:12px;line-height:1.3;white-space:normal}
+#ship-construction[data-order-layout=fixed] [data-build-notice]{margin:0;min-height:28px;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+#ship-construction[data-order-layout=fixed] .build-back{display:none;flex:none;align-self:flex-start;padding:0 0 3px;border:0;background:none;font-size:11px;color:#a8d5db;line-height:20px}
+#ship-construction[data-order-layout=fixed] .build-queue-summary{display:flex;flex-direction:column;gap:5px;flex:none;min-width:0;padding:10px 12px;border:1px solid #365b695e;border-radius:6px;background:#10232db3}
+#ship-construction[data-order-layout=fixed] .build-queue-summary-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ship-construction[data-order-layout=fixed] .build-queue-summary h2{margin:0;font-size:11px;color:#acc6cf;font-weight:500}
+#ship-construction[data-order-layout=fixed] .build-queue-summary button{padding:3px 6px;font-size:9px;color:#accdd2;border-color:#50717a66;background:#17303b}
+#ship-construction[data-order-layout=fixed] [data-build-queue-count]{margin-left:3px;font-variant-numeric:tabular-nums;color:#e0c88c}
+#ship-construction[data-order-layout=fixed] [data-build-summary-name]{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:#cfdfdf;font-weight:500}
+#ship-construction[data-order-layout=fixed] .build-queue-summary-state{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;font-size:9px;color:#88a9b5}
+#ship-construction[data-order-layout=fixed] [data-build-summary-time]{font-size:9px;white-space:nowrap}
+#ship-construction[data-order-layout=fixed] [data-build-summary-progress]{display:block;width:100%;height:4px;border:0;border-radius:2px;overflow:hidden;accent-color:#8acbc3;background:#243e4c}
+#ship-construction[data-order-layout=fixed] [data-build-summary-progress]::-webkit-progress-bar{background:#243e4c}
+#ship-construction[data-order-layout=fixed] [data-build-summary-progress]::-webkit-progress-value{background:#8acbc3}
+#ship-construction[data-order-layout=fixed] [data-build-summary-progress]::-moz-progress-bar{background:#8acbc3}
+#ship-construction[data-order-layout=fixed] [data-build-queued-count]{font-size:9px;color:#6f919f}
+#ship-construction[data-order-layout=fixed] .build-extra-modal{position:absolute;z-index:15;inset:0;display:grid;place-items:center;padding:20px;background:#030a13e8;backdrop-filter:blur(5px)}
+#ship-construction[data-order-layout=fixed] .build-extra-panel{display:flex;flex-direction:column;width:min(760px,100%);max-height:100%;min-height:0;border:1px solid #588291;border-radius:8px;background:#0d202c;box-shadow:0 15px 60px #0008;overflow:hidden}
+#ship-construction[data-order-layout=fixed] .build-extra-panel>header{display:flex;align-items:center;justify-content:space-between;gap:15px;flex:none;margin:0;padding:14px 18px;border-bottom:1px solid #47718055}
+#ship-construction[data-order-layout=fixed] .build-extra-panel>header h2{margin:0;font-size:18px;line-height:1.2;color:#dcecee}
+#ship-construction[data-order-layout=fixed] [data-build-extra-close]{flex:none;padding:0;width:30px;height:30px;font-size:23px;line-height:1}
+#ship-construction[data-order-layout=fixed] .build-extra-content{min-height:0;padding:14px 18px;overflow:auto;scrollbar-width:thin;scrollbar-color:#527884 #0a1924}
+#ship-construction[data-order-layout=fixed] [data-build-extra-ship]{margin:0 0 6px;font-size:19px;color:#dcc58f;overflow-wrap:anywhere}
+#ship-construction[data-order-layout=fixed] .build-extra-design .build-lineage{margin-top:15px}
+#ship-construction[data-order-layout=fixed] .build-extra-design .build-comparison{margin-bottom:0}
+#ship-construction[data-order-layout=fixed] [data-build-popup-notice]{flex:none;min-height:0;margin:0;padding:10px 18px;font-size:11px;color:#b5d2c7;overflow-wrap:anywhere}
+#ship-construction[data-order-layout=fixed] [data-build-popup-notice]:empty{display:none}
+@media(max-width:1100px),(max-height:720px){
+ #ship-construction[data-order-layout=fixed] .build-tech-workspace{grid-template-columns:minmax(0,1fr);overflow:hidden}
+ #ship-construction[data-order-layout=fixed] .build-detail{display:none}
+ #ship-construction[data-order-layout=fixed][data-order-view=order] .build-detail{display:flex;width:min(520px,100%);justify-self:center}
+ #ship-construction[data-order-layout=fixed][data-order-view=order] .build-back{display:block}
+ #ship-construction[data-order-layout=fixed][data-order-view=order] .build-facility,#ship-construction[data-order-layout=fixed][data-order-view=order] .build-catalog{display:none}
+}
+@media(max-height:650px){
+ #ship-construction[data-order-layout=fixed] .build-detail{gap:7px}
+ #ship-construction[data-order-layout=fixed] .build-order{gap:6px;padding:10px}
+ #ship-construction[data-order-layout=fixed] .build-selected-heading{grid-template-columns:36px minmax(0,1fr) 28px;gap:7px}
+ #ship-construction[data-order-layout=fixed] .build-selected-art{width:36px;height:44px}
+ #ship-construction[data-order-layout=fixed] .build-selected-heading h2{font-size:15px}
+ #ship-construction[data-order-layout=fixed] .build-selected-price{font-size:13px}
+ #ship-construction[data-order-layout=fixed] .build-requirement{padding:5px 7px;font-size:9px!important}
+ #ship-construction[data-order-layout=fixed] .build-specs{gap:6px}
+ #ship-construction[data-order-layout=fixed] .build-specs strong{font-size:12px;margin-top:2px}
+ #ship-construction[data-order-layout=fixed] .build-order-actions{gap:6px}
+ #ship-construction[data-order-layout=fixed] .build-order input{height:29px;padding:5px 8px;font-size:11px}
+ #ship-construction[data-order-layout=fixed] [data-build-order]{min-height:32px;padding:7px;font-size:11px}
+ #ship-construction[data-order-layout=fixed] [data-build-notice]{min-height:24px;font-size:9px;line-height:1.35}
+ #ship-construction[data-order-layout=fixed] .build-back{line-height:17px;font-size:10px;padding-bottom:1px}
+ #ship-construction[data-order-layout=fixed] .build-queue-summary{gap:4px;padding:8px 10px}
+}
+@media(max-width:600px){
+ #ship-construction[data-order-layout=fixed] .build-extra-modal{padding:10px}
+ #ship-construction[data-order-layout=fixed] .build-extra-panel>header{padding:10px 12px}
+ #ship-construction[data-order-layout=fixed] .build-extra-panel>header h2{font-size:15px}
+ #ship-construction[data-order-layout=fixed] .build-extra-content{padding:12px}
+ #ship-construction[data-order-layout=fixed] [data-build-popup-notice]{padding:8px 12px;font-size:10px}
+ #ship-construction[data-order-layout=fixed] .build-comparison>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

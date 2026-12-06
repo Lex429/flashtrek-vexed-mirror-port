@@ -32,8 +32,9 @@
   return holder?.prometheusSection&&s.prometheus.sections.includes(holder)?keys.find(k=>types[k]===holder.shipType):null;
  }
  function loadoutFor(s,holder=s){
-  const key=keyForHolder(s,holder),data=s?.prometheusLoadouts,plan=key&&data?.plans?.[key];if(!plan)return null;
-  return {slots:plan.weapon,instances:s.shipEquipment.instances,locker:[],get nextSlot(){return plan.nextSlot||0;},set nextSlot(value){plan.nextSlot=value;}};
+  const carrier=holder!==s&&supported(holder)?holder:holder?.carrier?.category==='civilian'?window.nativeNpcLives?.find(s,holder.carrier.id):s;
+  const key=keyForHolder(carrier,holder),data=carrier?.prometheusLoadouts,plan=key&&data?.plans?.[key];if(!plan)return null;
+  return {slots:plan.weapon,instances:carrier.shipEquipment.instances,locker:[],get nextSlot(){return plan.nextSlot||0;},set nextSlot(value){plan.nextSlot=value;}};
  }
  function fitted(s,holder){
   const view=loadoutFor(s,holder);if(!view)return null;

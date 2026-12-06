@@ -17,6 +17,7 @@
     impact||={};
     const ship=descriptor?.entity;
     if(!ship||ship.hull<=0||ship.phase==='destroyed')return {ok:false,error:'Target already destroyed.'};
+    if(impact.sourceId!=null&&!impact.physicalContact&&window.nativeWeaponRules?.canHit?.({id:impact.sourceId},descriptor)===false)return {ok:false,reason:'own-ship',error:'Owned ship sections cannot damage one another.'};
     const definitions=window.nativeShipDefinitions,beforeStage=definitions.stage(descriptor);
     const before={shields:Math.max(0,Number(ship.shields)||0),hull:Math.max(0,Number(ship.hull)||0)};
     const requested=Math.max(0,Number(damage)||0),mitigated=window.nativeShipyardRefits?.shieldHit(ship,requested,impact,descriptor.state)??requested,ratio=descriptor.definition.capabilities.disableRatio||0;

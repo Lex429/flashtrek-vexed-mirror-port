@@ -135,10 +135,13 @@ try:
    nativePlanetEncounter.refresh();return {latinum:s.latinum,owned:Object.keys(s.shipEquipment.instances).sort()};
   }''')
   page.locator('[data-select-ship="436"]').click()
-  page.locator('[data-buy-ship="436"]').click()
-  purchase=page.evaluate('''()=>{const s=__federationState;const result={type:s.shipType,latinum:s.latinum,owned:Object.keys(s.shipEquipment.instances).sort(),thrusters:nativeShipThrusters.level(s)};s.devMode=true;return result;}''')
-  assert purchase['type']==436 and purchase['latinum']==purchase_before['latinum']-3100,purchase
-  assert purchase['owned']==purchase_before['owned'] and purchase['thrusters']==0,purchase
+  # Sol purchases now use the paid construction flow covered by
+  # browser-ship-construction.py. Port Shop retains the animated catalogue.
+  assert page.locator('[data-buy-ship]').count()==0
+  assert page.locator('[data-open-heavy-yard]').is_visible()
+  refit=page.evaluate('''()=>{const s=__federationState,r=nativeShipEquipment.changeHull(s,436);if(!r.ok)throw Error(r.error);nativePlanetEncounter.refresh();const result={type:s.shipType,latinum:s.latinum,owned:Object.keys(s.shipEquipment.instances).sort(),thrusters:nativeShipThrusters.level(s)};s.devMode=true;return result;}''')
+  assert refit['type']==436 and refit['latinum']==purchase_before['latinum'],refit
+  assert refit['owned']==purchase_before['owned'] and refit['thrusters']==0,refit
   upgrade_before=page.evaluate('''()=>{const s=__federationState;s.devMode=false;return {latinum:s.latinum,quote:nativeShipThrusters.quote(s)};}''')
   page.locator('[data-shop-category="services"]').click();page.locator('[data-upgrade-thrusters]').click()
   upgrade=page.evaluate('''()=>{const s=__federationState,r={latinum:s.latinum,level:nativeShipThrusters.level(s),speed:nativeShipDefinitions.forEntity(s).thrusters.maxSpeed};s.devMode=true;return r;}''')
@@ -156,9 +159,9 @@ try:
   }''')
   assert reload['type']==436 and reload['owned']==reload['before'] and reload['thrusters']==1,reload
   assert not errors,errors
-  report={'passed':True,'roster':45,'excludedUnfinished':11,'initial':initial,'motion':motion,'gallery':gallery,'impacts':impacts,'purchase':purchase,'upgrade':upgrade,'continue':True,'errors':errors}
+  report={'passed':True,'roster':45,'excludedUnfinished':11,'initial':initial,'motion':motion,'gallery':gallery,'impacts':impacts,'solShipyardRedirect':True,'refit':refit,'upgrade':upgrade,'continue':True,'errors':errors}
   (OUT/'browser.json').write_text(json.dumps(report,indent=2),encoding='utf8')
-  print(json.dumps({'passed':True,'roster':45,'armoredTugs':initial['armoredTugs'],'animatedFrames':gallery['animatedFrames'],'purchase':purchase['type'],'continue':True}),flush=True)
+  print(json.dumps({'passed':True,'roster':45,'armoredTugs':initial['armoredTugs'],'animatedFrames':gallery['animatedFrames'],'solShipyardRedirect':True,'refit':refit['type'],'continue':True}),flush=True)
   browser.close()
 except Exception:
  if 'page' in locals():

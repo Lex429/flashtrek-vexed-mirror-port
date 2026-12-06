@@ -230,7 +230,7 @@ test('command transfers to the real surviving section without replacing inventor
  assert.ok(result.transferred&&!result.destroyed);assert.equal(w.nativePrometheus.typeFor(s),3701);assert.equal(s.hull,hp);assert.equal(s.shields,shields);
  assert.equal(s.x,position.x);assert.equal(s.y,position.y);assert.equal(s.vx,72);assert.equal(s.vy,-25);assert.equal(s.angle,.3);assert.equal(s.motionAngularVelocity,.2);
  assert.equal(s.shipEquipment,inventory);assert.equal(inventory.instances[inventory.slots.weapon[0]].readyAt,90);assert.equal(s.prometheus.sections.filter(e=>e.hull>0).length,1);
- const second=w.nativePlayerCombat.hit(s,s.hull+s.shields+1000,{kind:'beam'});assert.ok(second.transferred);assert.equal(w.nativePrometheus.typeFor(s),3703);
+ const second=w.nativePlayerCombat.hit(s,s.hull+s.shields+1000,{kind:'beam'});assert.ok(second.transferred);assert.equal(s.prometheus.assembly.anchor,3703);assert.equal(w.nativePrometheus.active(s),false);
  const last=w.nativePlayerCombat.hit(s,s.hull+s.shields+1000,{kind:'beam'});assert.ok(last.destroyed&&!last.transferred);assert.equal(s.phase,'destroyed');assert.equal(w.nativePrometheus.canTakeCommand(s),false);
 });
 

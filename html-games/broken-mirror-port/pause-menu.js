@@ -61,6 +61,7 @@
     if(event.key==='Escape'){
       if(!document.getElementById('startup').hidden||event.repeat)return;
       if(window.nativeShipInventory?.active){event.preventDefault();event.stopImmediatePropagation();window.nativeShipInventory.close();return;}
+      if(window.nativeShipConstructionUI?.active){event.preventDefault();event.stopImmediatePropagation();window.nativeShipConstructionUI.back();return;}
       if(window.nativeShipyardServices?.active){event.preventDefault();event.stopImmediatePropagation();window.nativeShipyardServices.close();return;}
       if(window.nativeGalaxyMap?.isOpen){event.preventDefault();event.stopImmediatePropagation();window.nativeGalaxyMap.close();return;}
       if(window.nativeSetup?.active){event.preventDefault();event.stopImmediatePropagation();window.nativeSetup.back();return;}

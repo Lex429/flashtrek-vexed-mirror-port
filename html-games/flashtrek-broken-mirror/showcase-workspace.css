@@ -47,6 +47,7 @@ body.showcase-workspace { height:100dvh; margin:0; padding:10px; display:flex; f
 .showcase-workspace .control-panel { grid-area:controls; min-width:0; min-height:0; display:flex; flex-direction:column; border-left:1px solid var(--edge); border-top:0; overflow:hidden; container-type:size; container-name:workspace-controls; }
 .showcase-workspace .workspace-tabs { display:flex; flex:none; gap:4px; padding:8px; border-bottom:1px solid var(--edge); background:#0e1924; }
 .showcase-workspace .workspace-tabs button { flex:1; min-width:0; border-color:transparent; background:transparent; color:#8ea7be; font-size:11px; padding:9px 6px; border-radius:5px; }
+.showcase-workspace .workspace-main-tabs button { flex-basis:auto; }
 .showcase-workspace .workspace-tabs [aria-selected=true] { background:#1e3a43; border-color:#3b6970; color:#c3f5ef; }
 .showcase-workspace [data-workspace-tab="preview"] { display:none; }
 .showcase-workspace .workspace-tabs button:focus-visible,.showcase-workspace button:focus-visible { outline:2px solid var(--cyan); outline-offset:1px; }

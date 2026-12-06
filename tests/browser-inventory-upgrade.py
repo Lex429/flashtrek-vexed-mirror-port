@@ -34,7 +34,7 @@ try:
         assert lighting['gameplayPaused'] and lighting['simulationUnchanged'] and lighting['savedStateUnchanged'],lighting
         coverage=page.evaluate('''()=>{const s=__inventoryReview,eq=s.shipEquipment;return {models:nativeShipEquipment.models().length,missing:nativeShipEquipment.models().filter(m=>!eq.locker.some(id=>String(eq.instances[id].modelId)===String(m.id))).map(m=>m.id),ores:Object.keys(nativeRegionalMinerals.ores).filter(k=>!s.minerals[k])};}''')
         assert not coverage['missing'] and not coverage['ores'],coverage
-        assert 'unlimited' in page.locator('.inventory-cargo .inventory-section-title').inner_text().lower()
+        assert 'unlimited' in page.locator('[aria-label="Ship inventory, deliveries and collectables"] > .inventory-section-title').inner_text().lower()
         assert page.locator('[data-restock-dev]').count()==0
         page.locator('[data-inventory-filter="supplies"]').click()
         for ore in ['trellium','tritanium','dilithium','gallicite','benamite','deuranium']:
@@ -90,11 +90,11 @@ try:
         page.evaluate('''()=>{const s=JSON.parse(JSON.stringify(__inventoryReview));Object.assign(s,{devMode:false,shipType:7,weapons:[1],weaponInventory:[],antimatter:80,deuranium:12.75,dilithium:25,food:40,minerals:{trellium:2.5},solFreightHold:{0:3.75,1:.125},localContracts:[],miningTool:true});for(const key of ['shipEquipment','weaponLoadout','repairBay','inventoryLayout'])delete s[key];nativeSaveStorage.write(s);resumeNativeGame('normal');}''')
         page.locator('#inventoryBtn').click();page.wait_for_selector('#ship-inventory canvas.ready')
         assert page.locator('[data-inventory-page="next"]').is_disabled()
-        assert '1 / 1' in page.locator('.inventory-page-nav').inner_text()
+        assert '1 / 1' in page.locator('[aria-label="Ship inventory, deliveries and collectables"] .inventory-page-nav').inner_text()
         assert '3.75 t' in page.locator('[data-item-key="freight:0"]').inner_text()
         assert '2.5' in page.locator('[data-item-key="mineral:trellium"]').inner_text()
         assert '12.75' in page.locator('[data-item-key="supply:deuranium"]').inner_text()
-        assert '19.125 / 50 t' in page.locator('.inventory-cargo .inventory-section-title').inner_text()
+        assert '19.125 / 50 t' in page.locator('[aria-label="Ship inventory, deliveries and collectables"] > .inventory-section-title').inner_text()
         assert page.locator('[data-restock-dev]').count()==0
         cells=page.evaluate('JSON.parse(JSON.stringify(__inventoryNormal.inventoryLayout.cells))')
         page.locator('[data-item-key="supply:food"]').click();page.locator('[data-item-key="mineral:trellium"]').click()
@@ -103,7 +103,7 @@ try:
         for cell in page.locator('[data-inventory-cell]').evaluate_all('(nodes)=>nodes.map(n=>({index:Number(n.dataset.inventoryCell),key:n.dataset.itemKey}))'):
             assert cell['key']==(cells[cell['index']] or '') if cell['index']<len(cells) else not cell['key']
         page.locator('[data-equipment-action="cancel"]').click();page.locator('[data-inventory-page="add"]').click()
-        assert '2 / 2' in page.locator('.inventory-page-nav').inner_text()
+        assert '2 / 2' in page.locator('[aria-label="Ship inventory, deliveries and collectables"] .inventory-page-nav').inner_text()
         assert not errors,errors
         report={'passed':True,'catalog':coverage,'liveLighting':lighting,'reducedMotionLighting':reduced_lighting,'realAudioAndAnimation':True,'muteAndReducedMotion':True,'hullProportions':shapes,'readableNames':True,'preciseQuantities':True,'explicitArrangementSpace':True,'safeSelection':True,'errors':errors}
         (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report));browser.close()

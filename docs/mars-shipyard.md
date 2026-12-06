@@ -16,14 +16,54 @@ The panel fits without scrolling; keyboard focus starts on Request docking.
 `mars-docking-contact.css` applies only while this Mars contact screen is open.
 The existing outfitting pages and other stations keep their own presentation.
 
-Mars opens **Upgrades** as a scrolling shop, matching the Weapons catalog. Each
+Mars opens **Upgrades → Technology tree**. A compact ship thumbnail, name and
+Hull/Shields/Cargo/Speed strip sit above the board. Each upgrade family has a slim
+horizontal row of connected tier tiles, about 36 pixels high. Tiles show only
+the tier and installed/available/locked state; statistics, prices and requirements
+appear in the narrower selected-upgrade panel. Filters cover Engines, Shields,
+Weapons, Hull & cargo and DOT systems; All systems shows every branch.
+
+Each of the nine existing hull upgrade families has its actual number of tier
+nodes. Green nodes are installed, cyan nodes are available, and dim nodes require
+the preceding tier in that same branch. Missing materials leave the next tier
+inspectable and disable purchase. Branches progress independently. Selecting a
+locked tier shows its prerequisite, individual future price and before/after
+values, spending nothing. Select the available tier to **Buy & install** using
+the same live quote, optional bay placement and installation receipt.
+
+Owned weapon copies have separate **I → V → X** branches under Weapons. A fitted
+copy and an identical stored copy retain their independent stages, identities,
+locations and recharge deadlines. Only owned weapons appear in the tree; the
+Weapons shop continues to sell equipment. DOT branches add empty bays; the drone
+is purchased separately. Thruster labels include the original Mk I base level.
+
+Only the technology board scrolls. The selected upgrade uses one fixed card with
+an equipment image, one title, its stat comparison and a compact Material /
+Required / Aboard table. One message names the exact shortage; the disabled or
+enabled install button stays visible at the bottom. Long descriptions and the
+optional no-refund removal action are behind the information button. Large held
+amounts use compact notation with exact values in their titles and accessible
+row descriptions. Prices remain exact. Selecting tiers cannot move the card.
+
+The initial desktop fixture shows all nine hull families and its owned weapon in
+one view. Narrow or short stages show the board first, then a focused card with
+**Back to tree**. Back restores the board's scroll position and selection.
+Left/right arrows navigate tiers within a row, up/down arrows move between
+families, and Home/End select the first/last tier. Reduced motion retains static
+states and receipts. **Equipment** opens the full shared fitting layout.
+Choosing a bay position opens that layout beside the tree on wide screens. Small
+stages give the mount picker the full area, then return to the card after a mount
+is selected. Cancelling spends nothing; buying returns to the compact summary.
+
+**Upgrade list** switches to the familiar scrolling shop, matching the Weapons
+catalog. Switching views is free and preserves the existing hardware. Each
 of its nine ship tiles shows the upgrade name, current-to-next value, installed-tier
 boxes, exact NEED/HAVE resource table, and **Buy & install**. Empty boxes are
 uninstalled; purchased boxes glow mint green. They use each family's actual cap,
 without visible tier wording or a fraction; screen readers retain the count.
 Clicking a tile previews its effect on the ship without opening another page.
 
-Only the right catalog scrolls. The ship, Inventory equipment and the Hull,
+In Upgrade list, only the right catalog scrolls. The ship, Inventory equipment and the Hull,
 Shields, Cargo capacity (tonnes) and Speed (maximum normal flight speed) strip
 stay visible. The title reserves the strip's natural height, including preview
 arrows. Equipment inspection and drag/repair controls retain their shared owner.
@@ -78,7 +118,9 @@ timeout cleans up decorations and old-value labels. Controls remain usable.
 Reduced motion keeps a static receipt and the installed box. Its browser test
 checks all nine upgrade types, failures, rapid buys, alignment, clipping and cleanup.
 
-The complete equipment layout stays visible on every services tab. It uses the
+The complete equipment layout stays visible on the other services tabs and in
+Upgrade list. The technology tree uses the compact summary except during bay
+position selection. The full layout uses the
 same slots, empty-bay labels, condition badges, built-in thruster tile and bay
 paging as Inventory; there is no visibility toggle. Selecting gear opens the
 shared inspector with the same stats, repair quotes and Equip/Unequip controls.
@@ -180,7 +222,8 @@ station work lights use one cached glow surface and respect the game's lighting
 setting. The header's Lights button toggles that existing flight lighting setting.
 No station pixel processing happens in the steady paint path.
 
-Validation: `node --test tests/shipyard-refits.test.cjs`,
+Validation: `node --test tests/mars-technology.test.cjs tests/shipyard-refits.test.cjs`,
+`python tests/browser-mars-technology.py`,
 `python tests/browser-shipyard.py`, `python tests/browser-mars-inline-upgrades.py`,
 plus the existing unified equipment, mining,
 market, navigation and berth suites. Browser evidence is written under the

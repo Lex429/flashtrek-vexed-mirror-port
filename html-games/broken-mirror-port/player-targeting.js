@@ -29,16 +29,17 @@
       const peak=Math.max(speed,...samples.filter(p=>at-p.at<.8).map(p=>p.speed)),braking=clamp((peak-speed)/60);
       if(cached?.state===state&&current&&current!==cached.current)memory.attention(current,at);
       const systems=window.nativeShipSystems,base=window.nativeCombatShots.firingStatus(state,source,null),range=Math.max(1800,base.maxRange||0);
-      const scene=systems.query(state,{system:state.system,minX:source.x-range,minY:source.y-range,maxX:source.x+range,maxY:source.y+range,swept:false,categories:['civilian','tug','asteroid','repair-drone']});
+      const scene=systems.query(state,{system:state.system,minX:source.x-range,minY:source.y-range,maxX:source.x+range,maxY:source.y+range,swept:false,categories:['civilian','tug','asteroid','repair-drone','prometheus']});
       const targets=[];
       for(const pose of scene.targets){
         if(pose.targetable===false||Math.hypot(pose.x-source.x,pose.y-source.y)>range)continue;
         const rock=pose.category==='asteroid';
         if(pose.category==='repair-drone'&&pose.entity.carrier?.category==='player')continue;
+        if(pose.category==='prometheus'&&pose.entity.carrier?.category!=='civilian')continue;
         if(rock&&window.nativeCivilianTraffic.isMiningRock(state,pose.rockId))continue;
         if(!rock&&!window.nativeShipDetail.isDetailed(state,pose))continue;
         const entry=pose.entity;
-        targets.push({key:rock?'asteroid:'+pose.rockId:keyFor(entry.id,pose.category),kind:rock?'asteroid':pose.category,entry,pose});
+        targets.push({key:rock?'asteroid:'+pose.rockId:keyFor(entry.id,pose.category),kind:rock?'asteroid':pose.category==='prometheus'?'civilian':pose.category,entry,pose});
       }
       const live=new Set(),urgency=new Map();
       for(const target of targets)if(target.kind!=='asteroid'&&target.entry.retaliationTargetId==='player'&&!target.entry.combatAI?.disengaging&&(target.entry.retaliationUntil||0)>=at)live.add(target.key);

@@ -548,6 +548,102 @@
 }
 
 /* Fleet orders use the same saved vessels as the construction and life owners. */
+#ship-inventory[data-right-page=fleet] .inventory-panel { width: min(1480px,100%); }
+#ship-inventory[data-right-page=fleet] .inventory-body { grid-template-columns: minmax(0,1fr); }
+#ship-inventory[data-right-page=fleet] .inventory-loadout,
+#ship-inventory[data-right-page=fleet] .inventory-standing,
+#ship-inventory[data-right-page=fleet] .inventory-fuel,
+#ship-inventory[data-right-page=fleet] .inventory-ship-caption,
+#ship-inventory[data-right-page=fleet] .inventory-view-tabs,
+#ship-inventory[data-right-page=fleet] .inventory-cargo > .inventory-section-title,
+#ship-inventory[data-right-page=fleet] .inventory-capacity { display: none !important; }
+#ship-inventory[data-right-page=fleet] .inventory-body .inventory-cargo { display: flex !important; min-width: 0; border: 0; padding-top: 12px; }
+#ship-inventory[data-right-page=fleet] .inventory-header { padding-top: 19px; padding-bottom: 19px; }
+#ship-inventory[data-right-page=fleet] .inventory-fleet-page { padding: 0; overflow: hidden; }
+.fleet-workspace { display: flex; flex-direction: column; gap: 20px; height: 100%; min-height: 0; }
+.fleet-topline { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex: none; }
+.fleet-eyebrow { color: #91c9c4; font-size: 9px; font-weight: 650; letter-spacing: .18em; }
+.fleet-topline h3 { margin: 5px 0 4px; color: #edf7f7; font-size: 25px; font-weight: 500; letter-spacing: -.025em; }
+.fleet-topline p { margin: 0; color: #92adb6; font-size: 12px; }
+.fleet-flagship { display: grid; gap: 3px; padding: 0 0 0 18px; border-left: 2px solid #cdb584; min-width: 170px; }
+.fleet-flagship > span { color: #b9ab8d; font-size: 8px; letter-spacing: .15em; }
+.fleet-flagship strong { font-size: 14px; font-weight: 500; color: #eadac1; }
+.fleet-flagship small { color: #91aab3; font-size: 10px; }
+.fleet-layout { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(340px,.85fr); gap: 24px; flex: 1; min-height: 0; }
+.fleet-roster-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.fleet-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+.fleet-section-heading > div { display: flex; gap: 9px; align-items: center; }
+.fleet-section-heading h4 { margin: 0; font-size: 15px; font-weight: 500; color: #dceceb; }
+.fleet-step { display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid #72b7b43d; border-radius: 50%; color: #8bc8c2; font-size: 9px; }
+.fleet-roster-count,.fleet-selected-count { color: #88a6af; font-size: 10px; white-space: nowrap; }
+.fleet-selected-count { color: #9fd8ce; }
+.fleet-roster-tools { display: flex; align-items: end; gap: 12px; }
+.fleet-search { display: grid; flex: 1; gap: 5px; }
+.fleet-search > span { color: #92adb6; font-size: 10px; }
+#ship-inventory .fleet-search input { min-width: 0; width: 100%; padding: 10px 12px; border: 1px solid #61868d55; border-radius: 6px; background: #091a23; color: #dfefee; font: inherit; font-size: 12px; }
+.fleet-search input::placeholder { color: #63828d; }
+.fleet-roster-tools > div { display: flex; gap: 6px; }
+#ship-inventory .fleet-roster-tools button { padding: 10px 11px; border: 1px solid #61868d44; border-radius: 5px; background: #142c35; color: #b8d4d5; font-size: 11px; }
+.fleet-selection-hint { min-height: 16px; margin: 0; color: #829fa9; font-size: 11px; }
+.fleet-roster-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-content: start; gap: 12px; overflow: auto; min-height: 0; padding: 2px 5px 8px 2px; scrollbar-width: thin; scrollbar-color: #496a72 transparent; }
+#ship-inventory .fleet-vessel { position: relative; display: grid; grid-template-columns: 68px minmax(0,1fr); align-items: center; gap: 11px; min-height: 139px; padding: 25px 14px 15px; overflow: hidden; border: 1px solid #526f7a66; border-radius: 9px; background: radial-gradient(ellipse at 15% 55%,#3c6c7730,transparent 65%),#10232e; color: #c9dddf; text-align: left; transition: border-color .15s,background-color .15s; }
+#ship-inventory .fleet-vessel:hover:not(:disabled) { border-color: #8acbc1; background-color: #16343d; }
+#ship-inventory .fleet-vessel.is-selected { border-color: #9bd6c2; background: radial-gradient(ellipse at 15% 55%,#578e8038,transparent 65%),#18353b; box-shadow: inset 0 0 0 1px #89cbb728; }
+.fleet-vessel-check { position: absolute; top: 10px; left: 12px; width: 14px; height: 14px; border: 1px solid #74939988; border-radius: 3px; color: #d7fff0; }
+.is-selected .fleet-vessel-check { background: #487b6e; border-color: #a2dbc5; }
+.fleet-workspace svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.fleet-vessel-check svg { width: 13px; height: 13px; stroke-width: 2; }
+.fleet-vessel-art { display: grid; place-items: center; height: 86px; align-self: center; }
+.fleet-vessel-art img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 5px 9px #0008); }
+.fleet-vessel-art canvas { width: 68px; height: 86px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 5px 9px #0008); }
+.fleet-vessel-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fleet-vessel-main > strong { color: #e4efee; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.fleet-vessel-class { color: #83a5b1; font-size: 10px; line-height: 1.4; }
+.fleet-vessel-status { color: #add0c8; font-size: 10px; line-height: 1.4; min-height: 28px; }
+.fleet-vessel-bottom { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; color: #8ba9b3; font-size: 9px; }
+.fleet-vessel-order { position: absolute; top: 9px; right: 11px; color: #b6c6b6; font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+.fleet-hull { display: flex; gap: 5px; align-items: center; }
+.fleet-hull i { width: 24px; height: 3px; background: linear-gradient(to right,#8dc9b6 var(--hull),#2f4b52 var(--hull)); }
+.fleet-hull.is-damaged { color: #e3ac94; }
+.fleet-hull.is-damaged i { background: linear-gradient(to right,#d69e82 var(--hull),#2f4b52 var(--hull)); }
+.fleet-order-panel { display: flex; flex-direction: column; gap: 12px; padding: 0 3px 0 22px; border-left: 1px solid #6c969433; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #496a72 transparent; }
+.fleet-mission-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; flex: none; }
+#ship-inventory .fleet-mission { display: grid; grid-template-columns: 24px minmax(0,1fr); align-content: center; gap: 5px 9px; min-height: 83px; padding: 13px 12px; border: 1px solid #536d7855; border-radius: 7px; background: #10232c; color: #97b3bd; text-align: left; }
+.fleet-mission svg { grid-row: span 2; align-self: center; color: #819ea9; }
+.fleet-mission strong { color: #cbdcdd; font-size: 12px; font-weight: 550; line-height: 1.4; }
+.fleet-mission > span { color: #7f9ca7; font-size: 10px; }
+#ship-inventory .fleet-mission.is-chosen { border-color: #c7b288; background: #3d3c2d66; box-shadow: inset 0 0 0 1px #b7a27b22; }
+.fleet-mission.is-chosen svg,.fleet-mission.is-chosen strong { color: #ead6ae; }
+.fleet-mission-explain { margin: 0; color: #96b1b8; font-size: 11px; line-height: 1.6; }
+.fleet-destination { display: grid; gap: 7px; margin-top: 1px; }
+.fleet-destination > span { color: #d2e0df; font-size: 12px; }
+#ship-inventory .fleet-destination select { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid #7b9c9d77; border-radius: 5px; background: #0b1d27; color: #dcebea; font-size: 12px; }
+.fleet-destination small,.fleet-follow-help { margin: 0; color: #7f9da7; font-size: 10px; line-height: 1.5; }
+.fleet-follow-help strong { color: #bbd4d2; font-weight: 500; }
+.fleet-order-footer { display: grid; gap: 9px; padding-top: 11px; border-top: 1px solid #6c969433; }
+.fleet-order-preview { margin: 0; min-height: 16px; color: #add0c0; font-size: 11px; line-height: 1.5; }
+.fleet-order-preview.needs-attention { color: #d6bd90; }
+#ship-inventory .fleet-assign { display: flex; justify-content: center; align-items: center; gap: 9px; min-height: 43px; border: 1px solid #abd5ba88; border-radius: 6px; background: linear-gradient(110deg,#376a5c,#294c4d); color: #ebfbf1; font-size: 13px; font-weight: 550; }
+.fleet-command-note { margin: 0; color: #7e9ea8; font-size: 10px; line-height: 1.55; }
+.fleet-command-note.is-error { color: #edb3a3; }
+.fleet-transfer { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin-top: 4px; padding-top: 11px; border-top: 1px solid #6c969433; align-items: center; }
+.fleet-transfer > span { color: #a8c2c7; font-size: 11px; }
+#ship-inventory .fleet-transfer button { border: 1px solid #7eacb188; border-radius: 5px; background: #1d3944; color: #cde6e6; padding: 8px 11px; font-size: 11px; }
+.fleet-transfer small { grid-column: 1/-1; color: #7899a4; font-size: 10px; }
+.fleet-bottomline { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding-top: 10px; border-top: 1px solid #62848b33; color: #7e9da7; font-size: 10px; flex: none; }
+#ship-inventory .fleet-bottomline button,.fleet-empty button { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 0; border: 0; background: none; color: #bfd5cd; font-size: 10px; }
+.fleet-bottomline svg { width: 15px; height: 15px; }
+.fleet-empty { grid-column: 1/-1; padding: 40px 25px; border: 1px dashed #7b9b9b55; border-radius: 8px; color: #86a5ad; text-align: center; }
+.fleet-empty strong { display: block; color: #d6e8e4; font-size: 18px; font-weight: 450; }.fleet-empty p { font-size: 12px; line-height: 1.7; }
+@media(max-width:1100px){.fleet-layout { grid-template-columns: minmax(0,1fr) minmax(320px,.9fr);gap:18px; }.fleet-roster-list { grid-template-columns:1fr; }.fleet-order-panel { padding-left:18px; }}
+@media(max-width:760px){
+ #ship-inventory[data-right-page=fleet] .inventory-header { padding:16px 18px;gap:10px; }
+ #ship-inventory[data-right-page=fleet] .inventory-body .inventory-cargo { padding:10px 16px 16px; }
+ #ship-inventory[data-right-page=fleet] .inventory-header h2 { font-size:23px; }
+ #ship-inventory[data-right-page=fleet] .inventory-fleet-page { overflow:auto; }
+ .fleet-workspace { height:auto;gap:18px; }.fleet-topline { align-items:start; }.fleet-topline h3 { font-size:20px; }.fleet-topline p { font-size:11px; }.fleet-flagship { min-width:0;max-width:125px;padding-left:12px; }.fleet-flagship strong { font-size:11px;overflow-wrap:anywhere; }
+ .fleet-layout { display:flex;flex-direction:column;gap:24px; }.fleet-roster-panel { min-height:0; }.fleet-roster-list { grid-template-columns:1fr;max-height:340px; }.fleet-order-panel { border:0;padding:0;overflow:visible; }.fleet-mission { min-height:82px; }.fleet-bottomline { flex-wrap:wrap;line-height:1.5; }.fleet-section-heading h4 { font-size:14px; }.fleet-roster-tools > div { gap:4px; }#ship-inventory .fleet-roster-tools button { padding:10px 8px; }.fleet-search input { font-size:11px; }
+}
 .inventory-fleet-page { overscroll-behavior: contain; padding: 4px 8px 12px 2px; }
 .inventory-fleet-page > * { flex-shrink: 0; }
 .inventory-fleet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

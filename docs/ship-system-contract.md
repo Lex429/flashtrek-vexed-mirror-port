@@ -60,6 +60,8 @@ the definition-owned shield radii and authoritative shared contacts. See
 | Tactical detail eligibility | `ship-detail.js` | Ask the common predicate before steering, firing or collecting combat scenes |
 | Owned weapon identities, per-copy grades, fitting, locker transfers, recharge deadlines and legacy equipment migration | `weapon-loadout.js` | Request an equipment operation; use `forInstance` for the effective model |
 | Weapon family names and I/V/X recharge factors; paid per-copy progression | `weapon-catalog.js` metadata and `shipyard-refits.js` atomic transactions | Read a quote or request an upgrade of an owned instance |
+| Fleet-vessel inventory access and command-funded fitting/refit requests | `fleet-outfitting.js`, delegating to the equipment, repair and shipyard owners | Resolve the registered owned holder explicitly; presentation facades never perform transactions |
+| Nearby owned-vessel cargo and equipment transfers | `fleet-transfers.js`, using `weapon-loadout.transfer` and shared cargo capacity | Read both manifests and a fresh quote; transport controls never move inventory or grant resources themselves |
 | Model/upgrade weapon specifications, eligibility, ballistic simulation, interception and swept collisions | `weapon-rules.js` | Choose a weapon/target, or request fire |
 | Firing lifecycle, emitter attachment, pending attacks, resolution, visual shot instances and cleanup | `combat-shots.js` | Call `fire` for player input or `fireFor` for NPC intent |
 | Live projectile awareness and fitted-weapon eligibility reports | `combat-shots.js`, querying `weapon-rules.js` geometry/eligibility | Choose a response or present the report; never simulate a private projectile |
@@ -73,6 +75,7 @@ the definition-owned shield radii and authoritative shared contacts. See
 | Tug deliveries, assignments, cargo loss, rebuilding and economic consequences | `sol-economy.js` | Use shared mechanics; retain delivery policy |
 | Civilian jobs, trading, mining choices, retaliation, faction consequences and dialogue | `civilian-traffic.js` and `civilian-combat-ai.js` | Decide travel/dock/mine/trade/pursue/flee/fire |
 | Persistent civilian tasks, stock reservations, commercial transactions, interstellar journeys and distant scheduling | `npc-lives.js`, extending `civilianTraffic.ships` | Role policies choose useful work using the common task commands |
+| Initial interstellar casualty layout and assigned existing crew IDs | `interstellar-distress.js`, saved under `shipRepairs.interstellarDistress` | Activate a pending layout; damage, supplies, targeting and rescue stay in their existing owners |
 | Scheduled local movement commands sampled at any detail level | `ship-motion.js` `planLeg` / `sampleLeg` | Choose a goal, definition movement profile and start time |
 | Calendar skips and conversion between days and job time | `world-time.js`, using the saved simulation clock | Advance a committed journey once; its presentation animation does not add economic time |
 | Lightweight ship inspection across registered categories | `ship-systems.js` `inspectAll`, `dev-galaxy-view.js` | Read authoritative position/task state; relocate the Dev observer only |

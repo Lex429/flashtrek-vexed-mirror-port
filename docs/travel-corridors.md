@@ -1,5 +1,61 @@
 # Activity between systems
 
+Interstellar distress encounters are a version-1, one-time placement of up to
+96 existing idle civilian crews. `interstellar-distress.js` saves the layout and
+assigned crew IDs under `shipRepairs.interstellarDistress`. It runs after startup
+economic history, when the main game activates, in both normal and Dev saves.
+The original named roster, medical ships, patrols, regional resident miners,
+funded jobs, non-idle active tasks, cargo, journeys and reservations remain in
+their existing roles. Crews waiting for work, including their holding-area
+parking movement, are eligible once they have no paid commitment.
+No additional fleet is created.
+
+Stable lane weights leave many routes empty, give others one casualty, and put
+small groups of two or three on a few stretches. Long remote lanes are somewhat
+more likely to contain casualties. Positions clear system boundaries, the
+Badlands and nearby physical asteroids. They use the existing global transit
+index, ordinary target selection, collision, ship artwork and damaged hulls.
+
+Shared damage disables each selected hull. Some retain working DOTs but have no
+repair deuranium; others have destroyed DOTs, and some lack both. A drone-less
+crew may retain supplies purchased from finite port stock with its own funds
+before placement. Lost supplies are recorded by the ordinary repair ledger;
+destroyed DOTs remain the same owned instances. Distress hails and the Dev ship
+inspector state the actual missing resource/equipment.
+
+Medical crews claim these ordinary distress calls, travel, deploy their own DOTs
+and spend their real repair supplies. Repaired ships resume through the life
+owner. Rescued or destroyed casualties never respawn. Saving/Continue preserves
+the identities, damage, equipment and placement marker. If an old save has too
+few free crews, a pending layout assigns at most two newly idle crews per
+15-second retry, outside the viewer's immediate area. Completed placement has
+no recurring population scan or encounter-spawn work.
+
+The Badlands has an additional version-1 extension under that marker's
+`badlands` field: up to 160 further existing crews, separate from the original
+96 lane encounters. Four-ship groups sit along sixteen distinct entry approaches
+and their inward routes, while eight-ship pockets occupy the storm interior.
+The physical Badlands ellipse owns every placement. Existing layouts acquire
+this extension without replacing their earlier points or assigned identities.
+Normal Continue immediately verifies the migration save, including this nested
+extension. Where a busy save has fewer free crews, completed jobs notify the
+placement policy only after the normal owner has settled their work. A bounded
+16-crew queue admits at most two new casualties per one-second repair poll;
+the ordinary 15-second retry remains as fallback. This fills the pending storm
+pockets without cancelling funded jobs or creating extra crews.
+
+Badlands casualties and destroyed hulls retain their world positions through
+civilian access audits. This grants no market, port, mining or residency access.
+Normal medical rescue remains available, and repaired survivors physically return
+to an inhabited operating base. Their inspector location reads **Badlands plasma
+storms**. Placement uses cached crew origins and a linear nearest-crew selection;
+completed layouts add no recurring population scan.
+
+Checks: `interstellar-distress.test.cjs` and `browser-interstellar-distress.py`
+cover uneven geography, economic balances, protected work, actual rescue,
+targeting/inspection, deferred placement and Continue. Browser screenshots and
+reports stay in ignored `test-results/interstellar-distress/`.
+
 Ordinary manual flight now encounters persistent prospect fields along inhabited
 trade corridors. `travel-corridors.js` supplies deterministic galaxy positions;
 it does not create ships, apply damage, move anything or grant resources.

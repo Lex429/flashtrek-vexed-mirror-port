@@ -65,6 +65,7 @@ try:
         assert pose['error']<.7 and pose['lights'] is False,pose
         assert page.locator('[data-yard-tab]').count()==5
         page.wait_for_function('()=>document.querySelector("#shipyard-services [data-ship-preview]")?.classList.contains("ready")')
+        page.locator('[data-tech-mode="list"]').click()
         assert page.locator('.mars-upgrade-choice').count()==9
         assert page.locator('.yard-workspace').get_attribute('data-layout')=='full'
         assert page.locator('[data-yard-action="toggle-layout"]').count()==0

@@ -27,13 +27,14 @@
  function sync(root){
   if(!active||active.root!==root)return;
   if(root.hidden||root.dataset.visual!=='true'||root.dataset.serviceTab!=='upgrades'){stop(root);return;}
-  const fx=active.element,r=root.getBoundingClientRect(),sx=root.offsetWidth/r.width,sy=root.offsetHeight/r.height;
+  const fx=active.element,frame=root.querySelector('.fleet-vessel-panel')||root,r=frame.getBoundingClientRect(),sx=frame.offsetWidth/r.width,sy=frame.offsetHeight/r.height;
   const local=node=>{const b=node.getBoundingClientRect();return {x:(b.left-r.left)*sx,y:(b.top-r.top)*sy,w:b.width*sx,h:b.height*sy};};
   const pane=root.querySelector('.yard-catalog'),ship=root.querySelector('.inventory-ship'),card=root.querySelector(`[data-upgrade-card="${active.kind}"]`),header=root.querySelector('header');
   if(!pane||!ship||!card||!header){stop(root);return;}
-  Object.assign(fx.style,{left:root.offsetLeft+'px',top:root.offsetTop+'px',width:root.offsetWidth+'px',height:root.offsetHeight+'px'});
+  Object.assign(fx.style,{left:frame.offsetLeft+'px',top:frame.offsetTop+'px',width:frame.offsetWidth+'px',height:frame.offsetHeight+'px'});
   const a=local(card),b=local(ship),p=local(pane),x=b.x+b.w/2,y=b.y+b.h/2,cx=a.x+a.w/2,cy=Math.max(p.y+12,Math.min(p.y+p.h-12,a.y+a.h/2)),dx=x-cx,dy=y-cy;
-  const visible=a.y+a.h>p.y&&a.y<p.y+p.h;fx.querySelector('.mars-install-card-clip').hidden=!visible;fx.querySelector('.mars-install-ray').style.opacity=visible?'':'0';
+  const visible=a.y+a.h>p.y&&a.y<p.y+p.h,shipVisible=b.w>0&&b.h>0;fx.querySelector('.mars-install-card-clip').hidden=!visible;fx.querySelector('.mars-install-ray').style.opacity=visible&&shipVisible?'':'0';
+  fx.querySelectorAll('.mars-install-halo,.mars-install-rings,.mars-install-sparks,.mars-install-scan,.mars-install-lock').forEach(node=>node.hidden=!shipVisible);
   const vars={sx:x,sy:y,shipLeft:b.x,shipTop:b.y,shipWidth:b.w,shipHeight:b.h,cardLeft:a.x-p.x,cardTop:a.y-p.y,cardWidth:a.w,cardHeight:a.h,paneLeft:p.x,paneTop:p.y,paneWidth:p.w,paneHeight:p.h,rayX:cx,rayY:cy,rayLength:Math.hypot(dx,dy),headerHeight:header.offsetHeight,actionsWidth:(root.querySelector('.yard-header-actions')?.offsetWidth||100)+36};
   for(const [key,value] of Object.entries(vars))fx.style.setProperty('--'+key,value+'px');
   fx.style.setProperty('--rayAngle',Math.atan2(dy,dx)+'rad');
@@ -58,6 +59,7 @@
   if(root.dataset.screen==='mars-services')window.nativeMarsUpgrades.previewStats(root,state,null);
   const [name,label,unit]=before.weapon?[after.name,'Recharge','s']:names[before.kind],gain=after.value-before.value,element=document.createElement('div');
   element.className='mars-install-fx';element.dataset.upgradeKind=before.kind;
+  if(root.dataset.fleetInventory)element.dataset.fleetUpgrade='true';
   if(before.weapon)element.dataset.weaponUpgrade='true';
   Object.assign(element.dataset,{before:String(before.value),after:String(after.value),level:String(after.level)});
   const sparks=Array.from({length:14},(_,i)=>{const angle=i*Math.PI*2/14,radius=72+(i%3)*24;return `<i style="--dx:${Math.cos(angle)*radius}px;--dy:${Math.sin(angle)*radius}px;--sparkDelay:${.2+(i%4)*.025}s"></i>`;}).join('');

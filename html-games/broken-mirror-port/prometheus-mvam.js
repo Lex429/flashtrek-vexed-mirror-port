@@ -7,6 +7,8 @@
  const assemblyDefinitions=new WeakMap(),rebuildAssets=new Map(),rebuildPlates=new WeakMap();
  const time=s=>window.nativeSimulation?.seconds?.(s)||Number(s?.shipSimulation?.seconds)||0;
  const parts=()=>window.nativePrometheusDefinitions?.parts||[];
+ // Stable ownership survives pilot changes, destroyed sections and old shots.
+ const friendly=(source,target)=>window.nativeWeaponRules.sameOwner(source,target);
  const group=s=>s?.prometheus?.version===1?s.prometheus:null;
  const controlled=s=>group(s)?.mode!=='joined'?(group(s)?.leadType||LEAD):LEAD;
  const active=s=>Number(s?.shipType)===PARENT&&!!group(s)&&group(s).mode!=='joined';
@@ -87,6 +89,7 @@
    if(!Number.isFinite(e.motionAngularVelocity))e.motionAngularVelocity=g.lastLead?.omega||0;}
   if(active(state)||g.assembly)preload(state).catch(()=>{});
   if(active(state)&&state.hull<=0)takeCommand(state);
+  settleSurvivor(state);
  }
  function allowed(state){
   if(!state||Number(state.shipType)!==PARENT)return {ok:false,error:'Multi-vector mode requires a Prometheus-class hull.'};
@@ -116,33 +119,37 @@
  function activate(state,{target}={}){
   const check=allowed(state);if(!check.ok)return check;
   if(active(state))return recall(state);
-  window.nativePrometheusLoadouts?.initialize(state);
-  const clock=time(state),maximum=window.nativeShipDefinitions.forEntity(state,state),hp=state.hull,sp=state.shields||0,p=point(state),old=group(state);
-  const g={version:1,mode:'separating',startedAt:clock,sections:[],leadType:LEAD,system:state.system,
-   cooldownUntil:0,attackTargetId:target?.rockId==null&&target?.id!=='player'?target?.id:null,
-   lastLead:leadPose(state,leadPoses.get(state)),maxHull:maximum.hull,maxShields:maximum.shields,lost:0,sequence:(old?.sequence||0)+1,shots:0};
+  return createGroup(state,state,target);
+ }
+ function createGroup(state,carrier,target){
+  window.nativePrometheusLoadouts?.initialize(carrier);
+  const player=carrier===state,clock=time(state),maximum=window.nativeShipDefinitions.forEntity(state,carrier),hp=carrier.hull,sp=carrier.shields||0,old=group(carrier);
+  const actor=window.nativeShipDefinitions.describe(state,carrier,{category:player?'player':'civilian'}),pose={x:actor.x,y:actor.y,heading:actor.heading,vx:actor.vx,vy:actor.vy,omega:carrier.motionAngularVelocity||0,ax:0,ay:0,alpha:0,at:clock};
+  const g={version:1,mode:'separating',startedAt:clock,sections:[],leadType:LEAD,system:carrier.system,
+   cooldownUntil:0,attackTargetId:target?.rockId==null&&target?.id!==actor.id?target?.id:null,
+   lastLead:player?leadPose(state,leadPoses.get(state)):pose,maxHull:maximum.hull,maxShields:maximum.shields,lost:0,sequence:(old?.sequence||0)+1,shots:0};
   for(const part of parts()){
    if(part.type===LEAD)continue;
-   const government=window.VexedMirrorWorld.factions?.find(f=>f.id===state.faction)?.governmentId;
-   const pos=socket(state,part),velocity=window.nativeShipMotion.frameVelocity({from:g.lastLead,to:g.lastLead},localPoint(part,'socket',state));
-   const entity={id:'prometheus:'+part.key,shipType:part.type,prometheusSection:part.key,ownerGovernmentId:state.governmentId??state.government??government,
-    name:part.name,carrier:{category:'player',id:'player'},missionId:'prometheus:'+g.sequence,system:state.system,x:pos.x,y:pos.y,previousX:pos.x,previousY:pos.y,heading:state.angle||0,
+   const government=window.VexedMirrorWorld.factions?.find(f=>f.id===carrier.faction)?.governmentId;
+   const local=localPoint(part,'socket',carrier),pos=movingTarget(g.lastLead,local),velocity=window.nativeShipMotion.frameVelocity({from:g.lastLead,to:g.lastLead},local);
+   const entity={id:sectionId(carrier,part,player),shipType:part.type,prometheusSection:part.key,ownerGovernmentId:carrier.ownerGovernmentId??carrier.governmentId??carrier.government??government,
+    name:player?part.name:carrier.name+' - '+part.name.replace('Prometheus ',''),carrier:{category:actor.category,id:actor.id},missionId:player?'prometheus:'+g.sequence:'prometheus:'+actor.id+':'+g.sequence,system:carrier.system,x:pos.x,y:pos.y,previousX:pos.x,previousY:pos.y,heading:actor.heading,
     vx:velocity.x,vy:velocity.y,speed:Math.hypot(velocity.x,velocity.y),motionAngularVelocity:g.lastLead.omega,prometheusLaunch:{version:1,progress:0},hull:hp*part.weight,shields:sp*part.weight,phase:'flight',shots:0};
-   if(state.shipRefit)entity.shipRefit={...plain(state.shipRefit),hullType:part.type};
-   if(state.shipThrusters)entity.shipThrusters={...plain(state.shipThrusters),hullType:part.type};
-   const mineral=state.mineralUpgrades?.[PARENT];if(mineral)entity.mineralUpgrades={[part.type]:plain(mineral)};
+   if(carrier.shipRefit)entity.shipRefit={...plain(carrier.shipRefit),hullType:part.type};
+   if(carrier.shipThrusters)entity.shipThrusters={...plain(carrier.shipThrusters),hullType:part.type};
+   const mineral=carrier.mineralUpgrades?.[PARENT];if(mineral)entity.mineralUpgrades={[part.type]:plain(mineral)};
    window.nativeShipEquipment?.ensure(state,entity,[]);
    for(const kind of ['engineering','shield']){
-    const source=hardware(state,kind),item=hardware(entity,kind);
+    const source=hardware(carrier,kind),item=hardware(entity,kind);
     if(source&&item){item.modelId=source.modelId;item.condition=source.condition??100;item.upgrades=plain(source.upgrades||{});}
     else if(item){delete entity.shipEquipment.instances[item.id];entity.shipEquipment.slots[kind][0]=null;}
    }
-   window.nativeWeaponLoadout.project(entity);
-   g.sections.push(entity);
+   window.nativeWeaponLoadout.project(entity);g.sections.push(entity);
   }
-  const lead=parts().find(p=>p.type===LEAD);state.hull=hp*lead.weight;state.shields=sp*lead.weight;state.prometheus=g;
-  window.nativePrometheusEffects?.reset(state);updateMembership(state);bridge?.changed?.();return {ok:true,message:'Multi-vector mode: releasing Alpha and Gamma.'};
+  const lead=parts().find(p=>p.type===LEAD);carrier.hull=hp*lead.weight;carrier.shields=sp*lead.weight;carrier.prometheus=g;
+  window.nativePrometheusEffects?.reset(carrier);updateMembership(state);if(player)bridge?.changed?.();return {ok:true,message:'Multi-vector mode: releasing Alpha and Gamma.'};
  }
+ const sectionId=(carrier,part,player=false)=>player?'prometheus:'+part.key:'prometheus:npc:'+encodeURIComponent(String(carrier.id))+':'+part.key;
  function recall(state){
   const g=group(state);if(!active(state))return {ok:false,error:'The ship is already joined.'};
   if(!living(state)&&!takeCommand(state))return {ok:false,error:'No surviving section remains.'};
@@ -169,13 +176,13 @@
   const g=group(state),next=g.sections.find(e=>e.shipType===Number(type)&&living(e));if(!next)return {ok:false,error:'That section is unavailable. Reconstruct it before piloting.'};
   const oldPart=parts().find(p=>p.type===controlled(state)),old={id:'prometheus:'+oldPart.key,shipType:oldPart.type,prometheusSection:oldPart.key,name:oldPart.name,
    system:state.system,heading:state.angle,ownerGovernmentId:next.ownerGovernmentId,carrier:{category:'player',id:'player'},missionId:'prometheus:'+g.sequence,shots:0};
-  for(const name of ['x','y','vx','vy','speed','phase','hull','shields','motionAngularVelocity','motionReverse','motionDrift','motionKick','motionSpin','motionFlow','motionActuation'])old[name]=state[name];
+  for(const name of ['x','y','previousX','previousY','vx','vy','speed','phase','hull','shields','motionAngularVelocity','motionReverse','motionDrift','motionKick','motionSpin','motionFlow','motionActuation'])old[name]=state[name];
   if(state.shipRefit)old.shipRefit={...plain(state.shipRefit),hullType:old.shipType};if(state.shipThrusters)old.shipThrusters={...plain(state.shipThrusters),hullType:old.shipType};
   if(state.mineralUpgrades?.[PARENT])old.mineralUpgrades={[old.shipType]:plain(state.mineralUpgrades[PARENT])};
   window.nativeShipEquipment.ensure(state,old,[]);
   for(const kind of ['engineering','shield']){const source=hardware(state,kind),item=hardware(old,kind);if(item&&source){item.modelId=source.modelId;item.condition=source.condition;item.upgrades=plain(source.upgrades||{});}else if(item){delete old.shipEquipment.instances[item.id];old.shipEquipment.slots[kind][0]=null;}}
   window.nativeWeaponLoadout.project(old);g.sections=g.sections.filter(e=>e!==next);g.sections.push(old);g.leadType=next.shipType;
-  for(const name of ['x','y','vx','vy','speed','phase','hull','shields','motionAngularVelocity','motionReverse','motionDrift','motionKick','motionSpin','motionFlow','motionActuation'])state[name]=next[name];
+  for(const name of ['x','y','previousX','previousY','vx','vy','speed','phase','hull','shields','motionAngularVelocity','motionReverse','motionDrift','motionKick','motionSpin','motionFlow','motionActuation'])state[name]=next[name];
   state.angle=next.heading;state.localCruise=null;state.arrivalApproach=null;
   for(const kind of ['engineering','shield']){const item=hardware(state,kind),source=hardware(next,kind);if(item&&source)item.condition=source.condition??100;}
   reanchor(state,g);bridge?.switched?.();bridge?.changed?.();
@@ -186,14 +193,16 @@
   const g=group(state),next=g.sections.find(living),old=parts().find(p=>p.type===controlled(state));
   const fallen={id:'prometheus:'+old.key,shipType:old.type,prometheusSection:old.key,system:state.system,x:state.x,y:state.y,heading:state.angle,hull:0,shields:0,phase:'destroyed',vx:state.vx,vy:state.vy,speed:state.speed};
   g.sections=g.sections.filter(e=>e!==next);g.sections.push(fallen);g.leadType=next.shipType;g.lost=g.sections.filter(e=>!living(e)).length;
-  for(const name of ['x','y','vx','vy','speed','phase','hull','shields','motionAngularVelocity','motionReverse','motionDrift','motionKick','motionSpin','motionFlow','motionActuation'])state[name]=next[name];
+  for(const name of ['x','y','previousX','previousY','vx','vy','speed','phase','hull','shields','motionAngularVelocity','motionReverse','motionDrift','motionKick','motionSpin','motionFlow','motionActuation'])state[name]=next[name];
   state.angle=next.heading;state.localCruise=null;state.arrivalApproach=null;
   for(const kind of ['engineering','shield']){const item=hardware(state,kind),source=hardware(next,kind);if(item&&source)item.condition=source.condition??100;}
   reanchor(state,g);
+  settleSurvivor(state);
   const message=old.name.replace('Prometheus ','')+' destroyed. Command transferred to '+next.name.replace('Prometheus ','')+'.';
   bridge?.changed?.();bridge?.notice?.(message);bridge?.save?.();return {ok:true,type:next.shipType,message};
  }
- function finishJoin(state){
+ function finishJoin(root,carrier=root){
+  const state=carrier;
   const g=group(state);if(!g)return;
   const hull=state.hull+(g.sections||[]).filter(living).reduce((n,e)=>n+Math.max(0,e.hull||0),0),shields=(state.shields||0)+(g.sections||[]).filter(living).reduce((n,e)=>n+Math.max(0,e.shields||0),0);
   const records=parts().map(part=>{const e=part.type===controlled(state)?state:g.sections.find(e=>e.shipType===part.type);return {type:part.type,hull:living(e)?e.hull:0,shields:living(e)?e.shields||0:0,build:living(e)?1:0,wasMissing:!living(e)};});
@@ -203,25 +212,30 @@
    const surviving=parts().filter(part=>records.find(p=>p.type===part.type).build>0),weight=surviving.reduce((n,p)=>n+p.weight,0);
    item.condition=surviving.reduce((value,part)=>{const entity=part.type===anchor?state:g.sections.find(e=>e.shipType===part.type);return value+part.weight*(hardware(entity,kind)?.condition??100);},0)/weight;
   }
-  const offset=rotate({x:lead.offset.x*d0.width,y:lead.offset.y*d0.height},state.angle),spin=state.motionAngularVelocity||0;
+  const offset=rotate({x:lead.offset.x*d0.width,y:lead.offset.y*d0.height},(state.angle??state.heading??0)),spin=state.motionAngularVelocity||0;
+  state.previousX=(Number.isFinite(state.previousX)?state.previousX:state.x)-offset.x;state.previousY=(Number.isFinite(state.previousY)?state.previousY:state.y)-offset.y;
   state.x-=offset.x;state.y-=offset.y;state.vx+=spin*offset.y;state.vy-=spin*offset.x;state.speed=Math.hypot(state.vx,state.vy);delete state.motionActuation;
-  state.prometheus={version:1,mode:'joined',leadType:anchor,sections:[],joinedAt:time(state),cooldownUntil:time(state)+COOLDOWN,lost,sequence:g.sequence,
+  state.prometheus={version:1,mode:'joined',leadType:anchor,sections:[],joinedAt:time(root),cooldownUntil:time(root)+COOLDOWN,lost,sequence:g.sequence,
    ...(lost?{assembly:{version:1,revision:0,anchor,parts:records,lastHull:hull}}:{})};
   window.nativePrometheusLoadouts?.joined(state);
-  const d=window.nativeShipDefinitions.forEntity(state,state);state.hull=Math.min(d.hull,hull);state.shields=Math.min(d.shields,shields);
+  const d=window.nativeShipDefinitions.forEntity(root,state);state.hull=Math.min(d.hull,hull);state.shields=Math.min(d.shields,shields);
   if(state.hull>0&&state.phase==='disabled'&&state.hull>d.hull*.25)state.phase='flight';
-  updateMembership(state);bridge?.changed?.();bridge?.notice?.(lost?'Surviving sections secured. DOT reconstruction available.':'Prometheus sections rejoined.');
+  updateMembership(root);if(state===root){updateUi(state,true);bridge?.changed?.();bridge?.notice?.(lost?'Surviving sections secured. DOT reconstruction available.':'Prometheus sections rejoined.');}
  }
- function repairProgress(state,before){
+ function settleSurvivor(state){
+  if(!active(state)||!living(state)||group(state).sections.some(living))return false;
+  finishJoin(state);return true;
+ }
+ function repairProgress(state,before,notify=true){
   const g=group(state),a=g?.assembly;if(!a||g.mode!=='joined')return;
   const maximum=window.nativeShipDefinitions.get(PARENT).hull,previous=a.parts.reduce((n,p)=>n+p.hull,0),delta=state.hull-previous,need=maximum-previous;
   if(delta>0&&need>0)for(const p of a.parts){const max=window.nativeShipDefinitions.get(p.type).hull;p.hull=Math.min(max,p.hull+delta*(max-p.hull)/need);if(p.wasMissing)p.build=p.hull/max;}
   if(delta<0&&previous>0)for(const p of a.parts){p.hull*=Math.max(0,state.hull)/previous;if(p.wasMissing)p.build=p.hull/window.nativeShipDefinitions.get(p.type).hull;}
   a.lastHull=state.hull;a.revision++;g.lost=a.parts.filter(p=>p.build<1-1e-7).length;
-  if(state.hull>=maximum-1e-6){delete g.assembly;g.lost=0;bridge?.notice?.('Prometheus reconstruction complete. All three sections restored.');}
+  if(state.hull>=maximum-1e-6){delete g.assembly;g.lost=0;if(notify)bridge?.notice?.('Prometheus reconstruction complete. All three sections restored.');}
  }
  function definitionFor(state,entity,base){
-  const a=entity===state&&Number(entity.shipType)===PARENT?group(state)?.assembly:null;if(!a)return base;
+  const a=Number(entity.shipType)===PARENT?group(entity)?.assembly:null;if(!a)return base;
   const cached=assemblyDefinitions.get(entity);if(cached?.assembly===a&&cached.revision===a.revision&&cached.base===base)return cached.value;
   const d=base.dimensions,jets=[];let mass=0,inertia=0,rx=0,ry=0,weight=0;
   for(const record of a.parts){
@@ -235,6 +249,7 @@
   const mount=p=>({x:anchor.offset.x+p.x*anchor.dimensions.width/d.width,y:anchor.offset.y+p.y*anchor.dimensions.height/d.height});
   const emitters=Object.fromEntries(Object.entries(mounts).map(([key,p])=>[key,Array.isArray(p)?p.map(mount):mount(p)]));
   const value={...base,mass,inertia,physical:{mass,inertia},shields:base.shields*weight,ratedShields:(base.ratedShields??base.shields)*weight,
+   capabilities:{...base.capabilities,disableRatio:(base.capabilities.disableRatio||0)*weight},
    geometry:{...base.geometry,hull:{rx:Math.max(2,rx),ry:Math.max(2,ry)}},propulsion:{...base.propulsion,mass,inertia,jets},
    emitters,repairBayGeometry:{hatch:bay,outward:{x:1,y:0},clearance:30}};
   value.movement=window.nativeShipMotion.profiles.manual(value);assemblyDefinitions.set(entity,{assembly:a,revision:a.revision,base,value});return value;
@@ -247,18 +262,18 @@
   const result={...data,points};ready.layouts.set(anchorType,result);return result;
  }
  function repairContact(descriptor,drone,progress){
-  const a=descriptor.entity===descriptor.state?group(descriptor.state)?.assembly:null;if(!a)return null;
+  const a=group(descriptor.entity)?.assembly;if(!a)return null;
   const available=a.parts.filter(p=>p.build>0),record=available[(drone.workSlot||0)%available.length],part=parts().find(p=>p.type===record.type),data=record.wasMissing?constructionSites(part.type,a.anchor):rebuildAssets.get(part.type)?.sites;
   let x=0,y=0,nx=1,ny=0;
   if(data?.points.length){const count=data.points.length/2,index=Math.max(0,Math.min(count-1,Math.floor((record.wasMissing?record.build:progress)*count)-1)),packed=data.points[index*2],angle=data.points[index*2+1]/1000;x=(packed%data.w)/data.w-.5;y=Math.floor(packed/data.w)/data.h-.5;nx=Math.cos(angle);ny=Math.sin(angle);}
   return {x:part.offset.x*descriptor.dimensions.width+x*part.dimensions.width,y:part.offset.y*descriptor.dimensions.height+y*part.dimensions.height,nx,ny};
  }
- function paintAssembly(ctx,state,view,lead){
-  const a=group(state).assembly,parent=window.nativeShipDefinitions.get(PARENT).dimensions,pose=window.nativeSimulationFrame?.renderPose?.(state,lead)||lead;
-  window.nativePrometheusEffects?.paint(ctx,state,lead,[],view,'under');
+ function paintAssembly(ctx,state,view,lead,carrier=state){
+  const a=group(carrier).assembly,parent=window.nativeShipDefinitions.get(PARENT).dimensions,pose=window.nativeSimulationFrame?.renderPose?.(state,lead)||lead;
+  window.nativePrometheusEffects?.paint(ctx,state,lead,[],view,'under',carrier);
   for(const key of ['bottom','middle','top']){
    const part=parts().find(p=>p.key===key),record=a.parts.find(p=>p.type===part.type);if(record.build<=0)continue;
-   const offset=rotate({x:part.offset.x*parent.width,y:part.offset.y*parent.height},pose.heading),p={x:pose.x+offset.x,y:pose.y+offset.y},entity={shipType:part.type,system:state.system,...p,heading:pose.heading,hull:record.hull,shields:0,phase:record.hull<window.nativeShipDefinitions.get(part.type).hull*.25?'disabled':'flight'};
+   const offset=rotate({x:part.offset.x*parent.width,y:part.offset.y*parent.height},pose.heading),p={x:pose.x+offset.x,y:pose.y+offset.y},entity={shipType:part.type,system:carrier.system,...p,heading:pose.heading,hull:record.hull,shields:0,phase:record.hull<window.nativeShipDefinitions.get(part.type).hull*.25?'disabled':'flight'};
    const descriptor=window.nativeShipDefinitions.describe(state,entity,{category:CATEGORY});let asset;
    if(record.wasMissing&&record.build<1){
     const ready=rebuildAssets.get(part.type);if(!ready)continue;if(ready){const bucket=Math.floor(record.build*100),old=rebuildPlates.get(record);
@@ -267,24 +282,25 @@
    }
    window.nativeShipEffects.paintShip(ctx,descriptor,{...view,asset,dimensions:undefined,appearance:{...view.appearance,...(record.wasMissing&&record.build<1?{lights:false}:{})}});
   }
-  window.nativePrometheusEffects?.paint(ctx,state,lead,[],view,'over');
+  window.nativePrometheusEffects?.paint(ctx,state,lead,[],view,'over',carrier);
  }
  async function toggle(state,options={}){
   if(pending.has(state))return {ok:false,error:'Separation systems are responding.'};
   if(active(state)){const result=recall(state);bridge?.save?.();return result;}
   const check=allowed(state);if(!check.ok)return check;
   pending.add(state);updateUi(state,true);
-  try{await preload(state);const result=activate(state,options);if(result.ok)bridge?.save?.();return result;}
+  try{await preload(state);if(bridge?.getState&&bridge.getState()!==state)return {ok:false,error:'The active ship changed before separation completed.'};const result=activate(state,options);if(result.ok)bridge?.save?.();return result;}
   catch(error){return {ok:false,error:String(error.message||error)};}
-  finally{pending.delete(state);updateUi(state,true);}
+  finally{pending.delete(state);if(!bridge?.getState||bridge.getState()===state)updateUi(state,true);}
  }
  function ignoreContact(state,a,b){
+  if(window.nativeNpcPrometheus?.ignoreContact(state,a,b))return true;
   if(!active(state)||!(group(state).mode==='separating'||group(state).mode==='recalling'&&group(state).dockingAt!=null))return false;
-  const own=d=>d?.entity===state||!!d?.entity?.prometheusSection;
+  const own=d=>d?.entity===state||d?.entity?.carrier?.category==='player'&&!!d?.entity?.prometheusSection;
   const captured=d=>d?.entity===state||d?.entity?.prometheusReturn==='capture';
   return own(a)&&own(b)&&(group(state).mode==='separating'||captured(a)&&captured(b));
  }
- function validTarget(state,target){return target&&target.id!=='player'&&target.category!==CATEGORY&&target.category!=='repair-drone'&&target.category!=='asteroid'&&target.rockId==null&&target.system===state.system&&living(target.entity||target);}
+ function validTarget(state,target){return target&&target.id!=='player'&&(target.category!==CATEGORY||target.entity?.carrier?.category==='civilian')&&target.category!=='repair-drone'&&target.category!=='asteroid'&&target.rockId==null&&target.system===state.system&&living(target.entity||target);}
  function chooseTarget(state,g,lead){
   const selected=bridge?.getTarget?.();
   // A live player lock is authoritative, including an explicit cleared lock.
@@ -309,7 +325,18 @@
   const from=g.lastLead?.heading!=null?g.lastLead:{...current,x:current.x-current.vx*dt,y:current.y-current.vy*dt};
   const frame={from,to:current},lead=current;
   if(!(state.hull>0)){if(takeCommand(state))return;for(const e of g.sections)window.nativeShipMotion.stop(e);return;}
+  if(settleSurvivor(state)){updateUi(state,true);return;}
   const target=g.mode==='deployed'?chooseTarget(state,g,lead):null;
+  const {docked,released}=stepSections(state,state,dt,current,from,target);
+  g.lastLead=current;
+  window.nativePrometheusEffects?.advance(state,[window.nativeShipDefinitions.describe(state),...sections(state).map(e=>descriptor(state,e))]);
+  if(g.mode==='separating'&&clock-g.startedAt>=SEP&&released){g.mode='deployed';g.startedAt=clock;}
+  if(g.mode==='recalling'&&docked)finishJoin(state);
+  updateUi(state);
+ }
+ function stepSections(state,carrier,dt,current,from,target){
+  const g=group(carrier),clock=time(state),frame={from,to:current},lead=current;
+  const leadActor=window.nativeShipDefinitions.describe(state,carrier,{category:carrier===state?'player':'civilian'});
   let docked=true,released=true;
   const ordered=g.sections.slice(),turn=(g.fireTurn||0)%Math.max(1,ordered.length);
   ordered.push(...ordered.splice(0,turn));
@@ -320,34 +347,35 @@
    let movement={...actor.definition.movement,serviceApproach:true};
    let goal,command;
    if(!target){
-    let desired=localPoint(part,g.mode==='recalling'?'staging':'formation',state);
+    let desired=localPoint(part,g.mode==='recalling'?'staging':'formation',carrier);
     if(g.mode==='separating'){
      let launch=entity.prometheusLaunch;if(![1,2].includes(launch?.version))launch=entity.prometheusLaunch={version:1,progress:Math.max(0,Math.min(3.65,clock-g.startedAt))};
-     const point=pathPoint(part,launch.progress,state,launch),pose=window.nativeShipMotion.framePose(entity,frame,false);
+     const point=pathPoint(part,launch.progress,carrier,launch),pose=window.nativeShipMotion.framePose(entity,frame,false);
      const following=clock-g.startedAt>.3&&Math.hypot(pose.x-point.x,pose.y-point.y)<14;
      if(following)launch.progress=Math.min(3.65,launch.progress+dt);
-     desired=pathPoint(part,launch.progress,state,launch);if(!following)desired.vx=desired.vy=0;
+     desired=pathPoint(part,launch.progress,carrier,launch);if(!following)desired.vx=desired.vy=0;
      if(launch.progress<3.65)released=false;
     }
     if(g.mode==='recalling'){
-     const staging=localPoint(part,'staging',state);
-     if(capturing)desired=localPoint(part,'socket',state);
+     const staging=localPoint(part,'staging',carrier);
+     if(capturing)desired=localPoint(part,'socket',carrier);
      else {desired=staging;entity.prometheusReturn='staging';}
     }
-    let targetPoint=g.mode==='deployed'?escortPoint(part,entity,frame,clock,dt,state):movingTarget(lead,desired);
+    let targetPoint=g.mode==='deployed'?escortPoint(part,entity,frame,clock,dt,carrier):movingTarget(lead,desired);
     if(g.mode!=='separating'&&!capturing){
-     const obstacles=[window.nativeShipDefinitions.describe(state),...g.sections.filter(e=>e!==entity&&living(e)&&e.prometheusReturn==='capture').map(e=>descriptor(state,e))];
+     const obstacles=[leadActor,...g.sections.filter(e=>e!==entity&&living(e)&&e.prometheusReturn==='capture').map(e=>descriptor(state,e))];
      let safe=targetPoint;for(let pass=0;pass<2;pass++)for(const obstacle of obstacles)safe=window.nativeShipMotion.attachmentGoal(actor,obstacle,safe);
      if(safe!==targetPoint){const local=rotate({x:safe.x-lead.x,y:safe.y-lead.y},-lead.heading-Math.PI);targetPoint=movingTarget(lead,{...local,heading:-Math.PI/2});}
     }
     const reserve=Math.max(20,movement.acceleration-Math.hypot(targetPoint.ax||0,targetPoint.ay||0));
     command=window.nativeShipMotion.rendezvousCommand(entity,targetPoint,{...movement,acceleration:reserve},{dt,gain:capturing?.95:g.mode==='recalling'?.65:1.7,maxClosing:capturing?20:160});
+    command.recoverSection=g.mode==='separating'||g.mode==='recalling';
     actor.followGoal=targetPoint;
-    entity.approachTarget={x:targetPoint.x,y:targetPoint.y,category:'player',id:'player'};
+    entity.approachTarget={x:targetPoint.x,y:targetPoint.y,category:leadActor.category,id:leadActor.id};
     window.nativeShipSystems.move(state,entity,CATEGORY,command,movement,dt,{actor});
     const relative=window.nativeShipMotion.framePose(entity,frame),relativeSpeed=Math.hypot(relative.vx,relative.vy),aligned=Math.abs(angle(-Math.PI/2,relative.heading));
     if(g.mode==='recalling'){
-     const lock=localPoint(part,capturing?'socket':'staging',state),distance=Math.hypot(relative.x-lock.x,relative.y-lock.y);
+     const lock=localPoint(part,capturing?'socket':'staging',carrier),distance=Math.hypot(relative.x-lock.x,relative.y-lock.y);
      const spin=Math.abs((entity.motionAngularVelocity||0)-lead.omega);
      if(!capturing){
       if(distance<=1.2&&relativeSpeed<=3&&aligned<=.035&&spin<=.045){entity.prometheusReturn='capture';entity.prometheusCaptureAt=clock;g.dockingAt??=clock;}
@@ -355,8 +383,8 @@
      }else if(clock-(entity.prometheusCaptureAt??g.dockingAt??clock)<COUPLE||distance>.1||relativeSpeed>.5||aligned>.006||spin>.015)docked=false;
     }
    }else{
-    goal=window.nativePrometheusTactics.plan(state,entity,target,lead,dt);actor.followGoal=goal;
-    entity.approachTarget={...goal,category:'player',id:'player'};
+    goal=window.nativePrometheusTactics.plan(state,entity,target,lead,dt,carrier);actor.followGoal=goal;
+    entity.approachTarget={...goal,category:leadActor.category,id:leadActor.id};
     command=window.nativeShipMotion.rendezvousCommand(entity,goal,movement,{dt,gain:1.5,maxClosing:210});
     window.nativeShipSystems.move(state,entity,CATEGORY,command,{...movement,softSpeedLimit:true},dt,{actor});
    }
@@ -367,16 +395,13 @@
     if(status.ok&&status.clear!==false){const result=window.nativeCombatShots.fireFor({state,shooter,target,holder,selection,owner:CATEGORY});if(result.ok){entity.shots++;g.shots++;g.fireTurn=(g.sections.indexOf(entity)+1)%g.sections.length;}}
    }
   }
-  g.lastLead=current;
-  window.nativePrometheusEffects?.advance(state,[window.nativeShipDefinitions.describe(state),...sections(state).map(e=>descriptor(state,e))]);
-  if(g.mode==='separating'&&clock-g.startedAt>=SEP&&released){g.mode='deployed';g.startedAt=clock;}
-  if(g.mode==='recalling'&&docked)finishJoin(state);
-  updateUi(state);
+  return {docked,released};
  }
  function playerCommand(state,command){return command;}
  function hit(state,target,amount,impact){
+  if(target.entity.carrier?.category==='civilian')return window.nativeNpcPrometheus.hit(state,target,amount,impact);
   const result=window.nativeShipDamage.apply(target,amount,impact);window.nativeShipEffects.hit(state,target,result,impact);
-  if(result.destroyed){target.entity.phase='destroyed';window.nativeShipMotion.stop(target.entity);group(state).lost=(group(state).lost||0)+1;updateMembership(state);}
+  if(result.destroyed){target.entity.phase='destroyed';window.nativeShipMotion.stop(target.entity);group(state).lost=(group(state).lost||0)+1;updateMembership(state);settleSurvivor(state);}
   return result;
  }
  function paintPlayer(ctx,state,descriptor,view){
@@ -393,15 +418,15 @@
  const descriptorFor=(state,e)=>descriptor(state,e);
  function updateUi(state,force=false){
   if(!button)return;
-  const visible=Number(state?.shipType)===PARENT,g=group(state),deployed=active(state);button.hidden=!visible;panel.hidden=!visible||!deployed&&!g?.assembly;if(!visible)return;
+  const visible=Number(state?.shipType)===PARENT,g=group(state),deployed=active(state);button.hidden=!visible||!!g?.assembly||deployed&&!g.sections.some(living);panel.hidden=!visible||!deployed&&!g?.assembly;if(!visible)return;
   const at=time(state);if(!force&&at-lastUi<.2&&at>=lastUi)return;lastUi=at;
   const check=allowed(state);button.disabled=!!pending.has(state)||!check.ok||!!bridge?.allowed&&!bridge.allowed();
-  button.textContent=pending.has(state)?'Separating...':g?.assembly?'Reconstruction required':deployed?g.mode==='recalling'?'Rejoining...':sections(state).length?'Recall sections [V]':'Secure survivor [V]':'Multi-vector [V]';
+  button.textContent=pending.has(state)?'Separating...':g?.assembly?'Reconstruction required':deployed?g.mode==='recalling'?'Rejoining...':'Recall sections [V]':'Multi-vector [V]';
   button.setAttribute('aria-pressed',String(deployed));button.title=check.error||(deployed?'Secure the surviving sections.':'Separate into three combat sections.');
   if(!deployed&&!g?.assembly)return;
   const entries=parts().map(part=>{const entity=g.assembly?g.assembly.parts.find(p=>p.type===part.type):part.type===controlled(state)?state:g.sections.find(e=>e.shipType===part.type),d=window.nativeShipDefinitions.get(part.type),hp=Math.max(0,Math.min(1,(entity?.hull||0)/Math.max(1,d.hull)));
    return '<div class="mvam-section"><span>'+part.key.toUpperCase()+(deployed&&part.type===controlled(state)?' - YOU':entity?.hull>0?'':' - LOST')+'</span><meter min="0" max="1" value="'+hp+'" aria-label="'+part.name+' hull"></meter></div>';});
-  const age=at-g.startedAt,label=g.assembly?'DOT RECONSTRUCTION':g.mode==='recalling'?(g.dockingAt!=null?'MAGNETIC DOCKING':'RENDEZVOUS'):g.mode==='separating'?(age<.42?'CHARGING LOCKS':age<.78?'ALPHA RELEASE':'MULTI-VECTOR DEPLOY'):g.attackTargetId!=null?'MULTI-VECTOR ATTACK':'ESCORT FORMATION';
+  const sole=g.assembly?.parts.filter(p=>!p.wasMissing).length===1,age=at-g.startedAt,label=g.assembly?(sole?parts().find(p=>p.type===g.assembly.anchor).name.replace('Prometheus ','').replace(/\s+section$/i,'').toUpperCase()+' SURVIVOR · DOT RECONSTRUCTION':'DOT RECONSTRUCTION'):g.mode==='recalling'?(g.dockingAt!=null?'MAGNETIC DOCKING':'RENDEZVOUS'):g.mode==='separating'?(age<.42?'CHARGING LOCKS':age<.78?'ALPHA RELEASE':'MULTI-VECTOR DEPLOY'):g.attackTargetId!=null?'MULTI-VECTOR ATTACK':'ESCORT FORMATION';
   panel.innerHTML='<strong>'+label+'</strong>'+entries.join('');
  }
  function attach(api){
@@ -409,18 +434,19 @@
   const nav=document.querySelector('.game-actions');if(!nav)return;
   button=document.createElement('button');button.type='button';button.id='multiVectorBtn';button.hidden=true;button.textContent='Multi-vector [V]';nav.append(button);
   panel=document.createElement('section');panel.id='multi-vector-status';panel.hidden=true;panel.setAttribute('aria-label','Prometheus sections');document.querySelector('#game').append(panel);
-  const run=()=>{const state=bridge.getState();if(!state||bridge.allowed&&!bridge.allowed())return;toggle(state,{target:bridge.getTarget?.()}).then(result=>{bridge.notice?.(result.message||result.error);updateUi(state,true);});};
+  const run=()=>{const state=bridge.getState();if(!state||bridge.allowed&&!bridge.allowed())return;toggle(state,{target:bridge.getTarget?.()}).then(result=>{if(bridge.getState()!==state)return;bridge.notice?.(result.message||result.error);updateUi(state,true);});};
   button.onclick=run;
   addEventListener('keydown',event=>{if(event.code==='KeyV'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName||'')){const state=bridge.getState();if(Number(state?.shipType)===PARENT&&(!bridge.allowed||bridge.allowed())){event.preventDefault();run();}}});
  }
  window.nativeShipSystems.register(CATEGORY,{retainedPose:true,
-  collect:(state,system)=>sections(state,system).map(e=>descriptor(state,e)),
-  resolve:(state,id,system)=>{const e=sections(state,system).find(e=>String(e.id)===String(id));return e?descriptor(state,e):null;},
+  collect:(state,system)=>[...sections(state,system).map(e=>descriptor(state,e)),...(window.nativeNpcPrometheus?.descriptors(state,system)||[])],
+  resolve:(state,id,system)=>{const e=sections(state,system).find(e=>String(e.id)===String(id));return e?descriptor(state,e):window.nativeNpcPrometheus?.descriptors(state,system).find(d=>String(d.id)===String(id))||null;},
   hit,visualImpact:(state,target,event)=>window.nativeShipEffects.visualImpact(state,target,event),
-  inspect:state=>sections(state).map(e=>({...descriptor(state,e),name:e.name,role:'Prometheus section'}))});
- window.nativePrometheus=Object.freeze({attach,initialize,allowed,active,typeFor,canTakeCommand,takeCommand,pilotSection,definitionFor,repairProgress,repairContact,preload,activate,toggle,recall,advance,playerCommand,ignoreContact,paintPlayer,updateUi,
-  descriptors:state=>sections(state).map(e=>descriptor(state,e)),
-  isSource:id=>String(id).startsWith('prometheus:'),weaponFired(state,shooter,target){if(active(state)&&shooter.id==='player'&&validTarget(state,target))group(state).attackTargetId=target.id;},
+  inspect:state=>[...sections(state).map(e=>descriptor(state,e)),...(window.nativeNpcPrometheus?.descriptors(state)||[])].map(d=>({...d,name:d.entity.name,role:'Prometheus section'}))});
+ window.nativePrometheus=Object.freeze({attach,initialize,allowed,active,typeFor,friendly,canTakeCommand,takeCommand,pilotSection,definitionFor,repairProgress,repairContact,preload,activate,toggle,recall,advance,playerCommand,ignoreContact,paintPlayer,updateUi,
+  descriptors:state=>[...sections(state).map(e=>descriptor(state,e)),...(window.nativeNpcPrometheus?.descriptors(state)||[])],
+  createGroup,stepSections,finishJoin,sectionId,paintAssembly,
+  isSource:id=>/^prometheus:(top|middle|bottom)$/.test(String(id)),weaponFired(state,shooter,target){if(active(state)&&shooter.id==='player'&&validTarget(state,target))group(state).attackTargetId=target.id;},
   blockedTravel:state=>active(state)?{ok:false,error:'Recall the Prometheus sections before docking or warping.'}:null,
   snapshot:state=>({active:active(state),mode:group(state)?.mode||'joined',shots:group(state)?.shots||0,sections:sections(state).map(e=>({id:e.id,type:e.shipType,hull:e.hull,shields:e.shields,x:e.x,y:e.y,shots:e.shots}))})});
 })();

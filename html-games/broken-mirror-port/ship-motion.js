@@ -353,6 +353,25 @@
     entity.motionActuation={version:1,heading,mass:p.mass,inertia:p.inertia,dt,ax:world.x,ay:world.y,alpha,fx,fy,torque,requested:{ax,ay,alpha:angular},residual,jets:applied};
     return {arrived:false,distance:command.goal?Math.hypot(command.goal.x-entity.x,command.goal.y-entity.y):null,headingError:error,moved:entity.x!==before.x||entity.y!==before.y};
   }
+  function forwardCommand(entity,command,profile){
+    if(command.hold||command.coast||profile.propulsion)return command;
+    const velocity=command.velocity,speed=Math.hypot(finite(entity.vx),finite(entity.vy)),wanted=velocity?Math.hypot(velocity.x,velocity.y):Math.max(0,command.desiredSpeed??profile.maxSpeed*finite(command.throttle,1));
+    const current=finite(entity.heading,finite(entity.angle)),heading=velocity&&wanted>.01?Math.atan2(velocity.y,velocity.x):finite(command.heading,current),error=wrap(heading-current),course=speed>1?Math.atan2(entity.vy,entity.vx):current;
+    const stop=!!command.brake||wanted<1||speed>10&&Math.abs(wrap(heading-course))>Math.PI/2||Math.abs(error)>1.1;
+    // Brake a reversal along the existing course before turning through it.
+    // Powered translation then follows the nose instead of pulling a hull
+    // backwards to its station. Small inherited drift remains physical.
+    const facing=speed>10&&Math.abs(wrap(heading-course))>Math.PI/2?course:heading;
+    if(velocity){
+      // Formation translation uses the same bounded vector engine as manual
+      // flight. Face the actual course, rather than the flagship's nose or
+      // a correction vector that may point behind the moving hull.
+      const facing=speed>10?course:heading;
+      const turning=speed<=10&&Math.abs(wrap(heading-current))>1.1;
+      return {...command,heading:facing,angularVelocity:undefined,brake:!!command.brake||turning};
+    }
+    return {...command,velocity:undefined,acceleration:undefined,heading:facing,angularVelocity:undefined,throttle:1,desiredSpeed:stop?0:Math.min(profile.maxSpeed,wanted)*Math.max(0,Math.cos(error))**2,brake:stop};
+  }
   function rendezvousCommand(entity,target,profile,options={}){
     // The lead has already moved in this physics step. Reconstruct its target
     // at the escort's starting instant rather than chasing one step ahead.
@@ -391,7 +410,7 @@
       else return {...command,velocity:{x:other.vx||0,y:other.vy||0},acceleration:undefined};
     }
     if(route){
-      const turn=wrap((other.heading||0)-(route.heading??other.heading??0)),c=Math.cos(turn),s=Math.sin(turn),rx=route.x*c-route.y*s,ry=route.x*s+route.y*c;
+      const turn=command.forwardFlight?0:wrap((other.heading||0)-(route.heading??other.heading??0)),c=Math.cos(turn),s=Math.sin(turn),rx=route.x*c-route.y*s,ry=route.x*s+route.y*c;
       const point={x:other.x+rx,y:other.y+ry},distance=Math.hypot(point.x-ship.x,point.y-ship.y),omega=finite(other.entity?.motionAngularVelocity);
       const closing=Math.min(Math.max(35,speed),distance*1.6,Math.sqrt(2*Math.max(1,profile.braking)*distance)*.7),ratio=distance?closing/distance:0;
       return {...command,velocity:{x:(other.vx||0)-omega*ry+(point.x-ship.x)*ratio,y:(other.vy||0)+omega*rx+(point.y-ship.y)*ratio},acceleration:undefined};
@@ -1006,5 +1025,5 @@
     }
     const result=asteroidPairContact(target,body,dt);return result?{...result,targetPose:result.a,debrisPose:result.b}:null;
   }
-  window.nativeShipMotion={step,framePose,frameVelocity,rendezvousCommand,avoidVectorShips,wasIntegrated,followPath,followCommand,attachmentGoal,prepare,stop,powerOff,profiles,wrap,planLeg,sampleLeg,routeLeg,pilotLeg,pilotCommand,pilotProfile,checkpointPilot,pilotPoints,trafficAdvice,separationHeading,brakingThreat,avoidShips,avoidBodies,navigationBodies,navigationObstacles,clearSegment,obstaclePoints,obstacleSearch,shipPairContact,shipMass,shipInertia,shipRadius,arrivalEpsilon,asteroidContact,asteroidPairContact,asteroidMass,applyImpulse,kickSample,applySpinImpulse,spinSample,settleVelocity,collisionDamageFraction,debrisContact};
+  window.nativeShipMotion={step,framePose,frameVelocity,rendezvousCommand,forwardCommand,avoidVectorShips,wasIntegrated,followPath,followCommand,attachmentGoal,prepare,stop,powerOff,profiles,wrap,planLeg,sampleLeg,routeLeg,pilotLeg,pilotCommand,pilotProfile,checkpointPilot,pilotPoints,trafficAdvice,separationHeading,brakingThreat,avoidShips,avoidBodies,navigationBodies,navigationObstacles,clearSegment,obstaclePoints,obstacleSearch,shipPairContact,shipMass,shipInertia,shipRadius,arrivalEpsilon,asteroidContact,asteroidPairContact,asteroidMass,applyImpulse,kickSample,applySpinImpulse,spinSample,settleVelocity,collisionDamageFraction,debrisContact};
 })();

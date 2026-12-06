@@ -81,9 +81,10 @@
   panel.dataset.previewKind=next||'';panel.innerHTML=statHtml(s,next);
   root.querySelectorAll('[data-upgrade-card]').forEach(card=>card.classList.toggle('previewing',card.dataset.upgradeCard===next));
  }
- function catalog(s,{selection=null}={}){
+ function catalog(s,{selection=null,placement=null}={}){
+  if(window.nativeMarsTechnology?.mode==='tree')return window.nativeMarsTechnology.render(s,{selection,placement});
   const owned=window.nativeShipEquipment.ownedWeapons(s);
-  return `<div class="mars-upgrade-shop"><div class="mars-upgrade-jumps" role="navigation" aria-label="Upgrade sections"><button type="button" data-yard-jump="ship">Ship upgrades</button><button type="button" data-yard-jump="weapons">Your weapons <b>${owned.length}</b> &#8595;</button></div><div data-upgrade-section="ship"><p class="mars-shop-intro">Upgrade your ship. <span>Compare what you need with what you have.</span></p><div class="mars-shop-list" role="list" aria-label="Ship upgrades">${Object.keys(labels).map(kind=>card(s,kind,selection)).join('')}</div></div>${ownedSection(s,owned)}</div>`;
+  return `<div class="mars-upgrade-shop">${window.nativeMarsTechnology?.toolbar()||''}<div class="mars-upgrade-jumps" role="navigation" aria-label="Upgrade sections"><button type="button" data-yard-jump="ship">Ship upgrades</button><button type="button" data-yard-jump="weapons">Your weapons <b>${owned.length}</b> &#8595;</button></div><div data-upgrade-section="ship"><p class="mars-shop-intro">Upgrade your ship. <span>Compare what you need with what you have.</span></p><div class="mars-shop-list" role="list" aria-label="Ship upgrades">${Object.keys(labels).map(kind=>card(s,kind,selection)).join('')}</div></div>${ownedSection(s,owned)}</div>`;
  }
- window.nativeMarsUpgrades=Object.freeze({catalog,ownedSection,statHtml,previewStats});
+ window.nativeMarsUpgrades=Object.freeze({catalog,card,weaponCard,ownedSection,requirements,statHtml,previewStats});
 })();

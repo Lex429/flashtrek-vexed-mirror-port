@@ -438,10 +438,11 @@
     const target=resolve(state,collisionTarget.id,collisionTarget.system??source.system??state.system);
     if(!target)return {ok:false};
     const impact={from:result.from||result.point,point:result.point,contact:result.contact,collision:result,
-      kind:event.kind,weaponEventId:event.id,source:source.id==='player'?'player':'ai',sourceId:source.id,sourceGovernmentId:event.sourceGovernmentId??source.entity?.ownerGovernmentId};
+      kind:event.kind,weaponEventId:event.id,source:source.id==='player'?'player':'ai',sourceId:source.id,sourceGovernmentId:event.sourceGovernmentId??source.entity?.ownerGovernmentId,sourcePlayerOwned:event.sourcePlayerOwned??window.nativeWeaponRules?.playerOwned?.(state,source)};
     return applyDamage(state,target,event.damage,impact);
   }
   function applyDamage(state,target,amount,impact={}){
+    if(impact?.sourceId!=null&&!impact.physicalContact&&window.nativeWeaponRules?.canHit?.({id:impact.sourceId},target)===false)return {ok:false,reason:'own-ship'};
     const damageResult=kinds.get(target.category)?.hit(state,target,amount,impact)||{ok:false};
     if(['player','civilian','tug'].includes(target.category))refreshShip(state,target.entity,target.category,target.system);
     else if(target.category==='asteroid')refreshAsteroid(state,target.entity);
@@ -478,8 +479,10 @@
     // A surviving player keeps manual propulsion at the actual fitted-engine
     // or permanent-thruster limits. Critical hull still suspends autopilot.
     const manualPlayer=category==='player'&&entity.hull>0&&command?.manualFlight===true;
-    if(entity.hull<=0||entity.phase==='destroyed'||entity.phase==='disabled'&&!manualPlayer){command={coast:true};profile={maxSpeed:Infinity,turnRate:0,damping:0,inertial:true};}
+    const recoveringSection=category==='prometheus'&&descriptor.definition.capabilities.multiVectorSection&&command?.recoverSection===true&&(entity.carrier?.id==='player'&&['separating','recalling'].includes(state.prometheus?.mode)||window.nativeNpcPrometheus?.recovering(state,entity));
+    if(entity.hull<=0||entity.phase==='destroyed'||entity.phase==='disabled'&&!manualPlayer&&!recoveringSection){command={coast:true};profile={maxSpeed:Infinity,turnRate:0,damping:0,inertial:true};}
     command=window.nativeShipTraffic?.steer(state,descriptor,command,profile)||command;
+    if(command.forwardFlight&&!profile.propulsion){command=window.nativeShipMotion.forwardCommand(descriptor,command,profile);profile=window.nativeShipMotion.pilotProfile(profile);}
     const vortex=window.nativePlasmaVortices?.sample(state,descriptor),current=window.nativeBadlandsCurrents?.sample(state,descriptor);
     const flow=current?window.nativeBadlandsCurrents.combine(vortex,current):vortex;
     if(flow)command={...command,externalFlow:flow};

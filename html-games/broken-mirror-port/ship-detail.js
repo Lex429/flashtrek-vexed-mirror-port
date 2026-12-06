@@ -24,6 +24,7 @@
   }
   function contains(state,location,system=location?.system??state.system,padding=0){
     if(window.nativeDevTraffic?.excludes(state,location))return false;
+    if(window.nativeFleetMissions?.containsCombat(state,location,system,padding))return true;
     const active=region(state);if(!active)return true;
     return system===active.system&&point(location)&&location.x+padding>=active.minX&&location.y+padding>=active.minY&&location.x-padding<=active.maxX&&location.y-padding<=active.maxY;
   }
@@ -40,12 +41,15 @@
     if(window.nativeDevTraffic?.excludes(state,target,category))return false;
     // Critical player hull keeps its physical presence, controls and enemy lock.
     // Disabled NPCs retain their existing inactive job/combat policy.
-    if(!state||!entity||state.landed||entity.hull<=0||entity.journey||['warp','arriving','destroyed'].includes(entity.phase)||entity.phase==='disabled'&&entity!==state&&category!=='player')return false;
-    if((target.system??entity.system??(category==='tug'?1:state.system))!==state.system)return false;
-    const player=pose(state,state,{category:'player'}),location=pose(state,target,options);
+    if(!state||!entity||entity.hull<=0||entity.journey||['warp','arriving','destroyed'].includes(entity.phase)||entity.phase==='disabled'&&entity!==state&&category!=='player')return false;
+    const system=target.system??entity.system??(category==='tug'?1:state.system),location=pose(state,target,options);
+    if(window.nativeFleetMissions?.containsCombat(state,location,system))return true;
+    if(state.landed||system!==state.system)return false;
+    const player=pose(state,state,{category:'player'});
     if(region(state))return contains(state,location,state.system);
     return point(player)&&point(location)&&Math.hypot(location.x-player.x,location.y-player.y)<=radius(state);
   }
   const lookahead=state=>region(state)?window.nativeCivilianPopulation.simulation.lookAheadSeconds:6;
-  window.nativeShipDetail=Object.freeze({radius,pose,isDetailed,region,bounds,contains,lookahead});
+  const areas=state=>[bounds(state),...(window.nativeFleetMissions?.combatAreas(state)||[])];
+  window.nativeShipDetail=Object.freeze({radius,pose,isDetailed,region,bounds,areas,contains,lookahead});
 })();

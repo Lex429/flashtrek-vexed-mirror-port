@@ -10,7 +10,7 @@
   const miningVisuals=new Map();
   const factionPlans=new WeakMap();
   const members=(state,system=state.system)=>window.nativeNpcLives?.members?.(state,system)||initialize(state).ships.filter(ship=>ship.system===system);
-  const find=(state,id)=>id==null?null:window.nativeNpcLives?.find?window.nativeNpcLives.find(state,id):initialize(state).ships.find(ship=>String(ship.id)===String(id));
+  const find=(state,id)=>id==null?null:window.nativeNpcPrometheus?.sourceOwner(id)!=null?window.nativeNpcPrometheus.descriptors(state).find(d=>String(d.id)===String(id))?.entity:window.nativeNpcLives?.find?window.nativeNpcLives.find(state,id):initialize(state).ships.find(ship=>String(ship.id)===String(id));
   let selected=null,selectedAt=0;
   const stats=value=>typeof value==='object'?window.nativeShipDefinitions.forEntity(null,value,{category:'civilian'}):window.nativeShipDefinitions.get(value);
   const systemName=id=>world.systems.find(system=>system.id===id)?.name||`System ${id}`;
@@ -287,6 +287,7 @@
       return score(b)-score(a);
     });
     const result=window.nativeCombatShots.fireFor({state,shooter:descriptor,target:victim,owner:dispute.id,selection});
+    if(result.reason==='friendly-line'){shooter.combatAI.lineBlockedUntil=traffic.clock+.6;dispute.blocked=(dispute.blocked||0)+1;}
     if(result.ok){dispute.volleys++;shooter.combatAI.shots++;}
     return .1;
   }
@@ -321,7 +322,7 @@
     const traffic=state.civilianTraffic;
     for(const dispute of [...traffic.disputes]){
       const a=find(state,dispute.a),b=find(state,dispute.b);
-      if((window.nativeFactionDefence?.isFaction(a)||window.nativeFactionDefence?.isFaction(b))&&window.nativeFactionDefence.friendly(state,a,{sourceId:b?.id,sourceGovernmentId:b?.ownerGovernmentId})){endDispute(state,dispute,a,b);continue;}
+      if(window.nativeWeaponRules.sameFleet?.(state,a,b)||(window.nativeFactionDefence?.isFaction(a)||window.nativeFactionDefence?.isFaction(b))&&window.nativeFactionDefence.friendly(state,a,{sourceId:b?.id,sourceGovernmentId:b?.ownerGovernmentId})){endDispute(state,dispute,a,b);continue;}
       if(!operational(a)||!operational(b)||a.system!==b.system||a.system!==dispute.system||a.disputeId!==dispute.id||b.disputeId!==dispute.id){endDispute(state,dispute,a,b);continue;}
       if(!tacticallyDetailed(state,a)||!tacticallyDetailed(state,b)){endDispute(state,dispute,a,b);continue;}
       if(dispute.combatVersion!==3){
@@ -370,7 +371,7 @@
   }
   function advanceFactionDefence(state){
     const defence=window.nativeFactionDefence;if(!defence)return;
-    const ships=members(state),orders=defence.plan(state,ships);
+    const ships=window.nativeFleetMissions?.members(state)||members(state),orders=defence.plan(state,ships);
     if(factionPlans.get(state)===orders)return;
     factionPlans.set(state,orders);
     for(const ship of ships){
@@ -405,7 +406,7 @@
       const lethal=target.id==='player'&&window.nativeFactionDefence?.isFaction(ship);
       const phase=target.entity?.phase??target.phase;
       const attacker=target.hull>0&&phase!=='destroyed'&&(phase!=='disabled'||lethal)?target:null;
-      if(!operational(ship)||!attacker||ship.system!==retaliation.system||traffic.clock>ship.retaliationUntil||window.nativeNpcLives&&retaliation.system!==state.system){
+      if(!operational(ship)||!attacker||ship.system!==retaliation.system||traffic.clock>ship.retaliationUntil){
         endRetaliation(state,retaliation,ship);continue;
       }
       retaliation.b=attacker.id;retaliation.anchor={x:(ship.x+attacker.x)/2,y:(ship.y+attacker.y)/2};
@@ -420,10 +421,10 @@
     if(!lives||!window.nativeCombatShots.threats)return;
     if(clock>=(traffic.nextAwarenessAt||0)){
       traffic.nextAwarenessAt=clock+.1;
-      const projectiles=window.nativeCombatShots.hasActiveProjectiles(state,state.system);
       const origin=playerPosition(state),radius=window.nativeShipDetail?.radius(state)||6500;
       const area=window.nativeShipDetail?.bounds(state)||{minX:origin.x-radius,minY:origin.y-radius,maxX:origin.x+radius,maxY:origin.y+radius};
-      const local=projectiles?window.nativeShipSystems.query(state,{...area,categories:['civilian']}).bystanders.map(target=>target.entity):[];let examined=0,scanned=0;
+      const areas=(window.nativeShipDetail?.areas(state)||[{system:state.system,...area}]).filter(a=>window.nativeCombatShots.hasActiveProjectiles(state,a.system));
+      const projectiles=areas.length>0,local=[...new Map(areas.flatMap(a=>window.nativeShipSystems.query(state,{...a,categories:['civilian']}).bystanders).map(target=>[target.id,target.entity])).values()];let examined=0,scanned=0;
       while(projectiles&&examined++<local.length&&scanned<12){
         const index=(traffic.awarenessCursor||0)%local.length,ship=local[index];traffic.awarenessCursor=index+1;
         if(!operational(ship)||ship.journey||ship.scriptedDemo||ship.disputeId||ship.retaliationId||ship.projectileEvade||!tacticallyDetailed(state,ship))continue;
@@ -579,9 +580,11 @@
     advanceDisputes(state,dt);
     advanceProjectileAwareness(state,dt);
     advanceRetaliations(state,dt);
+    window.nativeNpcPrometheus?.advance(state,dt);
+    window.nativeFleetMissions?.advanceFollowers(state,dt);
     window.nativeShipRepairs?.advance(state,repairDt);
   }
-  const localShips=state=>window.nativeDevTraffic?.active(state)?[]:members(state).filter(ship=>!['warp','arriving','destroyed'].includes(ship.phase));
+  const localShips=state=>[...members(state).filter(ship=>!['warp','arriving','destroyed'].includes(ship.phase)),...(window.nativeNpcPrometheus?.descriptors(state,state.system)||[]).map(d=>d.entity)].filter(ship=>!window.nativeDevTraffic?.excludes(state,ship,'civilian'));
   function select(id){selected=id;selectedAt=0;}
   function clearTarget(){selected=null;miningVisuals.clear();}
   const target=state=>{const ship=find(state,selected);return ship&&ship.system===state.system&&!['warp','arriving','destroyed'].includes(ship.phase)?ship:null;};
@@ -592,9 +595,11 @@
   }
   function hit(state,id,damage,impact={}){
     impact||={};const ship=find(state,id);if(!ship)return {ok:false,error:'Target unavailable.'};
+    if(ship.prometheusSection&&ship.carrier?.category==='civilian')return window.nativeNpcPrometheus.hit(state,window.nativeShipDefinitions.describe(state,ship,{category:'prometheus'}),damage,impact);
     const descriptor=window.nativeShipDefinitions.describe(state,ship,{category:'civilian'}),result=window.nativeShipDamage.apply(descriptor,damage,impact);
     if(!result.ok)return result;
     window.nativeShipEffects.hit(state,descriptor,result,impact);
+    if(result.destroyed&&window.nativeNpcPrometheus?.takeCommand(state,ship))return {...result,destroyed:false,sectionDestroyed:true};
     if(ship.combatAI&&result.amount>0){
       const ai=ship.combatAI,dispute=state.civilianTraffic.disputes.find(entry=>entry.id===ship.disputeId);ai.lastHitAt=state.civilianTraffic.clock;
       if(ship.shields<=0&&!ai.shieldWarning){ai.shieldWarning=true;queueHail(state,dispute,ship,'Shields down. Taking evasive action!');}
@@ -615,12 +620,13 @@
   }
 
   function paint(ctx,{state,ship,cx,cy,w,h,zoom}){
-    if(window.nativeDevTraffic?.active(state))return;
+    if(window.nativeDevTraffic?.allowsCategory(state,'civilian')===false)return;
+    const paintedVectors=new Set();
     const viewBounds={minX:ship.x-cx/zoom-64,minY:ship.y-cy/zoom-64,maxX:ship.x+(w-cx)/zoom+64,maxY:ship.y+(h-cy)/zoom+64},origin=window.nativeManualFlight?.anchor(state.system);
     const local=window.nativeShipSystems.query(state,{...viewBounds,categories:['civilian']}).bystanders,transitShips=origin?window.nativeNpcLives?.queryTransits?.(state,{minX:origin.x+viewBounds.minX,minY:origin.y+viewBounds.minY,maxX:origin.x+viewBounds.maxX,maxY:origin.y+viewBounds.maxY},{presentation:true})||[]:[],view={ship,cx,cy,w,h,zoom};
     function* visibleCandidates(){yield*local;const seen=new Set(local.map(target=>target.entity));for(const vessel of transitShips)if(!seen.has(vessel)){seen.add(vessel);yield vessel;}}
     for(const candidate of visibleCandidates()){const vessel=candidate.entity||candidate;
-      if(vessel.phase==='destroyed')continue;
+      if(vessel.phase==='destroyed'||window.nativeDevTraffic?.excludes(state,vessel,'civilian'))continue;
       const transit=!!vessel.journey&&!!window.nativeNpcLives;
       if(!transit&&!vessel.warpVisual&&(vessel.system!==state.system||vessel.phase==='warp'))continue;
       let pose=candidate.entity?(window.nativeSimulationFrame?.renderPose?.(state,candidate)||candidate):vessel;
@@ -642,18 +648,19 @@
       if(warpEffect?.alpha===0){drawWarp();continue;}
       if(window.nativeEffectVisibility?.ship&&!window.nativeEffectVisibility.ship({x:pose.x,y:pose.y,dimensions:d},{...view,x:screenX,y:screenY,warpEffect},64)){drawWarp();continue;}
       const descriptor=candidate.entity?pose:{...window.nativeShipDefinitions.describe(state,vessel,{category:'civilian'}),x:pose.x,y:pose.y,heading:pose.heading,system:state.system},shown=window.nativeSimulationFrame?.renderPose?.(state,descriptor)||descriptor;
-      window.nativeShipEffects.paintShip(ctx,shown,{...view,...(warpEffect?{x:screenX,y:screenY}:{}),warpEffect});
+      if(window.nativeNpcPrometheus?.paint(ctx,state,vessel,shown,view,selected))paintedVectors.add(vessel);else window.nativeShipEffects.paintShip(ctx,shown,{...view,...(warpEffect?{x:screenX,y:screenY}:{}),warpEffect});
       drawWarp();
       if(selected===vessel.id&&!warpEffect){window.nativeShipSpriteCache?.flush?.(ctx);window.nativeAsteroidCombat?.drawTargetFrame(ctx,{name:vessel.name,size:Math.hypot(d.width,d.height)/Math.SQRT2,kind:(vessel.phase==='disabled'?'DISABLED ':'')+(window.nativeFactionDefence?.isFaction(vessel)?'FACTION':'CIVILIAN'),color:window.nativeFactionDefence?.hostileToPlayer(state,vessel)?'#ff6570':'#ffd66e',shield:vessel.shields/Math.max(1,stats(vessel.shipType).shields),hull:vessel.hull/Math.max(1,stats(vessel.shipType).hull),selectedAt},cx+(shown.x-ship.x)*zoom,cy+(shown.y-ship.y)*zoom,zoom,cx);}
     }
+    window.nativeNpcPrometheus?.paintDetached(ctx,state,view,paintedVectors,selected);
   }
   function miningIds(state){return (window.nativeNpcLives?.mining?.(state)||members(state)).filter(vessel=>vessel.system===state.system&&vessel.phase==='mining').map(vessel=>vessel.miningRockSlot);}
   function miningVisualsFor(state){
-    if(window.nativeDevTraffic?.active(state))return [];
+    if(window.nativeDevTraffic?.allowsCategory(state,'civilian')===false)return [];
     const now=window.nativeSimulation.now(state),clock=window.nativeSimulation.seconds(state);
     const result=[];
     for(const vessel of window.nativeNpcLives?.mining?.(state)||localShips(state)){
-      if(vessel.system!==state.system)continue;
+      if(vessel.system!==state.system||window.nativeDevTraffic?.excludes(state,vessel,'civilian'))continue;
       if(vessel.phase!=='mining'&&(vessel.phase!=='collecting'||clock-(vessel.miningStartedAt??clock)>=8.5))continue;
       const rock=rockById(vessel.miningRockSlot);if(!rock)continue;
       const born=now-Math.max(0,clock-(vessel.miningStartedAt??clock))*1000;
@@ -677,5 +684,5 @@
   // Explicit diagnostic warm-up, never ordinary visibility. A cached base plate
   // is not proof that the optional damage effects are warm for a benchmark.
   const effectsReady=()=>{const ready=type=>window.nativeShipEffects.optionalReady?.(type,'civilian')??window.nativeShipEffects.ready(type,'civilian');for(const type of types)if(!ready(type))window.nativeShipEffects.prepare(type,'civilian');return types.every(ready);};
-  window.nativeCivilianTraffic={hail,initialize,advance,paint,paintMining,miningVisuals:miningVisualsFor,miningIds,isMiningRock,startDispute,startMiningDemo,startOreDisputeDemo,select,clearTarget,target,hitTest,fire,hit,visualImpact,snapshot,localShips,combatScene,effectsReady};
+  window.nativeCivilianTraffic={hail,initialize,advance,paint,paintMining,miningVisuals:miningVisualsFor,miningIds,isMiningRock,startDispute,startMiningDemo,startOreDisputeDemo,select,clearTarget,target,hitTest,fire,hit,visualImpact,snapshot,localShips,combatScene,effectsReady,retaliate};
 })();

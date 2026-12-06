@@ -82,7 +82,7 @@ try:
   page.wait_for_timeout(150)
   assert page.evaluate('()=>showcaseShipConstruction.snapshot().seconds')==paused
   print('All hull artwork prepared; five construction phases have distinct real pixels; scrub and pause passed',flush=True)
-  page.goto(base+'/html-games/broken-mirror-port/index.html')
+  page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('startNativeDevGame()')
   page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
@@ -103,21 +103,36 @@ try:
    return {count:s.civilianTraffic.ships.length,money:s.latinum,shipType:s.shipType};
   }''')
   page.locator('#fleet-shipyard-button').click()
-  page.locator('[data-build-class]').select_option('7')
+  page.locator('[data-build-ship="7"]').click()
   page.locator('[data-build-name]').fill('ISS First Commission')
   page.locator('[data-build-order]').click()
   first=page.evaluate('()=>__buildState.shipConstruction.orders[0]')
   assert first['price']>0,first
   assert page.evaluate('()=>__buildState.shipType')==initial['shipType']
   assert page.evaluate('()=>__buildState.latinum')==initial['money']-first['price']
-  page.locator('[data-build-class]').select_option('6')
+  page.locator('[data-build-ship="6"]').click()
   page.locator('[data-build-name]').fill('ISS Second Commission')
   page.locator('[data-build-order]').click()
   second=page.evaluate('()=>__buildState.shipConstruction.orders[1]')
   assert second['startAt']==first['finishAt']
-  page.locator('[data-build-class]').select_option('7')
+  page.locator('[data-build-ship="7"]').click()
   page.evaluate('__buildTick(__buildState.shipConstruction.orders[0].duration*.47)')
-  page.wait_for_function('()=>document.querySelector("[data-build-mode]").textContent==="LIVE CONSTRUCTION"')
+  assert page.locator('.build-visual,[data-build-mode]').count()==0
+  page.wait_for_function('()=>document.querySelector("[data-build-summary-progress]")?.value>=.46')
+  page.locator('[data-build-dialog="queue"]').click()
+  assert 's remaining' in page.locator('[data-build-status="building"] [data-build-remaining]').inner_text()
+  assert page.locator('[data-build-status="queued"] [data-build-progress]').is_hidden()
+  assert page.locator('[data-build-status="queued"] [data-build-cancel]').is_enabled()
+  page.locator('[data-build-extra-close]').click()
+  world=page.evaluate('''async()=>{
+   const s=__buildState,canvas=document.createElement('canvas');canvas.width=800;canvas.height=620;
+   const g=canvas.getContext('2d',{willReadFrequently:true}),yard=nativeShipConstruction.position(s),frame={state:s,ship:yard,cx:400,cy:310,zoom:1,w:800,h:620,now:performance.now()};
+   const d=nativeShipDefinitions.get(7);await shipConstructionView.prepare({...d,frames:d.artwork.frames});await shipConstructionView.loadYard();
+   nativeShipConstructionUI.paint(g,frame);await new Promise(requestAnimationFrame);nativeShipConstructionUI.paint(g,frame);
+   const actual=shipConstructionView.snapshot().last;let pixels=0;const rgba=g.getImageData(0,0,800,620).data;for(let i=3;i<rgba.length;i+=4)if(rgba[i])pixels++;
+   return {ship:actual?.ship,progress:actual?.progress,dots:actual?.dotDraws,underFramework:actual?.underFramework,opacity:actual?.materialOpacity,pixels};
+  }''')
+  assert world['ship']==7 and abs(world['progress']-.47)<.01 and world['dots']==6 and world['underFramework'] and world['opacity']==1 and world['pixels']>10000,world
   page.screenshot(path=str(OUT/'game-mid-construction.png'))
   page.evaluate('()=>nativeSaveStorage.write(__buildState)')
   page.reload()
@@ -132,12 +147,28 @@ try:
   page.locator('#fleet-shipyard-button').click()
   page.locator('[data-build-open-fleet]').click()
   assert page.locator('#ship-construction').is_hidden()
-  assert page.locator('.inventory-fleet-row').count()==2
-  page.locator('[data-fleet-order="follow"]').first.click()
+  assert page.locator('[data-fleet-select]').count()==2
+  def fleet_stage(stage):
+   control=page.locator(f'[data-fleet-stage="{stage}"]')
+   if control.is_visible():control.click()
+  fleet_stage('ships')
+  page.locator('[data-fleet-select]').first.click()
+  fleet_stage('orders')
+  back=page.locator('[data-fleet-order-step="job"]')
+  if back.is_visible():back.click()
+  page.locator('[data-fleet-mission="follow"]').click()
+  page.locator('[data-fleet-assign]').click()
   assert page.evaluate('()=>nativeShipConstruction.fleet(__buildState)[0].fleetOrder.mode')=='follow'
-  page.locator('[data-fleet-order="hold"]').first.click()
+  back=page.locator('[data-fleet-order-step="job"]')
+  if back.is_visible():back.click()
+  page.locator('[data-fleet-mission="hold"]').click()
+  page.locator('[data-fleet-assign]').click()
   assert page.evaluate('()=>nativeShipConstruction.fleet(__buildState)[0].fleetOrder.mode')=='hold'
-  page.locator('[data-fleet-command]').nth(1).click()
+  fleet_stage('ships')
+  page.locator('[data-fleet-clear]').click()
+  page.locator('[data-fleet-select]').nth(1).click()
+  fleet_stage('ships')
+  page.locator('[data-fleet-take]').click()
   assert page.evaluate('()=>__buildState.shipType')==6
   assert page.evaluate('()=>__buildState.shipName')=='ISS Second Commission'
   page.screenshot(path=str(OUT/'fleet-purchased.png'))
@@ -152,7 +183,7 @@ try:
   assert page.evaluate('()=>nativeShipConstruction.fleet(__buildState).length')==2
   assert page.evaluate('()=>__buildState.shipType')==6
   assert not errors,errors
-  report={'previewHulls':len(coverage),'phasePixelHashes':hashes,'realisticAssembly':realism,'purchased':2,'charged':first['price']+second['price'],'midwayReload':True,'commissionedReload':True,'commandTransfer':True,'errors':errors}
+  report={'previewHulls':len(coverage),'phasePixelHashes':hashes,'realisticAssembly':realism,'menuBuildPreviewRemoved':True,'worldConstruction':world,'purchased':2,'charged':first['price']+second['price'],'midwayReload':True,'commissionedReload':True,'commandTransfer':True,'errors':errors}
   (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
   print(json.dumps(report),flush=True)
   browser.close()

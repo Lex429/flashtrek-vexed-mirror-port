@@ -536,3 +536,65 @@ normal/cruise turns for every pilot, parked hulls, missing sections and reloads.
 `prometheus-tactics.test.cjs` and `browser-prometheus-tactics.py` cover focus fire,
 retargeting, flanks, damaged-section recovery and exhaust gating. Evidence is in
 ignored `test-results/prometheus-tactics/`.
+
+Prometheus transition robustness uses the ordinary live movement, weapon and
+contact owners. Shared weapon rules identify the player and the three section
+IDs from `nativePrometheusDefinitions`, including in startup workers without a
+Prometheus controller. They reject owned targets before spending charge and skip
+owned hulls in beam/projectile contacts. Both the system damage entry point and
+the final shared damage owner reject owned weapon impacts. Enemy and asteroid
+contacts retain their usual consequences; this is not faction-wide immunity.
+
+A living disabled section can use its real remaining propulsion for release or
+recall, through the shared movement owner. Other disabled NPCs retain their normal
+policy. A sole survivor automatically enters the existing partial-hull and DOT
+reconstruction state, retaining its hull, momentum, equipment and missing parts.
+No recall/rejoin action is shown, and the disable threshold follows the actual
+present hull fraction. Reconstruction still consumes the existing materials and
+does not restore destroyed sections for free. Separation preparation also rejects
+an old state if the player loaded another save before its assets became ready.
+Pilot switches and automatic takeover copy the selected section's previous world
+position as well as its current pose. Joining rebases both ends of that physical
+sweep to the assembled origin, so a distant switch or an outer survivor cannot
+create a false collision path between the old and new pilot positions.
+
+`prometheus-robustness.test.cjs` covers direct and in-flight self-fire, worker
+definitions, pilot changes, all survivor/transition combinations, disabled section
+recovery, physical asteroid contact, repeated commands, approaches through 25,000
+units, moving distant recall, and mid-approach restoration. The live RAF browser
+suite `browser-prometheus-robustness.py` keeps all 1,200 crews, starts a fight among
+ten existing crews, and separates/rejoins while the pilot accelerates and turns.
+It requires real asteroid and ship contacts, enemy weapons, zero owned damage,
+an actual Continue during a distant return, all six survivor combinations and the
+single-survivor UI/hotkey behavior. Evidence is saved in the ignored
+`test-results/prometheus-robustness/` directory. This checks functional completion,
+not a monitor FPS or universal frame-stall guarantee.
+
+NPC Prometheus crews use multi-vector assault automatically when they have a
+live combat target and sufficient hull. `npc-prometheus.js` selects this intent;
+`prometheus-mvam.js` supplies the same separation, section flight, docking and
+joining routines used by the player. The NPC's middle section retains its crew
+identity; its two section entities stay in that crew's saved `prometheus` group.
+They never create extra civilian crews, money or weapon instances. Owned weapon
+plans and recharge deadlines use `prometheus-loadouts.js` for either controller.
+
+Each NPC group's section IDs include its carrier ID. Shared weapon rules exclude
+only that group's own hulls, including saved shots after docking or destruction.
+NPC section aggression is attributed to its actual carrier, while player section
+aggression retains player attribution. Player target cycling and clicks admit
+enemy sections; friendly player sections remain excluded. Sections use the shared
+damage artwork, lights and renderer, including when the lead is offscreen. Blue
+MVAM exhaust runs only during release and recall.
+
+After contact ends, NPCs physically rejoin before the life owner resumes their
+interrupted work. Existing cargo, contracts and purchasing escrow remain held;
+pause and Continue preserve the return. Losing the lead transfers its existing
+identity to a living section, and partial groups can rejoin and use ordinary paid
+DOT reconstruction. An owned fleet vessel must rejoin before command transfer.
+
+`npc-prometheus.test.cjs` covers real automatic combat, multiple independent
+groups, charge/ownership, player versus NPC sections, survivor takeover, pause,
+reload and a retained funded delivery through actual settlement. The browser
+check `browser-npc-prometheus.py` uses an existing production Prometheus among
+all 1,200 crews, checks actual section selection and rendering, real damage and
+saved recall. Evidence is in ignored `test-results/npc-prometheus/`.

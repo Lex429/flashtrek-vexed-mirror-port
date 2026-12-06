@@ -5,14 +5,16 @@ flashes, plasma heat fronts and turbulent currents in normal gameplay. Its world
 weather is generated locally across the region instead of copying the seven
 preview funnels into every cloud tile. See [Badlands](badlands.md).
 
-Dev Sol now starts with ordinary ship traffic and no test fog bank. Starting or
-continuing a Dev save does not automatically add the Badlands preview. The saved
-fleet, jobs and cargo remain intact; NPC rendering, radar, contacts, weapons and
-repair drones use their ordinary owners again.
+On the local loopback port 7790 site, Dev Sol starts with two armed escorts and
+no automatic loot/repair scene or test fog bank. Continue applies the same
+two-escort limit to older Dev saves without deleting ships, equipment, jobs or
+cargo. Only those two saved escorts enter local physical queries, rendering,
+radar, weapons and repair-drone activity; other crews retain analytical jobs.
+Normal games and other sites retain ordinary traffic.
 
-For an explicit isolated comparison only, append `?devTraffic=off` on the local
-loopback port 7790 site. This optional policy suppresses NPC interactions without
-removing saved crews; the ordinary URL and `?devTraffic=on` retain traffic.
+Append `?devTraffic=off` for an empty local Dev area, or `?devTraffic=on` to restore
+full traffic and automatic demonstrations. Fresh Dev starts use two escorts;
+`?devTraffic=on&devFleet=full` explicitly requests the former eleven-ship group.
 `dev-traffic.js` owns this policy. Verify with
 `node --test tests/dev-traffic.test.cjs` and `python tests/browser-dev-traffic.py`
 while the local server is running.

@@ -16,6 +16,7 @@ try:
   # Load the UI at a valid berth; browser-shipyard.py exercises the physical trip.
   page.evaluate('''()=>{const s=__gearState,p=nativeShipyardServices.plan(s);Object.assign(s,{x:p.x,y:p.y,angle:p.heading,phase:'docked',landed:true,speed:0,vx:0,vy:0});s.shipyardDock={version:1,station:'mars-earth-shipyard-01',system:1,phase:'docked',plan:p,startedAt:nativeSimulation.seconds(s)};nativeShipyardServices.restore();}''')
   page.wait_for_function('()=>nativeShipyardServices.docked&&nativeShipyardServices.active')
+  page.locator('[data-tech-mode="list"]').click()
   def buy(kind):
    control=page.locator(f'[data-yard-action="buy-upgrade"][data-kind="{kind}"]')
    return control

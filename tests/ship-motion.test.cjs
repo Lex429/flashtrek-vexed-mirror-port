@@ -159,6 +159,8 @@ test('combat AI decides without moving, then delegates steering and coasting to 
   const command = ai.decide(ship, target, dispute, scene);
   assert.ok(Number.isFinite(command.heading));
   assert.deepEqual([ship.x, ship.y, ship.heading, ship.speed, ship.vx, ship.vy], before);
+  // Start aligned so the forward-only pilot can thrust immediately.
+  ship.heading = command.heading;
   const step = motion.step, calls = [];
   motion.step = (...args) => { calls.push(args);return step(...args); };
   ai.steer(ship, target, dispute, scene);

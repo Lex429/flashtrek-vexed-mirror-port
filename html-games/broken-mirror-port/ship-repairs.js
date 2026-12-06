@@ -146,7 +146,7 @@
     const existing=callFor(s,r);if(existing)return existing;
     const p=pose(s,r),c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
     if(playerRequested)c.playerRequested=true;
-    s.shipRepairs.calls.push(c);if(notify)announce(s,r,`Distress signal: disabled, ${supplies(s,r)>EPS?'no operational repair drones':'repair deuranium exhausted'}. Requesting medical assistance.`);
+    s.shipRepairs.calls.push(c);if(notify)announce(s,r,`Distress signal: disabled, ${status(s,resolve(s,r),r.category).reason||'repair assistance needed'}. Requesting medical assistance.`);
     return c;
   }
   function restock(s,e){
@@ -218,40 +218,40 @@
   }
   // Ore costs round up: one ton per 10 condition points, or per 10 missing
   // shield energy, whichever is larger. Restoring a stored device adds no energy.
-  function deviceRepairQuote(s,instanceId){
-    const owner=window.nativeShipEquipment,equipment=owner.ensure(s),item=equipment.instances[instanceId],condition=owner.condition(item);
+  function deviceRepairQuote(s,instanceId,{holder=s}={}){
+    const owner=window.nativeShipEquipment,equipment=owner.ensure(s,holder),item=equipment.instances[instanceId],condition=owner.condition(item);
     if(condition===null)return {ok:false,error:'Choose an engine or shield device.'};
     const installed=equipment.slots[item.category].includes(instanceId),shield=item.category==='shield';
-    const draft={...s,shipEquipment:{...equipment,instances:{...equipment.instances,[instanceId]:{...item,condition:100}}}};
-    const maximum=shield&&installed?definition(draft,draft,'player').shields:0,missing=Math.max(0,maximum-qty(s.shields));
+    const draft={...holder,shipEquipment:{...equipment,instances:{...equipment.instances,[instanceId]:{...item,condition:100}}}};
+    const maximum=shield&&installed?definition(s,draft,holder===s?'player':'civilian').shields:0,missing=Math.max(0,maximum-qty(holder.shields));
     const currency=shield?'trellium':'gallicite',damage=100-condition;
     const cost=s.devMode||(damage<=EPS&&missing<=EPS)?0:Math.max(1,Math.ceil(Math.max(damage/CONDITION_PER_ORE,missing/SHIELD_PER_TRELLIUM)-EPS));
     const quote={ok:true,condition,damage,maximum,missing,currency,cost,held:qty(s.minerals?.[currency]),instanceId,installed};
-    if(!alive(s))return {...quote,ok:false,error:'Repair the destroyed hull first.'};
+    if(!alive(holder))return {...quote,ok:false,error:'Repair the destroyed hull first.'};
     if(damage<=EPS&&missing<=EPS)return {...quote,ok:false,error:shield&&installed?'Device and shields fully restored.':'Device fully repaired.'};
     if(quote.held<cost)return {...quote,ok:false,error:`Repair needs ${cost} ${currency} ore; ${quote.held} available.`};
     return quote;
   }
-  function repairDevice(s,instanceId,{save}={}){
-    const quote=deviceRepairQuote(s,instanceId);if(!quote.ok)return quote;
-    const item=s.shipEquipment.instances[instanceId],ledger=initialize(s).ledger;
-    const before={shields:s.shields,condition:item.condition,resource:s.minerals?.[quote.currency],ledger:JSON.stringify(ledger)};
+  function repairDevice(s,instanceId,{save,holder=s}={}){
+    const quote=deviceRepairQuote(s,instanceId,{holder});if(!quote.ok)return quote;
+    const item=holder.shipEquipment.instances[instanceId],ledger=initialize(s).ledger;
+    const before={shields:holder.shields,condition:item.condition,resource:s.minerals?.[quote.currency],ledger:JSON.stringify(ledger)};
     try{
       if(quote.cost)s.minerals[quote.currency]-=quote.cost;
       item.condition=100;
-      if(quote.maximum>0)s.shields=quote.maximum;
+      if(quote.maximum>0)holder.shields=quote.maximum;
       ledger.deviceRepairs||={trellium:0,gallicite:0,restored:0,condition:0,count:0};
       ledger.deviceRepairs[quote.currency]+=quote.cost;ledger.deviceRepairs.restored+=quote.missing;
       ledger.deviceRepairs.condition+=quote.damage;ledger.deviceRepairs.count++;
       if(save){const result=save();if(!result?.ok)throw Error(result?.error||'Device repair could not be saved.');}
-      window.nativeShipSystems?.refreshShip(s,s,'player');
+      window.nativeShipSystems?.refreshShip(s,holder,holder===s?'player':'civilian');
       const message=(quote.maximum>0?'Shield device repaired and protection restored.':item.category==='engineering'?'Engine repaired to 100% condition.':'Device repaired to 100% condition.')+
-        (quote.installed&&s.phase==='disabled'?' Hull remains critical. Manual steering and thrust are available.':'');
+        (quote.installed&&holder===s&&s.phase==='disabled'?' Hull remains critical. Manual steering and thrust are available.':'');
       return {ok:true,restored:quote.missing,cost:quote.cost,currency:quote.currency,instanceId,message};
     }catch(error){
-      item.condition=before.condition;s.shields=before.shields;if(quote.cost)s.minerals[quote.currency]=before.resource;
+      item.condition=before.condition;holder.shields=before.shields;if(quote.cost)s.minerals[quote.currency]=before.resource;
       for(const key of Object.keys(ledger))delete ledger[key];Object.assign(ledger,JSON.parse(before.ledger));
-      window.nativeShipSystems?.refreshShip(s,s,'player');
+      window.nativeShipSystems?.refreshShip(s,holder,holder===s?'player':'civilian');
       return {ok:false,error:error.message};
     }
   }
@@ -719,6 +719,7 @@
     if(at+EPS<r.nextPollAt)return;
     r.nextPollAt=at+1;
     const rt=runtimes.get(s);if(rt.dirty)census(s);
+    window.nativeInterstellarDistress?.advance(s);
     observe(s,s,'player');
     // A bounded safety reconciliation also recognizes old direct-mutating
     // integrations without scanning an entire large fleet every second.
@@ -787,8 +788,13 @@
   // advanceMission publishes every changed drone through refreshShip. Its fixed
   // definition/pose may therefore be retained between reads of the same step.
   window.nativeShipSystems.register('repair-drone',{collect:drones,inspect:s=>[],hit,resolve:resolveDrone,retainedPose:true,visualImpact:(s,t,e)=>window.nativeShipEffects.visualImpact(s,t,e)});
+  function status(s,e,category){
+    const held=supplies(s,ref(category,e)),drones=e.repairBay?.slots.filter(d=>d.hull>0).length||0;
+    const reason=e.phase!=='disabled'?null:!drones&&held<=EPS?'no operational repair DOTs or deuranium supplies':!drones?'no operational repair DOTs':held<=EPS?'repair deuranium exhausted':null;
+    return {supplies:held,drones,mission:missionFor(s,ref(category,e))?.id,distress:callFor(s,ref(category,e))?.status,reason};
+  }
   window.nativeShipRepairs=Object.freeze({initialize,prepare,advance,restock,call,claimed,validCall,releaseClaim,rendezvous,service,ref,key,resolve,pose,launch,deployPlayer,recoverPlayer,playerDistressStatus,requestPlayerDistress,deploymentStatus,playerDronesDeployed,repairMode,setRepairMode,deviceRepairQuote,repairDevice,shieldRepairQuote,repairShields,missionFor,rebaseCivilian,supplies,workPoint,stationPoint,bayPoint,bayGeometry,bayPassage,drones,resolveDrone,destroyed,observe,invalidateMembership,
     reroute:(s,d,route)=>{if(!d.localLeg||route.valid===false)return false;d.localLeg=route;if(d.bayTransit){d.bayTransit.startedAt=route.startedAt;d.bayTransit.endsAt=route.startedAt+route.duration;}return true;},
-    status:(s,e,category)=>({supplies:supplies(s,ref(category,e)),drones:e.repairBay?.slots.filter(d=>d.hull>0).length||0,mission:missionFor(s,ref(category,e))?.id,distress:callFor(s,ref(category,e))?.status}),
+    status,
     rules:Object.freeze({hullPerTon:HULL_PER_TON,ratePerDrone:RATE,medicalStock:MEDICAL_STOCK,basicType:BASIC,conditionPerOre:CONDITION_PER_ORE,shieldPerTrellium:SHIELD_PER_TRELLIUM})});
 })();

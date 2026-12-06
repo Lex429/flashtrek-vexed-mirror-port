@@ -142,7 +142,7 @@
   controls.replaceChildren();
   const entries=[['weapons',weapons,'Weapons'],['damage',damage,'Damage'],['repair',repair,'Repair'],['info',info,'Info']];
   const lab=window.showcaseEffectLab?.create({tabs,section});if(lab)entries.push(['lab',lab,'Stress']);
-  const construction=window.showcaseShipConstruction?.create();if(construction)entries.push(['construction',construction,'Construction']);
+  const construction=window.showcaseShipConstruction?.create();if(construction)entries.push(['construction',construction,'Build']);
   entries.push(['preview',section(),'Preview']);
   const mainSelect=tabs(controls,entries,'main');
   const compact=matchMedia('(max-width:700px) and (max-height:800px)');

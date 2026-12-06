@@ -34,7 +34,7 @@ test('every pilot switch preserves physical hulls, inventories and per-section c
  assert.deepEqual(plain(s.prometheusLoadouts.plans),expectedFits);assert.equal(w.nativePrometheus.typeFor(s),3702);
  assert.deepEqual(Object.keys(s.shipEquipment.instances).sort(),ids);assert.ok(Object.values(s.shipEquipment.instances).filter(i=>i.category==='weapon').every(i=>i.readyAt===72));
  s.prometheus.sections.find(e=>e.shipType===3701).hull=0;assert.equal(w.nativePrometheus.pilotSection(s,3701).ok,false);
- assert.equal(w.nativePrometheus.pilotSection(s,3703).ok,true);s.shields=0;assert.equal(w.nativePlayerCombat.hit(s,1000,{kind:'beam'}).transferred,true);assert.equal(w.nativePrometheus.typeFor(s),3702);
+ assert.equal(w.nativePrometheus.pilotSection(s,3703).ok,true);s.shields=0;assert.equal(w.nativePlayerCombat.hit(s,1000,{kind:'beam'}).transferred,true);assert.equal(s.prometheus.assembly.anchor,3702);assert.equal(w.nativePrometheus.active(s),false);
 });
 test('weapons on separate sections fire independently through the shared recharge owner and combined fitting resumes on join',async()=>{
  const {window:w,state:s}=await setup(),api=w.nativePrometheusLoadouts;const combined=s.shipEquipment.slots.weapon.slice();s.shipEquipment.nextSlot=2;api.initialize(s);w.nativePrometheus.activate(s);

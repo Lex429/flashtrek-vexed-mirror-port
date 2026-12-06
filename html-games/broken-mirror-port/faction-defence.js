@@ -27,13 +27,23 @@
   }
   function sourceId(impact={}){
     if(impact.source==='environment')return null;
+    const carrier=window.nativeNpcPrometheus?.sourceOwner(impact.sourceId);if(carrier!=null)return carrier;
     if(window.nativePrometheus?.isSource(impact.sourceId))return 'player';
     if(impact.sourceId!=null)return impact.sourceId;
     return impact.source==='player'||impact.source==null&&!impact.physicalContact?'player':null;
   }
   function friendly(state,ship,impact){
-    const id=sourceId(impact);if(id==='player')return !!ship?.playerOwned;if(id==null)return false;
-    const owner=allegiance(ship),other=Number(impact.sourceGovernmentId)||allegiance(resolve(state,id)?.entity);
+    const id=sourceId(impact);if(id==='player')return window.nativeWeaponRules.playerOwned(state,ship);if(id==null)return false;
+    const attacker=resolve(state,id)?.entity;
+    if(window.nativeWeaponRules.playerOwned(state,ship)&&(impact.sourcePlayerOwned||window.nativeWeaponRules.playerOwned(state,attacker||{id})))return true;
+    const raiding=(actor,targetId)=>{
+      if(!actor?.playerOwned)return false;
+      const ordered=actor.fleetOrder?.mode==='raid'&&actor.fleetOrder.targetId!=null&&String(actor.fleetOrder.targetId)===String(targetId);
+      const wanted=state.factionDefence?.systems?.[actor.system]?.aggressors?.some(a=>String(a.id)===String(actor.id)&&a.until>seconds(state));
+      return ordered||wanted;
+    };
+    if(raiding(attacker,ship?.id)||raiding(ship,id))return false;
+    const owner=allegiance(ship),other=Number(impact.sourceGovernmentId)||allegiance(attacker);
     return owner!=null&&other!=null&&owner===other;
   }
   function ensure(state){const data=state.factionDefence||={version:2,revision:0,systems:{},recentAttacks:[]};data.version=2;data.orders||=[];return data;}
@@ -60,7 +70,7 @@
     const repeated=alert.aggressors.some(entry=>String(entry.id)===String(attacker)&&entry.until>at);
     alert.aggressors=alert.aggressors.filter(entry=>entry.until>at&&String(entry.id)!==String(attacker));
     alert.aggressors.unshift({id:attacker,at,until:at+120});alert.aggressors.length=Math.min(16,alert.aggressors.length);if(!repeated)data.revision++;
-    if(attacker!=='player')return null;
+    if(attacker!=='player'&&!resolve(state,attacker)?.entity?.playerOwned)return null;
     const key=impact.weaponEventId==null?null:system+':'+impact.weaponEventId;
     if(key&&data.recentAttacks.includes(key))return null;
     if(key){data.recentAttacks.push(key);if(data.recentAttacks.length>128)data.recentAttacks.shift();}
@@ -74,11 +84,12 @@
     }
     if(alert?.government===owner)for(const entry of alert.aggressors){
       if(entry.until<=at&&!committed(state,system,entry.id))continue;const actor=resolve(state,entry.id);
-      if(actor&&region(state,actor.entity??state)===system&&(actor.id==='player'||allegiance(actor.entity)!==owner))return actor;
+      if(actor&&region(state,actor.entity??state)===system&&(actor.id==='player'||allegiance(actor.entity)!==owner||actor.entity?.playerOwned))return actor;
     }
     return playerRegion(state)===system&&window.nativeFactionStanding.relationship(state,system).status==='Hostile'?resolve(state,'player'):null;
   }
   function target(state,ship){
+    if(ship?.playerOwned)return window.nativeFleetMissions?.target(state,ship)||null;
     if(!isFaction(ship)||ship.hull<=0||ship.journey||['destroyed','disabled','warp','arriving'].includes(ship.phase))return null;
     const system=jurisdiction(state,ship),owner=allegiance(ship);
     return system!=null&&owner&&government(state,system)===owner?threat(state,system,owner):null;
@@ -90,21 +101,21 @@
     return system!=null&&government(state,system)===owner&&(window.nativeFactionStanding.relationship(state,system).status==='Hostile'||alert?.government===owner&&alert.aggressors.some(entry=>entry.id==='player'&&(entry.until>seconds(state)||committed(state,system,'player'))));
   }
   function ordersDue(state){
-    if(state.landed)return false;
-    const system=playerRegion(state),signature=system+':'+government(state,system)+':'+window.nativeFactionStanding.relationship(state,system).status+':'+(state.factionDefence?.revision||0),at=seconds(state),previous=passes.get(state);
+    if(state.landed&&!window.nativeFleetMissions?.combatAreas(state).length)return false;
+    const system=playerRegion(state),signature=system+':'+government(state,system)+':'+window.nativeFactionStanding.relationship(state,system).status+':'+(state.factionDefence?.revision||0)+':'+(state.fleetCommand?.revision||0),at=seconds(state),previous=passes.get(state);
     if(previous?.signature===signature&&at<previous.nextAt)return false;
     passes.set(state,{signature,nextAt:at+.25});return true;
   }
   function plan(state,ships){
     const previous=plans.get(state);
-    if(previous&&!ordersDue(state))return previous;
+    if(previous&&!ordersDue(state))return window.nativeFleetMissions?.merge(state,previous,ships)||previous;
     if(!previous)ordersDue(state);
-    ships||=window.nativeNpcLives?.members?.(state)||[];
+    ships||=window.nativeFleetMissions?.members(state)||window.nativeNpcLives?.members?.(state)||[];
     const groups=new Map(),candidates=[],commitments=new Map();
     for(const order of state.factionDefence?.version>=2?state.factionDefence.orders||[]:[])commitments.set(String(order.shipId),order);
     for(const [id,order] of previous||[])commitments.set(id,{targetId:order.target.id,engaged:order.engaged});
     for(const ship of ships){
-      if(!isFaction(ship)||ship.journey||ship.scriptedDemo||ship.disputeId||ship.hull<=0||['disabled','destroyed','warp','arriving'].includes(ship.phase))continue;
+      if(ship.playerOwned||!isFaction(ship)||ship.journey||ship.scriptedDemo||ship.disputeId||ship.hull<=0||['disabled','destroyed','warp','arriving'].includes(ship.phase))continue;
       if(ship.hull<=Math.max(1,window.nativeShipDefinitions.forEntity(state,ship,{category:'civilian'}).hull*.25))continue;
       const system=jurisdiction(state,ship),owner=allegiance(ship);
       if(system==null||!owner||government(state,system)!==owner)continue;
@@ -122,12 +133,12 @@
       candidates.push({ship,target:actor,jurisdiction:system,committed,engaged:detailed||committed&&held.engaged,reinforcement:!detailed,score:distance*(responding?.7:1)});
     }
     candidates.sort((a,b)=>Number(b.committed)-Number(a.committed)||Number(a.reinforcement)-Number(b.reinforcement)||a.score-b.score||String(a.ship.id).localeCompare(String(b.ship.id)));
-    const next=new Map();let reserves=0;
+    const next=new Map(),counts=new Map(),reserves=new Map();
     for(const order of candidates){
-      if(next.size>=responseLimit)break;
+      const system=order.jurisdiction;if((counts.get(system)||0)>=responseLimit)continue;
       const reserve=order.reinforcement&&!order.engaged;
-      if(reserve&&reserves>=reinforcementLimit)continue;
-      next.set(String(order.ship.id),order);if(reserve)reserves++;
+      if(reserve&&(reserves.get(system)||0)>=reinforcementLimit)continue;
+      next.set(String(order.ship.id),order);counts.set(system,(counts.get(system)||0)+1);if(reserve)reserves.set(system,(reserves.get(system)||0)+1);
       // Assigned hunters retain the incident while approaching analytically.
       // The target's jurisdiction boundary ends pursuit; detail culling does not.
       const alert=state.factionDefence?.systems?.[order.jurisdiction],at=seconds(state);
@@ -135,7 +146,7 @@
       if(entry)entry.until=Math.max(entry.until,at+120);
     }
     if(next.size||state.factionDefence)ensure(state).orders=[...next.values()].map(order=>({shipId:order.ship.id,targetId:order.target.id,system:order.jurisdiction,engaged:order.engaged}));
-    plans.set(state,next);return next;
+    plans.set(state,next);return window.nativeFleetMissions?.merge(state,next,ships)||next;
   }
   function engagement(state,ship){
     const order=plan(state).get(String(ship.id));

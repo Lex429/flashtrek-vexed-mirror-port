@@ -121,6 +121,16 @@
     if(ship.avoidanceIntent)ship.avoidanceIntent={...ship.avoidanceIntent,x:ship.avoidanceIntent.x+dx,y:ship.avoidanceIntent.y+dy,...(ship.avoidanceIntent.point?{point:shiftPoint(ship.avoidanceIntent.point)}:{})};
     ship.system=systemId;indexMove(runtime.get(state),ship,old);window.nativeShipRepairs?.rebaseCivilian?.(state,ship,old,systemId,shiftFrame);
   }
+  function followFrame(state,previousSystem){
+    initialize(state);
+    for(const id of state.fleetCommand?.ships||[]){
+      const ship=find(state,id);
+      if(!ship?.playerOwned||ship.fleetOrder?.mode!=='follow'||ship.system!==previousSystem||ship.journey||ship.hull<=0||['disabled','destroyed'].includes(ship.phase)||ship.retaliationId||ship.disputeId||ship.projectileEvade||window.nativeNpcPrometheus?.active(ship)||window.nativeFleetMissions?.working(ship))continue;
+      sample(state,ship,now(state));shiftFrame(state,ship,state.system);
+      if(ship.task?.kind==='player-fleet')ship.task.destination={system:state.system,port:state.system===1?3:0};
+      window.nativeShipSystems.refreshShip(state,ship,'civilian',ship.system);
+    }
+  }
   function resumeJourney(state,ship,at){
     const saved=ship.travelResume;if(!saved)return false;
     if(ship.localLeg)window.nativeShipMotion.sampleLeg(ship,ship.localLeg,Math.min(at,ship.nextActionAt));
@@ -463,6 +473,12 @@
         yield;
         // Paid player fleet orders are military journeys, never civilian commerce.
         if(ship.playerOwned)continue;
+        // Storm casualties are passive hulls, not residents or commerce. Keep
+        // their physical Badlands position through access audits and reloads.
+        if(ship.interstellarDistress?.region==='badlands'&&['disabled','destroyed'].includes(ship.phase)){
+          const p=galaxyPosition(state,ship);
+          if(window.nativeBadlands?.containsGlobal(p.x,p.y))continue;
+        }
         // A claimed medical rescue may enter an empty or excluded system solely
         // to reach this casualty. It grants no residency, market or mining access.
         if(window.nativeShipRepairs?.claimed(state,ship)||medical(ship)&&ship.task?.status==='active'&&ship.task.requirements?.medicalReturn&&inhabited(state,ship.task.destination.system))continue;
@@ -524,7 +540,7 @@
   }
   const available=(m,g)=>Math.max(0,finite(m.stock[g])-finite(m.reserved[g]));
   const cargoTons=ship=>finite(ship.cargo?.tons)+finite(ship.oreHold);
-  const capacity=ship=>Math.max(0,finite(stats(ship).cargo)-cargoTons(ship)-finite(ship.repairDeuranium));
+  const capacity=ship=>Math.max(0,finite(stats(ship).cargo)-cargoTons(ship)-finite(ship.repairDeuranium)-(window.nativeShipEquipment?.storedCargoUsed?.(ship)||0));
   const oreGood=type=>minerals()?.goodForOre(type)??0;
   const medicalOre=ship=>medical(ship)&&ship.cargo?.oreType==='deuranium'&&ship.cargo.raw===true;
   const buyPrice=(m,g)=>costs[g];
@@ -813,6 +829,19 @@
     const profile=movementProfile(state,ship);
     const motion=window.nativeShipMotion,descriptor=window.nativeShipDefinitions.describe(state,ship,{category:'civilian'}),padding=motion.shipRadius(descriptor)+24;
     const bodies=motion.navigationObstacles(state,ship.system,ship,goal,padding);
+    if(phase==='fleet-follow'&&ship.fleetOrder?.mode==='follow'){
+      const player=playerPosition(state),offset=160+(ship.id%5)*65;
+      if(!motion.clearSegment(goal,goal,bodies,padding)){
+        const candidates=[];
+        for(const radius of [offset,offset+180,offset+420])for(let i=0;i<16;i++){
+          const angle=i*Math.PI/8,p={x:player.x+Math.cos(angle)*radius,y:player.y+Math.sin(angle)*radius};
+          if(motion.clearSegment(p,p,bodies,padding))candidates.push(p);
+        }
+        candidates.sort((a,b)=>Math.hypot(a.x-goal.x,a.y-goal.y)-Math.hypot(b.x-goal.x,b.y-goal.y)||Math.hypot(a.x-ship.x,a.y-ship.y)-Math.hypot(b.x-ship.x,b.y-ship.y));
+        if(candidates.length)goal=candidates[0];
+      }
+      ship.fleetOrder.followOffset={x:goal.x-player.x,y:goal.y-player.y};
+    }
     // A displaced resource can put its old approach offset inside a planet's
     // clearance zone. Keep the claim and choose a reachable mining stand-off.
     if(phase==='mining-flight'&&!motion.clearSegment(goal,goal,bodies,padding)){
@@ -862,7 +891,8 @@
     }
     delete ship.navigationRequest;rt.navigation.delete(ship);
     if(!finishLocalLeg(state,ship,goal,at,request.phase,request.retainOnFailure,result.value,movementProfile(state,ship))&&request.retainOnFailure){
-      ship.task.phase='local-transit';ship.phase='cruise';resumeJourney(state,ship,at);
+      if(ship.playerOwned){ship.task.phase='fleet-blocked';ship.phase='holding';schedule(state,ship,Math.max(at,now(state))+1);}
+      else {ship.task.phase='local-transit';ship.phase='cruise';resumeJourney(state,ship,at);}
     }
   }
   function journeySpeed(state,ship){const config=initializeConfig(state),definition=stats(ship);return config.warpUnitsPerSecond*Math.max(.5,finite(definition.warp,finite(definition.warpSpeed,1)))/config.warpGameplayScale;}
@@ -949,7 +979,9 @@
     const groups=homes.map(id=>members(state,id));let total=groups.reduce((n,a)=>n+a.length,0),woken=0,examined=0;
     for(;examined<Math.min(48,total)&&woken<3;examined++){
       let index=(value.cursor+examined)%total,ship;for(const group of groups){if(index<group.length){ship=group[index];break;}index-=group.length;}
-      if(!ship||medical(ship)||ship.role==='patrol'||ship.hull<=0||ship.journey||ship.travelResume||ship.localLeg||ship.dockingMove||ship.combatInterruption||ship.disputeId||ship.retaliationId||ship.scriptedDemo||cargoTons(ship)>0||ship.oreHold>0||at<(ship.nextActivityAt||0)||!['docked','holding'].includes(ship.phase))continue;
+      // Explicit fleet orders keep their place in the event queue during warp
+      // catch-up. Ambient offers must not keep invalidating that saved action.
+      if(!ship||ship.playerOwned||medical(ship)||ship.role==='patrol'||ship.hull<=0||ship.journey||ship.travelResume||ship.localLeg||ship.dockingMove||ship.combatInterruption||ship.disputeId||ship.retaliationId||ship.scriptedDemo||cargoTons(ship)>0||ship.oreHold>0||at<(ship.nextActivityAt||0)||!['docked','holding'].includes(ship.phase))continue;
       const job=ship.task;if(job?.status==='active'&&!['idle','completed'].includes(job.phase))continue;
       ship.activityOfferUntil=at+6;schedule(state,ship,at+.01);woken++;
     }
@@ -1022,7 +1054,7 @@
     release(state,ship);
     job.deliveredAt=at;job.deliveredTons=cargo.tons;job.payment=payment;job.transactionId=`unload:${job.id}`;ship.deliveries=finite(ship.deliveries)+1;
     event(state,ship,'delivered',`Delivered ${cargo.tons} t ${window.nativeSolEconomy.goods[cargo.good]} and received ${payment} credits`,at,{transactionId:job.transactionId,stock:destination.stock[cargo.good]});
-    ship.cargo=null;finish(state,ship,at);
+    ship.cargo=null;if(ship.playerOwned)window.nativeFleetMissions?.paid(state,ship,payment);finish(state,ship,at);
   }
   function recoverPayment(state,ship,at){
     const life=initialize(state),job=ship.task,cargo=ship.cargo;
@@ -1043,7 +1075,7 @@
     job.phase='waiting-payment';schedule(state,ship,Math.max(at,now(state))+life.config.paymentRetrySeconds);
     event(state,ship,'waiting',`No funded buyer; cargo retained. Recovery deadline ${Math.ceil(recovery.deadlineAt)} simulation seconds`,at);park(state,ship,at);
   }
-  function finish(state,ship,at){ship.task.status='completed';ship.task.phase='completed';ship.task.completedAt=at;ship.task.progress=1;ship.phase='docked';delete ship.localLeg;schedule(state,ship,at+4);park(state,ship,at);}
+  function finish(state,ship,at){ship.task.status='completed';ship.task.phase='completed';ship.task.completedAt=at;ship.task.progress=1;ship.phase='docked';delete ship.localLeg;schedule(state,ship,at+4);park(state,ship,at);window.nativeInterstellarDistress?.crewAvailable(state,ship);}
   function interrupt(state,ship,reason,at=now(state)){
     if(reason==='destroyed'||reason==='disabled')delete ship.factionResponse;
     delete ship.navigationRequest;runtime.get(state)?.navigation?.delete(ship);
@@ -1100,7 +1132,7 @@
   }
   function suspendCombat(state,ship,reason='Combat interrupted work',at=now(state)){
     if(!ship||ship.journey||['destroyed','disabled'].includes(ship.phase))return false;
-    initialize(state);delete ship.navigationRequest;runtime.get(state)?.navigation?.delete(ship);
+    initialize(state);delete ship.fleetFollow;delete ship.navigationRequest;runtime.get(state)?.navigation?.delete(ship);
     sample(state,ship,at);
     if(!ship.combatInterruption){
       ship.combatInterruption={version:1,taskId:ship.task?.id,phase:ship.task?.phase,dockIntent:ship.dockIntent?{...ship.dockIntent}:null,remaining:ship.combatReturn?.remaining??Math.max(0,finite(ship.nextActionAt,at)-at),at,reason};
@@ -1146,6 +1178,7 @@
   }
   function resumeWork(state,ship,reason='combat ended'){
     if(!ship||['destroyed','disabled'].includes(ship.phase)||ship.hull<=0)return false;
+    if(window.nativeNpcPrometheus?.requestRecall(state,ship,reason))return true;
     delete ship.factionResponse;
     const at=now(state),suspended=ship.combatInterruption,job=ship.task;
     if(ship.travelResume&&job?.id===ship.travelResume.taskId){delete ship.combatInterruption;ship.phase='cruise';delete ship.localLeg;event(state,ship,'resumed',reason+'; retained corridor journey resumed',at);return localTravelLeg(state,ship,at);}
@@ -1212,9 +1245,9 @@
     }
     end();
   }
-  function chooseMining(state,ship,at,{oreType,medicalSupply=false,activity=false}={}){
+  function chooseMining(state,ship,at,{oreType,medicalSupply=false,activity=false,assignedSystem}={}){
     if(activity)at=Math.max(at,now(state));
-    if((window.nativeShipEquipment&&!window.nativeShipEquipment.has(state,ship,'mining-laser'))||(!medicalSupply&&!permits(ship,'mining'))||(!minerals()&&ship.system!==1)||access()?.blocked(ship.system)||capacity(ship)<1||stats(ship).capabilities.canMine===false)return false;
+    if((window.nativeShipEquipment&&!window.nativeShipEquipment.has(state,ship,'mining-laser'))||(!medicalSupply&&!ship.playerOwned&&!permits(ship,'mining'))||(!minerals()&&ship.system!==1)||(!ship.playerOwned&&access()?.blocked(ship.system))||capacity(ship)<1||stats(ship).capabilities.canMine===false)return false;
     const life=initialize(state),gone=new Set([...(state.minedAsteroids||[]),...(state.destroyedAsteroids||[])]);
     const refineries=new Map();
     const buyersFor=rock=>{
@@ -1223,7 +1256,8 @@
       return refineries.get(key);
     };
     let regions=[ship.system];
-    if(access()&&minerals()){
+    if(assignedSystem!=null)regions=[Number(assignedSystem)];
+    else if(access()&&minerals()){
       const remote=minerals().neighbors(ship.system,world.systems.length).filter(id=>!access().blocked(id)&&(medicalSupply||!inhabited(state,id)&&access().distance(ship.system,id)<=100)).slice(0,medicalSupply?world.systems.length:3);
       regions=medicalSupply?[ship.system,...remote]:(ship.id+finite(ship.miningTrips))%3===0?[...remote,ship.system]:[ship.system,...remote];
     }
@@ -1245,7 +1279,7 @@
       }
       if(!rock)return false;
     }
-    if(!rock&&window.nativeTravelCorridors?.enabled(state)&&!medicalSupply&&(ship.id+finite(ship.miningTrips))%2===0){
+    if(assignedSystem==null&&!rock&&window.nativeTravelCorridors?.enabled(state)&&!medicalSupply&&(ship.id+finite(ship.miningTrips))%2===0){
       rock=window.nativeSolAsteroids.corridorMining(state,ship).find(r=>(!oreType||r.oreType===oreType)&&!gone.has(r.slotId)&&!life.reservations['rock:'+r.slotId]&&r.slotId!==window.nativeAsteroidCombat?.miningId&&buyersFor(r).length);
     }
     for(const id of regions){
@@ -1391,6 +1425,9 @@
     value.cursor=(value.cursor+12)%local.length;window.nativeSimulationFrame?.count(state,'localSocialPasses');
   }
   function playerFleetAction(state,ship,at){
+    // New command decisions read the current flagship pose/system. They cannot
+    // depart in the past merely because warp left older NPC events pending.
+    at=Math.max(at,now(state));
     const order=ship.fleetOrder||={mode:'hold',system:ship.system,x:ship.x,y:ship.y};
     if(ship.journey){
       const journey=ship.journey;if(at<journey.arrivalAt){schedule(state,ship,journey.arrivalAt);return;}
@@ -1401,15 +1438,49 @@
     }
     const destination=order.mode==='follow'?Number(state.system):Number(order.system);
     const player=playerPosition(state),offset=160+(ship.id%5)*65,angle=(ship.id%8)*Math.PI/4;
-    const goal=order.mode==='follow'?{x:player.x+Math.cos(angle)*offset,y:player.y+Math.sin(angle)*offset}:
+    const goal=['protect','raid'].includes(order.mode)&&window.nativeFleetMissions?window.nativeFleetMissions.patrol(state,ship,docking().center(destination,destination===1?3:0)):order.mode==='follow'?{x:player.x+(order.followOffset?.x??Math.cos(angle)*offset),y:player.y+(order.followOffset?.y??Math.sin(angle)*offset)}:
       order.mode==='travel'?docking().center(destination,destination===1?3:0):{x:order.x,y:order.y};
     if(!ship.task||ship.task.kind!=='player-fleet')task(state,ship,'player-fleet','Player fleet orders',
       {system:ship.system,port:ship.port},{system:destination,port:destination===1?3:0},{},at);
     ship.task.status='active';ship.task.destination={system:destination,port:destination===1?3:0};
     if(ship.system!==destination){
+      delete ship.fleetFollow;
       delete ship.localLeg;docking().release(state,ship);const journey=createJourney(state,ship,destination,at);
       ship.task.phase='fleet-transit';schedule(state,ship,journey.arrivalAt);return;
     }
+    if(ship.cargo?.tons>0&&['mine','raid'].includes(order.mode)){
+      const cargo=ship.cargo,home=cargo.toSystem??ship.operatingBase??1,port=cargo.toPort??(home===1?3:0);
+      cargo.toSystem=home;cargo.toPort=port;
+      task(state,ship,'fleet-haul','Deliver recovered cargo to a funded refinery',{system:ship.system,port:ship.port},{system:home,port},{fleetCargo:true},at);
+      if(home!==ship.system)depart(state,ship,at);else approachDock(state,ship,port,at,'unloading');return;
+    }
+    if(order.mode==='mine'){
+      if(chooseMining(state,ship,at,{assignedSystem:destination})){delete ship.fleetActivity;return;}
+      ship.phase='holding';ship.fleetActivity='Waiting for an unclaimed asteroid and a funded refinery';schedule(state,ship,at+15);return;
+    }
+    if(['protect','raid'].includes(order.mode)&&window.nativeFleetMissions){
+      window.nativeFleetMissions.orders(state);
+      const victim=window.nativeFleetMissions.victim(state,ship);
+      if(victim){
+        if(Math.hypot(victim.x-ship.x,victim.y-ship.y)<=window.nativeShipLoot.range){
+          const result=window.nativeShipLoot.raid(state,ship,victim);delete order.targetId;
+          ship.fleetActivity=result.ok?(result.tons?'Cargo secured; returning to a refinery':'Latinum secured; resuming patrol'):result.error;
+          schedule(state,ship,at+.1);return;
+        }
+        if(!ship.localLeg)localLeg(state,ship,{x:victim.x+120,y:victim.y+40},at,'fleet-boarding',true);
+        else if(arriveLeg(state,ship,at))delete ship.localLeg;
+        schedule(state,ship,Math.min(ship.nextActionAt||at+2,at+2));return;
+      }
+      const target=window.nativeFleetMissions.target(state,ship);
+      if(target&&respondToThreat(state,ship,target,at))return;
+      delete ship.fleetActivity;
+    }
+    if(order.mode==='follow'&&window.nativeFleetMissions?.canFollow(state,ship,goal)){
+      docking().release(state,ship);delete ship.dockIntent;delete ship.dockingMove;
+      delete ship.localLeg;delete ship.navigationRequest;delete ship.trafficControl;runtime.get(state)?.navigation?.delete(ship);
+      ship.fleetFollow={version:1};ship.phase='cruise';ship.task.phase='fleet-escort';schedule(state,ship,at+2);return;
+    }
+    delete ship.fleetFollow;
     if(ship.localLeg){
       if(order.mode==='follow'&&Math.hypot(ship.localLeg.goal.x-goal.x,ship.localLeg.goal.y-goal.y)>220){delete ship.localLeg;}
       else if(!arriveLeg(state,ship,at)){if(order.mode==='follow')schedule(state,ship,Math.min(ship.nextActionAt,at+2));return;}
@@ -1420,13 +1491,14 @@
       // Travel orders hold at an unobstructed arrival stand-off, without inventing a port job.
       order.mode='hold';order.x=ship.x;order.y=ship.y;
     }
-    if(order.mode==='hold'||Math.hypot(goal.x-ship.x,goal.y-ship.y)<90){ship.phase='holding';ship.task.phase='fleet-hold';schedule(state,ship,at+(order.mode==='follow'?2:10));return;}
+    if(order.mode==='hold'||Math.hypot(goal.x-ship.x,goal.y-ship.y)<90){if(['protect','raid'].includes(order.mode))order.patrolIndex=(order.patrolIndex||0)+1;ship.phase='holding';ship.task.phase='fleet-hold';schedule(state,ship,at+(['follow','protect','raid'].includes(order.mode)?2:10));return;}
     if(!localLeg(state,ship,goal,at,'fleet-follow',true)){ship.phase='holding';ship.task.phase='fleet-blocked';schedule(state,ship,at+5);return;}
-    if(order.mode==='follow')schedule(state,ship,Math.min(ship.nextActionAt,at+2));
+    if(['follow','protect','raid'].includes(order.mode))schedule(state,ship,Math.min(ship.nextActionAt,at+2));
   }
   function action(state,ship,at){
     if(['destroyed','disabled'].includes(ship.phase)){interrupt(state,ship,ship.phase,at);return;}
     if(ship.scriptedDemo||ship.disputeId||ship.retaliationId||['fighting','ore-theft'].includes(ship.phase)){schedule(state,ship,now(state)+5);return;}
+    if(window.nativeNpcPrometheus?.active(ship)){schedule(state,ship,now(state)+1);return;}
     const job=ship.task;
     if(job?.phase==='fleet-refit'){
       if(!commissionFleetHull(state,ship,at))schedule(state,ship,Math.max(at,now(state))+1);
@@ -1435,7 +1507,7 @@
     if(ship.factionResponse&&!window.nativeFactionDefence?.engagement(state,ship)){resumeWork(state,ship,'System defence contact ended');return;}
     if(ship.navigationRequest){if(ship.navigationRequest.taskId===job?.id&&(job.status==='active'||ship.navigationRequest.phase==='parking'&&ship.dockingMove)){advanceNavigation(state,ship,at);return;}delete ship.navigationRequest;runtime.get(state)?.navigation?.delete(ship);}
     if(ship.factionResponse){const target=window.nativeFactionDefence?.engagement(state,ship);if(target)respondToThreat(state,ship,target,at);else resumeWork(state,ship,'System defence contact ended');return;}
-    if(ship.playerOwned){playerFleetAction(state,ship,at);return;}
+    if(ship.playerOwned&&!(job?.status==='active'&&['mining','fleet-haul'].includes(job.kind))){playerFleetAction(state,ship,at);return;}
     if(ship.travelResume){if(ship.localLeg&&!arriveLeg(state,ship,at))return;localTravelLeg(state,ship,at);return;}
     if(job?.phase==='mining-departure'){
       if(at<job.requirements.departureAt){schedule(state,ship,job.requirements.departureAt);return;}
@@ -1555,6 +1627,7 @@
   function advance(state,dt){
     if(window.nativeSimulation.blocked()||!Number.isFinite(dt)||dt<=0)return;
     const started=performance.now(),life=initialize(state),rt=runtime.get(state),at=now(state),m=rt.stats;m.detailedShips=0;m.distantUpdates=0;m.scheduledEvents=0;
+    window.nativeFleetMissions?.initialize(state);
     if(access())auditAccess(state,life,rt);
     advanceEconomy(state,at);
     const activityPass=life.activity?.passes||0,activityStarted=performance.now();advanceActivity(state,life,rt,at);
@@ -1562,11 +1635,26 @@
     advanceCorridors(state,at);
     const origin=playerPosition(state),radius=window.nativeShipDetail?.radius(state)||life.config.detailedRadius;
     const area=window.nativeShipDetail?.bounds(state)||{minX:origin.x-radius,minY:origin.y-radius,maxX:origin.x+radius,maxY:origin.y+radius};
-    const local=window.nativeShipSystems?.query?window.nativeShipSystems.query(state,{...area,categories:['civilian']}).bystanders:Array.from(rt.bySystem.get(state.system)||[],id=>rt.byId.get(id));
-    // Only the player's location is sampled every frame. No artwork is prepared
-    // for distant lives or for opening the map.
+    const local=window.nativeShipSystems?.query?[...new Map((window.nativeShipDetail?.areas(state)||[area]).flatMap(a=>window.nativeShipSystems.query(state,{...a,categories:['civilian']}).bystanders).map(d=>[d.id,d])).values()]:Array.from(rt.bySystem.get(state.system)||[],id=>rt.byId.get(id));
+    // Sample the player and explicit mission neighborhoods, independently of
+    // artwork, camera position or opening the map.
     for(const target of local){const ship=target.entity||target,prepared=target.entity?target:undefined;if(detail(state,ship,prepared)!=='detailed'||ship.scriptedDemo||ship.disputeId||ship.retaliationId)continue;sample(state,ship,at,prepared);m.detailedShips++;}
     let popped=0;const frame=window.nativeSimulationFrame?.current(state),work=frame&&rt.interactive?(frame.civilianWork||={ms:0}):null;
+    // Admit a bounded share of explicit commands through this same task owner.
+    // Due owned mining/haul steps use their original event timestamp and the
+    // same transaction owner. Neither early completion nor warp starvation.
+    const fleetIds=state.fleetCommand?.ships||[],fleetLimit=Math.min(2,Math.floor(life.config.eventBudget/2));let fleetActions=0;
+    for(let checked=0;checked<Math.min(32,fleetIds.length)&&fleetActions<fleetLimit;checked++){
+      const cursor=(rt.fleetCursor||0)%fleetIds.length;rt.fleetCursor=cursor+1;
+      const ship=rt.byId.get(Number(fleetIds[cursor])),job=ship?.task;
+      if(!ship?.playerOwned||!ship.fleetOrder||!Number.isFinite(ship.nextActionAt)||ship.nextActionAt>at||ship.hull<=0||['disabled','destroyed'].includes(ship.phase)||ship.retaliationId||ship.disputeId||ship.scriptedDemo||window.nativeNpcPrometheus?.active(ship))continue;
+      if(job?.status==='active'&&['medical','freight','trade','repair'].includes(job.kind))continue;
+      if(work&&work.ms>=2)break;
+      if(window.nativeSimulationFrame?.take&&!window.nativeSimulationFrame.take(state,'civilianEvents',life.config.eventBudget))break;
+      const actionAt=window.nativeFleetMissions?.working(ship)?ship.nextActionAt:at;
+      const actionStarted=performance.now();sample(state,ship,actionAt);action(state,ship,actionAt);if(work)work.ms+=performance.now()-actionStarted;
+      fleetActions++;m.scheduledEvents++;if(detail(state,ship)!=='detailed')m.distantUpdates++;
+    }
     while(rt.heap.length&&rt.heap[0].at<=at&&m.scheduledEvents<life.config.eventBudget&&popped++<life.config.eventBudget*4){
       if(work&&work.ms>=2)break;
       if(window.nativeSimulationFrame?.take&&!window.nativeSimulationFrame.take(state,'civilianHeapPops',life.config.eventBudget*4))break;
@@ -1684,8 +1772,9 @@
   }
   function reroute(state,ship,leg){
     initialize(state);if(!ship.localLeg||ship.journey||!(ship.task?.status==='active'||ship.dockingMove)||leg.valid===false)return false;
-    ship.localLeg=leg;schedule(state,ship,leg.startedAt+leg.duration);return true;
+    const due=leg.startedAt+leg.duration,following=ship.playerOwned&&ship.fleetOrder?.mode==='follow';
+    ship.localLeg=leg;schedule(state,ship,following?Math.min(due,ship.nextActionAt??Infinity,now(state)+.25):due);return true;
   }
   window.nativeNpcLives={buyPlayerFreightPermit,playerFreightQuote,loadPlayerFreight,deliverPlayerFreight,initialize,prepare,advance,interactive(state,enabled=true){initialize(state);runtime.get(state).interactive=!!enabled;},descriptors,find,members,mobile,controlled,mining,observeMotion,observeCourse,activity(state){const value=state?.civilianTraffic?.life?.activity;return value?{...value,current:value.current?{...value.current}:undefined,assigned:{...value.assigned},assignments:value.assignments.map(a=>({...a,point:{...a.point}})),timing:{...runtime.get(state)?.activityMetrics},course:runtime.get(state)?.activityFocus?{x:runtime.get(state).activityFocus.x,y:runtime.get(state).activityFocus.y,ux:runtime.get(state).activityFocus.ux,uy:runtime.get(state).activityFocus.uy,speed:runtime.get(state).activityFocus.speed,route:runtime.get(state).activityFocus.route?{...runtime.get(state).activityFocus.route}:null}:null}:null;},ready:state=>!!runtime.get(state)&&!runtime.get(state).initializing,revision:membershipRevision,invalidateMembership,transits,queryTransits,travelHeading,systems:state=>{initialize(state);return Array.from(runtime.get(state).bySystem.keys());},galaxyPosition,pose:localPose,detail,inspect,metrics,promoteJourney,resumeJourney,social,registerRole,configure,visit,startDelivery,startDemo,interrupt,seizeCargo,suspendCombat,respondToThreat,resumeWork,escapeRoute,market,exchange,refreshLocation,availableFunds,demand,mineralQuote,sellMineral,refineDeuranium,upgradeMinerals,reroute,startRescue,
-    scheduled:state=>{initialize(state);return runtime.get(state).heap.length;}};
+    followFrame,scheduled:state=>{initialize(state);return runtime.get(state).heap.length;}};
 })();

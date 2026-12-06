@@ -30,7 +30,7 @@
   }
   function fleet(state,at,systems=null,forecast=true){
     const area=window.nativeShipDetail?.region(state);
-    if(area)return window.nativeShipSystems.query(state,{...area,predictSeconds:forecast?6:0,categories:['player','tug','civilian','repair-drone','prometheus']}).bystanders.filter(s=>eligible(s.entity)).map(s=>({...s,at}));
+    if(area)return [...new Map(window.nativeShipDetail.areas(state).flatMap(a=>window.nativeShipSystems.query(state,{...a,predictSeconds:forecast?6:0,categories:['player','tug','civilian','repair-drone','prometheus']}).bystanders).filter(s=>eligible(s.entity)).map(s=>[key(s),{...s,at}])).values()];
     const actors=[],found=new Map();
     if((!systems||systems.has(state.system))&&eligible(state)&&!state.landed&&!window.vexedWarp?.active)actors.push({...window.nativeShipDefinitions.describe(state,state,{category:'player'}),at});
     if(!systems||systems.has(1))for(const ship of window.nativeSolEconomy?.mobile?.(state)||state.solEconomy?.freighters||[])if(eligible(ship)&&(ship.lifeLeg||ship.motionKick||ship.motionSpin||ship.speed>0)){const current=window.nativeShipSystems.resolve(state,'tug:'+ship.id,1);if(current)actors.push({...current,at});}
@@ -312,7 +312,7 @@
     if(ship.category==='player'||command.trafficHandled||command.hold||command.coast)return command;
     const reach=Math.max(200,Math.hypot(ship.vx,ship.vy)*6+motion().shipRadius(ship)+80);
     const ships=window.nativeShipSystems.query(state,{system:ship.system,minX:ship.x-reach,minY:ship.y-reach,maxX:ship.x+reach,maxY:ship.y+reach,predictSeconds:6,categories:['player','tug','civilian','repair-drone','prometheus']}).bystanders.filter(s=>eligible(s.entity));
-    if(profile.propulsion&&command.velocity){
+    if(command.velocity){
       const available=ships.filter(other=>!window.nativePrometheus?.ignoreContact(state,ship,other)),adjusted=motion().avoidVectorShips(ship,available,command,profile);
       const speed=Math.hypot(adjusted.velocity.x,adjusted.velocity.y),heading=speed>.01?Math.atan2(adjusted.velocity.y,adjusted.velocity.x):ship.heading;
       const intent={...adjusted,velocity:undefined,heading,speed,goal:adjusted.navigationGoal},steered=motion().avoidBodies(ship,intent,profile);
@@ -351,7 +351,7 @@
     const rt=runtime(state),at=time(state),area=window.nativeShipDetail?.region(state),systems=area?null:dueSystems(state,rt,at,'contacts'),offscreen=!area&&(systems?systems.size>0:at-rt.offscreenAt>=.2-1e-8);
     const player=state.system===1?window.vexedSolFlight?.shipPosition(state)||state:state,radius=window.nativeShipDetail?.radius(state)||6500;
     const localBounds=area||{minX:player.x-radius,minY:player.y-radius,maxX:player.x+radius,maxY:player.y+radius};
-    const active=window.nativeShipSystems.query(state,{...localBounds,categories:['player','tug','civilian','repair-drone','prometheus']}).bystanders.filter(s=>eligible(s.entity)).map(s=>s.entity.localLeg||s.entity.lifeLeg?descriptor(state,s.entity,s.category,at,s):{...s});
+    const active=[...new Map((window.nativeShipDetail?.areas(state)||[{system:state.system,...localBounds}]).flatMap(a=>window.nativeShipSystems.query(state,{...a,categories:['player','tug','civilian','repair-drone','prometheus']}).bystanders).filter(s=>eligible(s.entity)).map(s=>[key(s),s.entity.localLeg||s.entity.lifeLeg?descriptor(state,s.entity,s.category,at,s):{...s}])).values()];
     const activeIds=new Set(active.map(key));
     for(const entity of window.nativeNpcLives?.mobile?.(state,state.system)||[])if(!entity.localLeg&&(entity.motionKick||entity.motionSpin||entity.speed>0)){
       if(area&&!window.nativeShipDetail.contains(state,entity,entity.system))continue;

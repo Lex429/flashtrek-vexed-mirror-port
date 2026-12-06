@@ -8,7 +8,7 @@
   let touchDrag=null,suppressClickUntil=0,mouseDragging=false;
   let bridge=null,previousFocus=null,inventoryPage=0,view='loadout',rightPage='inventory',deliveryNote='',filter='all';
   let prometheusTab='combined';
-  let fleetSystem=null,fleetNote='';
+  let fleetSystem=null,fleetNote='',fleetShipId=null;
   const sectionContext=state=>window.nativePrometheusLoadouts?.supported(state)?window.nativePrometheusLoadouts.context(state,prometheusTab):null;
   const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const qty=value=>Math.max(0,Number(value)||0);
@@ -100,6 +100,7 @@
     return `<${tag} class="inventory-collectable-slot${record?' is-collected':' is-missing'}" data-collectable-slot="${number}" data-collected="${!!record}" data-clue-available="${!!clueAvailable}" ${control} aria-label="${safe(label)}" ${record?`title="${safe(record.description||record.name)}"`:''}><span class="inventory-collectable-number" aria-hidden="true">${String(number).padStart(2,'0')}</span>${record?`<span class="inventory-collectable-check" aria-hidden="true">✓</span><span class="inventory-collectable-art"><img src="${safe(record.icon||'assets/ui/collectables.svg')}" alt=""></span><strong class="inventory-collectable-name">${safe(record.name)}</strong><small>${inspect?'VIEW RECORD':'COLLECTED'}</small>`:`<span class="inventory-collectable-question" aria-hidden="true">?</span><strong class="inventory-collectable-name">Undiscovered</strong><small>${clueAvailable?'READ CLUE':'CLUE LOCKED'}</small>`}</${tag}>`;
   }
   function fleetMarkup(state,fleet){
+    if(window.nativeFleetCommandView)return window.nativeFleetCommandView.markup(state);
     const systems=window.VexedMirrorWorld.systems.filter(system=>system.charted);
     if(!systems.some(system=>system.id===fleetSystem))fleetSystem=systems.find(system=>system.id===state.system)?.id??systems[0]?.id;
     const systemName=id=>Number(id)===1?'Sol':window.VexedMirrorWorld.systems.find(system=>system.id===Number(id))?.name||'Unknown system';
@@ -116,6 +117,8 @@
   }
   function render(){
     if(root.hidden||!bridge)return;
+    if(fleetShipId!==null){window.nativeFleetInventoryView.render(root,bridge.getState(),fleetShipId,{save:bridge.save,render,close,back(){fleetShipId=null;delete root.dataset.fleetInventory;rightPage='fleet';render();}});return;}
+    delete root.dataset.fleetInventory;
     const focused=document.activeElement,focusKey=focused&&root.contains(focused)?focused.dataset.focusKey:null;
     const fleetScroll=root.querySelector('.inventory-fleet-page')?.scrollTop||0;
     const state=bridge.getState(),equipment=window.nativeShipEquipment,context=sectionContext(state),eq=context?.eq||equipment.ensure(state),subject=context?.subject||state,ship=context?.ship||shipFor(state);
@@ -179,7 +182,7 @@
     root.dataset.details=equipmentSelection&&root.dataset.dragging!=='true'&&(innerWidth<=760||innerHeight<=650)?'overlay':'inline';
     root.style.setProperty('--inventory-columns',gridColumns);root.style.setProperty('--inventory-rows',gridRows);
     root.innerHTML=`<div class="inventory-panel">
-      <header class="inventory-header"><div class="inventory-heading"><span class="inventory-kicker">VESSEL MANAGEMENT <b>/</b> INVENTORY</span><h2>${safe(state.shipName||ship.name)}</h2><p class="inventory-ship-caption">${safe(ship.name)}<span class="inventory-location">${safe(systemName)}</span></p></div><div class="inventory-standing ${standing<0?'negative':standing>=100?'allied':'neutral'}"><div class="inventory-standing-label"><span>LOCAL STANDING · ${standingStatus}</span><strong>${standingDisplay}</strong></div><div class="inventory-standing-track" role="meter" aria-label="Standing in ${safe(systemName)}" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${Math.max(-100,Math.min(100,standing))}" aria-valuetext="${standingDisplay} ${standingStatus}"><i class="inventory-standing-negative" style="width:${negativeFill}%"></i><i class="inventory-standing-positive" style="width:${positiveFill}%"></i><b class="inventory-standing-zero"></b></div></div><div class="inventory-resources" aria-label="Ship resources"><div class="inventory-resource inventory-money" aria-label="Latinum: ${fmt(state.latinum)}"><img src="${itemIcons.latinum}" alt=""><span><small>LATINUM</small><strong>${fmt(state.latinum)}</strong></span></div><div class="inventory-resource inventory-fuel" aria-label="Antimatter: ${fmt(state.antimatter)}"><img src="${itemIcons.antimatter}" alt=""><span><small>ANTIMATTER</small><strong>${fmt(state.antimatter)}</strong></span></div></div><button class="inventory-close" data-focus-key="close" type="button" aria-label="Close ship inventory">×<small>ESC</small></button></header>
+      <header class="inventory-header"><div class="inventory-heading"><span class="inventory-kicker">VESSEL MANAGEMENT <b>/</b> INVENTORY</span><h2>${rightPage==='fleet'?'Fleet command':safe(state.shipName||ship.name)}</h2><p class="inventory-ship-caption">${safe(ship.name)}<span class="inventory-location">${safe(systemName)}</span></p></div><div class="inventory-standing ${standing<0?'negative':standing>=100?'allied':'neutral'}"><div class="inventory-standing-label"><span>LOCAL STANDING · ${standingStatus}</span><strong>${standingDisplay}</strong></div><div class="inventory-standing-track" role="meter" aria-label="Standing in ${safe(systemName)}" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${Math.max(-100,Math.min(100,standing))}" aria-valuetext="${standingDisplay} ${standingStatus}"><i class="inventory-standing-negative" style="width:${negativeFill}%"></i><i class="inventory-standing-positive" style="width:${positiveFill}%"></i><b class="inventory-standing-zero"></b></div></div><div class="inventory-resources" aria-label="Ship resources"><div class="inventory-resource inventory-money" aria-label="Latinum: ${fmt(state.latinum)}"><img src="${itemIcons.latinum}" alt=""><span><small>LATINUM</small><strong>${fmt(state.latinum)}</strong></span></div><div class="inventory-resource inventory-fuel" aria-label="Antimatter: ${fmt(state.antimatter)}"><img src="${itemIcons.antimatter}" alt=""><span><small>ANTIMATTER</small><strong>${fmt(state.antimatter)}</strong></span></div></div><button class="inventory-close" data-focus-key="close" type="button" aria-label="Close ship inventory">×<small>ESC</small></button></header>
       <nav class="inventory-view-tabs" aria-label="Inventory pages"><button type="button" data-focus-key="view-loadout" data-inventory-view="loadout" aria-pressed="${view==='loadout'}">Ship & loadout</button><button type="button" data-focus-key="view-cargo" data-inventory-view="cargo" aria-pressed="${view==='cargo'}">Cargo & deliveries</button></nav>
       <div class="inventory-body">
         <section class="inventory-loadout" aria-label="Ship equipment"><div class="inventory-section-title"><span><b>01</b> SHIP LOADOUT</span><strong>${fittedCount} / ${totalSlots} bays fitted</strong></div>
@@ -248,7 +251,7 @@
       if(result?.ok&&taking){equipmentSelection=null;equipmentNote='';prometheusTab=window.nativePrometheusLoadouts?.currentKey(bridge.getState())||'combined';}
       render();
     });
-    if(rightPage==='fleet')root.querySelector('.inventory-fleet-page').scrollTop=fleetScroll;
+    if(rightPage==='fleet'){root.querySelector('.inventory-fleet-page').scrollTop=fleetScroll;window.nativeFleetCommandView?.bind(root,{getState:bridge.getState,save:bridge.save,render,takeCommand:bridge.takeFleetCommand});}
     root.querySelectorAll('[data-delivery-action]').forEach(button=>button.onclick=()=>{const result=bridge.deliveryNavigation?.(Number(button.dataset.deliveryId),button.dataset.deliveryAction);if(result?.ok){close();document.getElementById('space')?.focus({preventScroll:true});return}deliveryNote=result?.error||'Unable to plot this delivery.';render()});
     root.querySelectorAll('[data-inventory-page]').forEach(button=>button.onclick=()=>{if(button.dataset.inventoryPage==='add'){inventoryPageFloor=inventoryPages+1;inventoryPage=inventoryPages;}else inventoryPage+=button.dataset.inventoryPage==='next'?1:-1;render()});
     root.querySelectorAll('[data-inventory-filter]').forEach(button=>button.onclick=()=>{filter=button.dataset.inventoryFilter;inventoryPage=0;render()});
@@ -261,7 +264,7 @@
     });
     fitLayout();
     if(focusKey){const target=[...root.querySelectorAll('[data-focus-key]')].find(node=>node.dataset.focusKey===focusKey);(target&&!target.disabled&&getComputedStyle(target).visibility!=='hidden'?target:root.dataset.details==='overlay'?root.querySelector('.inventory-inspector select,.inventory-inspector button'):root.querySelector('.inventory-close')).focus({preventScroll:true});}
-    preview(subject,ship);
+    if(rightPage==='fleet')window.nativeOutfittingView.stopPreview(root);else preview(subject,ship);
   }
   root.addEventListener('pointerdown',event=>{
     if(event.pointerType==='mouse')return;
@@ -294,10 +297,10 @@
     if(!cancelled&&target)transfer(drag.from,locationFor(target));else render();
   };
   root.addEventListener('pointerup',event=>endTouch(event));root.addEventListener('pointercancel',event=>endTouch(event,true));
-  root.addEventListener('wheel',event=>{if(!event.target.closest('.inventory-fleet-page'))event.preventDefault();},{passive:false});
-  root.addEventListener('keydown',event=>{if(event.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),select:not(:disabled)')].filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.target.matches('select')&&event.code==='KeyI')event.stopPropagation();});
-  function open(options={}){if(!bridge?.getState?.()||!root.hidden)return;previousFocus=document.activeElement;equipmentSelection=null;equipmentNote='';inventoryPage=0;inventoryPageFloor=1;bayPage=0;deliveryPage=0;collectablePage=0;rightPage=['fleet','collectables','deliveries'].includes(options?.page)?options.page:'inventory';view=rightPage==='inventory'?'loadout':'cargo';deliveryNote='';fleetNote='';filter='all';if(window.nativePrometheusLoadouts?.supported(bridge.getState())){window.nativePrometheusLoadouts.initialize(bridge.getState());prometheusTab=window.nativePrometheusLoadouts.currentKey(bridge.getState());}root.hidden=false;dispatchEvent(new CustomEvent('native-inventorychange',{detail:{active:true,at:performance.now()}}));render();root.querySelector('.inventory-close')?.focus({preventScroll:true});}
-  function close(){if(root.hidden)return;root.hidden=true;dispatchEvent(new CustomEvent('native-inventorychange',{detail:{active:false,at:performance.now()}}));window.nativeOutfittingView.stopPreview(root);if(touchDrag)clearTimeout(touchDrag.timer);touchDrag=null;root.innerHTML='';equipmentSelection=null;previousFocus?.focus?.({preventScroll:true});}
+  root.addEventListener('wheel',event=>{event.preventDefault();},{passive:false});
+  root.addEventListener('keydown',event=>{if(event.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),select:not(:disabled)')].filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.target.matches('input,textarea,select')&&!['Escape','Tab'].includes(event.key))event.stopPropagation();});
+  function open(options={}){if(!bridge?.getState?.()||!root.hidden)return;previousFocus=document.activeElement;equipmentSelection=null;equipmentNote='';inventoryPage=0;inventoryPageFloor=1;bayPage=0;deliveryPage=0;collectablePage=0;fleetShipId=null;rightPage=['fleet','collectables','deliveries'].includes(options?.page)?options.page:'inventory';view=rightPage==='inventory'?'loadout':'cargo';deliveryNote='';fleetNote='';filter='all';if(window.nativePrometheusLoadouts?.supported(bridge.getState())){window.nativePrometheusLoadouts.initialize(bridge.getState());prometheusTab=window.nativePrometheusLoadouts.currentKey(bridge.getState());}root.hidden=false;dispatchEvent(new CustomEvent('native-inventorychange',{detail:{active:true,at:performance.now()}}));render();root.querySelector('.inventory-close')?.focus({preventScroll:true});}
+  function close(){if(root.hidden)return;window.nativeFleetInventoryView?.stop(root);fleetShipId=null;delete root.dataset.fleetInventory;root.hidden=true;dispatchEvent(new CustomEvent('native-inventorychange',{detail:{active:false,at:performance.now()}}));window.nativeOutfittingView.stopPreview(root);if(touchDrag)clearTimeout(touchDrag.timer);touchDrag=null;root.innerHTML='';equipmentSelection=null;previousFocus?.focus?.({preventScroll:true});}
   addEventListener('resize',()=>{if(!root.hidden)render();});
-  window.nativeShipInventory={attach(value){bridge=value;window.nativeEquipmentPanel.attachActions(value);},open,close,refresh:render,get active(){return !root.hidden}};
+  window.nativeShipInventory={inspectFleet(id){fleetShipId=String(id);render();},attach(value){bridge=value;window.nativeEquipmentPanel.attachActions(value);},open,close,refresh:render,get active(){return !root.hidden}};
 })();

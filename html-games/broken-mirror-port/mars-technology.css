@@ -1,0 +1,195 @@
+/* Compact Mars progression: one system per row, details for the selected tier. */
+#shipyard-services .mars-tech-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex:none}
+#shipyard-services .mars-tech-eyebrow{font-size:8px;letter-spacing:1.8px;color:#7aabb3}
+#shipyard-services .mars-tech-toolbar h2{margin:0;font-size:19px;color:#e1efee;font-weight:600}
+#shipyard-services .mars-tech-view{display:flex;gap:3px;padding:2px;border:1px solid #45636b70;border-radius:4px;background:#081820}
+#shipyard-services .mars-tech-view button{padding:6px 9px;font-size:10px;border:0;background:transparent;color:#8ba7b3;white-space:normal}
+#shipyard-services .mars-tech-view button[aria-pressed=true]{color:#e5ffff;background:#244b53;box-shadow:inset 0 -1px #8ce4d6}
+#shipyard-services .mars-technology .mars-tech-eyebrow{display:none}
+#shipyard-services[data-upgrade-mode=tree] .yard-workspace[data-layout=technology]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+#shipyard-services[data-upgrade-mode=tree] .yard-workspace[data-layout=full]{grid-template-columns:minmax(265px,.75fr) minmax(0,2fr)}
+#shipyard-services[data-upgrade-mode=tree] .yard-vessel.mars-tech-summary{display:grid;grid-template-columns:42px minmax(80px,1fr) minmax(220px,1.5fr) auto;align-items:center;gap:12px;min-height:0;padding:8px 16px;border-right:0;border-bottom:1px solid #34515d77;overflow:visible;background:#10212a}
+#shipyard-services .mars-tech-summary .inventory-ship{position:relative;display:block;width:42px;height:42px;min-height:0;min-width:0;overflow:hidden;background:none;border:0}
+#shipyard-services .mars-tech-summary .inventory-ship canvas{position:absolute;inset:0;width:100%;height:100%;filter:none}
+#shipyard-services .mars-tech-vessel-name{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#shipyard-services .mars-tech-vessel-name strong{font-size:13px;color:#c8e0e4}
+#shipyard-services .mars-tech-vessel-name small{font-size:9px;color:#799eac}
+#shipyard-services .mars-tech-summary .yard-build-stats{margin:0;padding:0;border:0;gap:10px;min-height:0}
+#shipyard-services[data-screen="mars-services"][data-service-tab="upgrades"] .mars-tech-summary .yard-build-stats{position:static;top:auto;right:auto;width:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:0;border:0}
+#shipyard-services[data-screen="mars-services"][data-service-tab="upgrades"] .mars-tech-summary .yard-build-stats>[data-ship-stat]{display:block}
+#shipyard-services .mars-tech-summary .yard-build-stats>span{min-width:0}
+#shipyard-services .mars-tech-summary .yard-build-stats small{font-size:7px}
+#shipyard-services .mars-tech-summary .yard-build-stats strong{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:13px;line-height:1.25}
+#shipyard-services .mars-tech-summary .yard-build-stats i{font-size:11px}
+#shipyard-services [data-tech-equipment]{padding:7px 10px;font-size:10px;background:#162e38;border-color:#47616c}
+#shipyard-services[data-upgrade-mode=tree] .yard-catalog{padding:12px 16px!important;overflow:auto!important;container-type:inline-size}
+#shipyard-services .mars-technology{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
+#shipyard-services .mars-technology *{box-sizing:border-box}
+#shipyard-services .mars-tech-filters{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:9px;border-bottom:1px solid #4c7d783d}
+#shipyard-services .mars-tech-filters button{padding:5px 9px;border-color:#46616b65;background:#10252e;color:#92b1bc;font-size:10px;line-height:1.3;white-space:normal}
+#shipyard-services .mars-tech-filters button[aria-pressed=true]{border-color:#8ee5d488;background:#1d4448;color:#c1fff2}
+#shipyard-services .mars-tech-legend{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:8px 0;font-size:8px;color:#8da7b4}
+#shipyard-services .mars-tech-legend>span::before{content:'';display:inline-block;width:4px;height:4px;margin-right:5px;transform:rotate(45deg);background:#53636c}
+#shipyard-services .mars-tech-legend>[data-state=installed]::before{background:#93e2ac}
+#shipyard-services .mars-tech-legend>[data-state=available]::before{background:#8bded9}
+#shipyard-services .mars-tech-workspace{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;flex:1;min-height:0}
+#shipyard-services .mars-tech-map{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 8px 4px 0;scrollbar-width:thin;scrollbar-color:#5b8b8c #0a1a23}
+#shipyard-services .mars-tech-branches{display:flex;flex-direction:column;min-width:0}
+#shipyard-services .mars-tech-branch{display:grid;grid-template-columns:minmax(135px,.8fr) minmax(0,2fr);align-items:center;gap:12px;min-width:0;min-height:44px;padding:3px;border-bottom:1px solid #46636c26}
+#shipyard-services .mars-tech-branch-title{display:grid;grid-template-columns:19px minmax(0,1fr) auto;align-items:center;gap:7px;min-width:0}
+#shipyard-services .mars-tech-branch-title>span{display:grid;place-items:center;color:#83b6c0}
+#shipyard-services .mars-tech-branch-title svg,#shipyard-services .mars-tech-branch-title img{width:18px;height:18px;object-fit:contain}
+#shipyard-services .mars-tech-branch-title h3{margin:0;color:#aec7ce;font-size:11px;font-weight:500;overflow-wrap:anywhere;line-height:1.3}
+#shipyard-services .mars-tech-branch-title>small{font-size:8px;color:#648c98}
+#shipyard-services .mars-tech-branch ol{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;min-width:0}
+#shipyard-services .mars-tech-branch li{position:relative;min-width:0}
+#shipyard-services .mars-tech-branch li+li::before{content:'';position:absolute;left:-18px;top:50%;width:18px;height:1px;background:#385965}
+#shipyard-services .mars-tech-branch li+li::after{content:'';position:absolute;width:4px;height:4px;left:-11px;top:calc(50% - 2px);transform:rotate(45deg);border:1px solid #4e747d;background:#0c2029}
+#shipyard-services .mars-tech-branch li[data-state=installed]::before,#shipyard-services .mars-tech-branch li[data-state=available]::before{background:#73b7a5}
+#shipyard-services button.mars-tech-node{display:grid;gap:2px;width:100%;min-height:36px;padding:5px 9px;text-align:left;white-space:normal;border:1px solid #3b65736b;border-radius:3px;background:#102833;color:#b3d4db;transition:border-color .18s,background .18s}
+#shipyard-services button.mars-tech-node:hover{border-color:#9ad3c6;background:#193a43}
+#shipyard-services .mars-tech-node[aria-pressed=true]{border-color:#d8c290;box-shadow:inset 2px 0 #d8c290;background:#203740}
+#shipyard-services .mars-tech-node[data-state=installed]{border-color:#649c7f70;background:#142f2d}
+#shipyard-services .mars-tech-node[data-state=locked]{border-color:#3c515d66;background:#111f29;color:#7d94a1}
+#shipyard-services .mars-tech-node-heading{display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:10px;line-height:1.25}
+#shipyard-services .mars-tech-node-heading strong{font-weight:500}
+#shipyard-services .mars-tech-node-heading i{font-style:normal;color:#93c9cf;font-size:10px}
+#shipyard-services .mars-tech-node[data-state=installed] i{color:#a5d6b4}
+#shipyard-services .mars-tech-node-status{font-size:7px;line-height:1.3;color:#81b3ba}
+#shipyard-services .mars-tech-node[data-state=installed] .mars-tech-node-status{color:#95bda3}
+#shipyard-services .mars-tech-node[data-state=locked] .mars-tech-node-status{color:#667e8c}
+/* The selected upgrade is a single fixed card; only the progression board scrolls. */
+#shipyard-services[data-screen="mars-services"][data-service-tab="upgrades"][data-upgrade-mode="tree"] main{container-type:size;container-name:mars-tech-host}
+#shipyard-services[data-screen="mars-services"][data-service-tab="upgrades"][data-upgrade-mode="tree"] .yard-catalog{overflow:hidden!important}
+#shipyard-services .mars-tech-workspace{grid-template-columns:minmax(0,1fr) 300px;gap:18px;overflow:hidden}
+#shipyard-services .mars-tech-branch:has(.mars-tech-node[aria-pressed=true]){background:linear-gradient(90deg,#d6b87b0c,transparent)}
+#shipyard-services .mars-tech-branch:has(.mars-tech-node[aria-pressed=true]) h3{color:#edf4ef}
+#shipyard-services .mars-tech-node[aria-pressed=true]{border-color:#f0d399;box-shadow:inset 3px 0 #f0d399,0 0 12px #d6b87b12;background:#2a3d43;color:#fff1d4}
+#shipyard-services .mars-tech-node[aria-pressed=true] strong{font-weight:650}
+#shipyard-services .mars-tech-node[aria-pressed=true] .mars-tech-node-status{color:#d2d8c6}
+#shipyard-services .mars-tech-detail{display:flex;min-width:0;min-height:0;padding:0;border:0;background:none;overflow:hidden;container-type:size;container-name:mars-tech-card-area}
+#shipyard-services .mars-tech-card{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:9px;width:100%;height:100%;min-width:0;min-height:0;padding:10px;border:1px solid #5b92947a;border-radius:5px;overflow:hidden;background:radial-gradient(ellipse at top left,#376e7145,transparent 65%),linear-gradient(150deg,#16313d,#0b1d29);box-shadow:0 8px 24px #0003}
+#shipyard-services .mars-tech-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#88d8da,#e3bf82,transparent)}
+#shipyard-services .mars-tech-card[data-tech-status=installed]::before{background:linear-gradient(90deg,#9ad7b0,transparent)}
+#shipyard-services .mars-tech-card[data-tech-status=locked]::before{background:linear-gradient(90deg,#748c9c,transparent)}
+#shipyard-services button.mars-tech-back{display:none;align-self:flex-start;padding:2px 0;border:0;background:none;color:#a9d9df;font-size:11px;line-height:20px}
+#shipyard-services .mars-tech-card-heading{display:grid;grid-template-columns:44px minmax(0,1fr) 28px;gap:10px;align-items:center;flex:none;min-width:0}
+#shipyard-services .mars-tech-card-art{display:grid;place-items:center;width:44px;height:44px;color:#afd9d3;background:radial-gradient(ellipse,#83d6cf20,transparent 70%)}
+#shipyard-services .mars-tech-card-art svg,#shipyard-services .mars-tech-card-art img{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 0 7px #83d6cf30)}
+#shipyard-services .mars-tech-card-heading small{display:block;margin-bottom:4px;font-size:8px;letter-spacing:1.2px;text-transform:uppercase;color:#d1bd91}
+#shipyard-services .mars-tech-card-heading h2{margin:0;font-size:17px;font-weight:650;line-height:1.15;color:#e3f0ef;overflow-wrap:anywhere}
+#shipyard-services button.mars-tech-info-button{display:grid;place-items:center;align-self:start;width:28px;height:28px;min-width:0;padding:0;border:1px solid #7ea4af55;border-radius:50%;background:#102934;color:#a6c6d2;font:italic 600 15px Georgia,serif}
+#shipyard-services .mars-tech-stages{display:flex;gap:3px;margin-top:6px;height:3px}
+#shipyard-services .mars-tech-stages .mars-tier-bar{display:block;flex:none;width:20px;height:3px;border:0;background:#3b545f}
+#shipyard-services .mars-tech-stages .mars-tier-bar.installed{background:#9ed7ad;box-shadow:0 0 5px #9ed7ad35}
+#shipyard-services .mars-tech-benefit{flex:none;display:grid;gap:4px;padding:7px 0;border-block:1px solid #7199a333}
+#shipyard-services .mars-tech-benefit>span{font-size:10px;color:#90b0bf}
+#shipyard-services .mars-tech-benefit>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;font-variant-numeric:tabular-nums}
+#shipyard-services .mars-tech-benefit b{font-size:22px;font-weight:500;color:#89a7b8}
+#shipyard-services .mars-tech-benefit i{font-size:17px;font-style:normal;color:#a6c8ce}
+#shipyard-services .mars-tech-benefit strong{font-size:27px;font-weight:650;color:#c5eed4}
+#shipyard-services .mars-tech-benefit small{font-size:11px;color:#a6c5cc}
+#shipyard-services .mars-tech-benefit em{margin-left:auto;font-size:10px;font-style:normal;color:#bdd8bf}
+#shipyard-services .mars-tech-costs{flex:none;width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#shipyard-services .mars-tech-costs thead th{height:20px;padding:0 0 5px;text-align:right;font-size:8px;letter-spacing:.5px;text-transform:uppercase;color:#7c9ead;font-weight:500}
+#shipyard-services .mars-tech-costs thead th:first-child{width:44%;text-align:left}
+#shipyard-services .mars-tech-costs thead th:nth-child(2){width:25%}
+#shipyard-services .mars-tech-costs tbody th{position:relative;height:26px;padding:3px 3px 3px 23px;text-align:left;font-size:11px;font-weight:400;line-height:1.25;color:#b6cdd5;border-bottom:1px solid #56778626;overflow-wrap:anywhere}
+#shipyard-services .mars-tech-costs .outfit-mineral-icon{position:absolute;left:0;top:50%;transform:translateY(-50%);width:16px;height:16px}
+#shipyard-services .mars-tech-costs td{height:26px;padding:3px 0;text-align:right;font-size:12px;font-weight:550;white-space:nowrap;color:#e4d2ae;border-bottom:1px solid #56778626}
+#shipyard-services .mars-tech-costs td:last-child{color:#bce1ca}
+#shipyard-services .mars-tech-costs td:last-child>span{display:inline-block;min-width:10px;margin-left:3px;font-size:9px;color:#92c4a5}
+#shipyard-services .mars-tech-costs .short td:last-child,#shipyard-services .mars-tech-costs .short td:last-child>span{color:#ffc688}
+#shipyard-services .mars-tech-completed{display:flex;align-items:center;gap:12px;flex:1;justify-content:center;color:#b5dfbf;font-size:14px}
+#shipyard-services .mars-tech-completed>span{font-size:28px}
+#shipyard-services .mars-tech-card-actions{display:flex;flex-direction:column;gap:8px;margin-top:auto;flex:none;min-width:0}
+#shipyard-services .mars-tech-card .mars-tech-prerequisite{margin:0;font-size:11px;line-height:1.4;color:#a8c4c7;overflow-wrap:anywhere}
+#shipyard-services .mars-tech-card [data-tech-message=shortage]{color:#f2c48f}
+#shipyard-services .mars-tech-card [data-tech-message=locked]{color:#bac6d0}
+#shipyard-services .mars-tech-position{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:9px;color:#829faa}
+#shipyard-services .mars-tech-position:empty{display:none}
+#shipyard-services .mars-tech-position button{padding:2px 0;border:0;border-bottom:1px dashed #8eb8bc66;border-radius:0;background:none;font-size:10px;color:#a5d1cf;white-space:normal}
+#shipyard-services .mars-tech-card .mars-shop-buy{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;min-height:36px;padding:9px 12px;border-color:#d0b480;background:linear-gradient(#e1c18c,#bd995f);color:#142632;font-size:12px;font-weight:650;line-height:1.2;white-space:normal;box-shadow:inset 0 1px #ffe7bb55}
+#shipyard-services .mars-tech-card .mars-shop-buy:disabled{opacity:1;cursor:default;border-color:#4e6978;background:#1b3442;color:#8da6b2;box-shadow:none}
+#shipyard-services .mars-tech-information{position:absolute;z-index:3;inset:8px;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #799eac88;border-radius:4px;background:#102834;box-shadow:0 0 18px #0008}
+#shipyard-services .mars-tech-information h3{margin:0;font-size:16px;color:#dceceb}
+#shipyard-services .mars-tech-information p{margin:0;font-size:12px;line-height:1.5;color:#abc5d0;overflow-wrap:anywhere}
+#shipyard-services .mars-tech-information button{font-size:11px;white-space:normal}
+#shipyard-services .mars-tech-information button:last-child{margin-top:auto}
+#shipyard-services .mars-tech-help{flex:none;font-size:8px;color:#718e9b;margin:8px 0 0!important}
+/* Narrow or short stages use an explicit board/detail transition. */
+@container mars-tech-host (max-width:880px) or (max-height:520px){
+ #shipyard-services .mars-tech-workspace{grid-template-columns:minmax(0,1fr);gap:0}
+ #shipyard-services .mars-tech-detail{display:none}
+ #shipyard-services .mars-technology[data-tech-focus=detail] .mars-tech-detail{display:flex;justify-content:center}
+ #shipyard-services .mars-technology[data-tech-focus=detail] .mars-tech-card{max-width:520px}
+ #shipyard-services .mars-technology[data-tech-focus=detail] .mars-tech-back{display:block}
+ #shipyard-services .mars-technology[data-tech-focus=detail] :is(.mars-tech-toolbar,.mars-tech-filters,.mars-tech-legend,.mars-tech-map,.mars-tech-help){display:none}
+ #shipyard-services .yard-workspace[data-layout=technology]:has(.mars-technology[data-tech-focus=detail]) .mars-tech-summary{display:none}
+ #shipyard-services .yard-workspace[data-layout=technology]:has(.mars-technology[data-tech-focus=detail]) .yard-catalog{grid-row:1/-1}
+ #shipyard-services .yard-workspace[data-layout=full]:has(.mars-technology[data-tech-placing=true]){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ #shipyard-services .yard-workspace[data-layout=full]:has(.mars-technology[data-tech-mount-chosen=false]) .yard-catalog{display:none}
+ #shipyard-services .yard-workspace[data-layout=full]:has(.mars-technology[data-tech-mount-chosen=true]) .yard-vessel{display:none}
+ #shipyard-services .yard-workspace[data-layout=full]:has(.mars-technology[data-tech-mount-chosen=true]) .yard-catalog{grid-row:1/-1}
+
+}
+@container mars-tech-host (max-width:500px){
+ #shipyard-services .mars-tech-branch{grid-template-columns:minmax(0,1fr);gap:5px;padding:7px 2px}
+ #shipyard-services .mars-tech-branch-title{grid-template-columns:16px minmax(0,1fr) auto}
+ #shipyard-services .mars-tech-branch-title h3{font-size:10px}
+ #shipyard-services .mars-tech-branch-title svg,#shipyard-services .mars-tech-branch-title img{width:14px;height:14px}
+ #shipyard-services .mars-tech-branch ol{gap:14px}
+ #shipyard-services .mars-tech-branch li+li::before{left:-14px;width:14px}
+ #shipyard-services .mars-tech-branch li+li::after{left:-9px}
+ #shipyard-services button.mars-tech-node{padding:5px 7px}
+}
+@container mars-tech-card-area (max-height:410px){
+ #shipyard-services .mars-tech-card{gap:7px;padding:10px}
+ #shipyard-services .mars-tech-card-heading{grid-template-columns:34px minmax(0,1fr) 25px;gap:8px}
+ #shipyard-services .mars-tech-card-art,#shipyard-services .mars-tech-card-art img,#shipyard-services .mars-tech-card-art svg{width:32px;height:32px}
+ #shipyard-services .mars-tech-card-heading h2{font-size:15px}
+ #shipyard-services .mars-tech-card-heading small{margin-bottom:2px;font-size:7px}
+ #shipyard-services .mars-tech-stages{margin-top:4px}
+ #shipyard-services .mars-tech-benefit{gap:3px;padding:6px 0}
+ #shipyard-services .mars-tech-benefit strong{font-size:23px}
+ #shipyard-services .mars-tech-benefit b{font-size:20px}
+ #shipyard-services .mars-tech-costs tbody th,#shipyard-services .mars-tech-costs td{height:25px;padding-block:3px;font-size:11px}
+ #shipyard-services .mars-tech-card-actions{gap:5px}
+ #shipyard-services .mars-tech-card .mars-tech-prerequisite{font-size:10px}
+ #shipyard-services .mars-tech-card .mars-shop-buy{min-height:32px;padding-block:7px;font-size:11px}
+ #shipyard-services button.mars-tech-back{line-height:17px;font-size:10px}
+}
+@container mars-tech-card-area (max-height:360px){
+ #shipyard-services .mars-tech-card{gap:4px;padding:8px}
+ #shipyard-services .mars-tech-card-heading{grid-template-columns:28px minmax(0,1fr) 25px;gap:7px}
+ #shipyard-services .mars-tech-card-art,#shipyard-services .mars-tech-card-art img,#shipyard-services .mars-tech-card-art svg{width:26px;height:26px}
+ #shipyard-services .mars-tech-card-heading h2{font-size:14px}
+ #shipyard-services .mars-tech-stages{display:none}
+ #shipyard-services .mars-tech-benefit{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
+ #shipyard-services .mars-tech-benefit>div{gap:5px}
+ #shipyard-services .mars-tech-benefit strong{font-size:21px}
+ #shipyard-services .mars-tech-benefit b{font-size:18px}
+ #shipyard-services .mars-tech-benefit em{font-size:9px}
+ #shipyard-services .mars-tech-costs thead th{height:16px;padding-bottom:2px}
+ #shipyard-services .mars-tech-costs tbody th,#shipyard-services .mars-tech-costs td{height:20px;padding-block:1px}
+ #shipyard-services .mars-tech-card-actions{gap:4px}
+ #shipyard-services .mars-tech-card .mars-shop-buy{min-height:28px;padding-block:5px}
+ #shipyard-services button.mars-tech-back{line-height:15px}
+}
+@media(max-width:680px){
+ #shipyard-services[data-upgrade-mode=tree] .yard-workspace[data-layout=full]{grid-template-columns:1fr;grid-template-rows:minmax(155px,.65fr) minmax(0,1fr)}
+ #shipyard-services[data-upgrade-mode=tree] .yard-catalog{padding:10px!important}
+ #shipyard-services[data-upgrade-mode=tree] .yard-vessel.mars-tech-summary{grid-template-columns:32px minmax(0,1fr) auto;gap:5px 8px;padding:7px 12px}
+ #shipyard-services .mars-tech-summary .inventory-ship{width:32px;height:32px;min-height:0}
+ #shipyard-services .mars-tech-vessel-name strong{font-size:11px}
+ #shipyard-services .mars-tech-vessel-name small{font-size:8px}
+ #shipyard-services .mars-tech-summary .yard-build-stats{grid-column:1/-1;grid-row:2;margin-top:2px}
+ #shipyard-services [data-tech-equipment]{grid-column:3;grid-row:1;font-size:9px;padding:6px 8px}
+ #shipyard-services .mars-tech-toolbar{align-items:center;gap:8px}
+ #shipyard-services .mars-tech-toolbar h2{font-size:16px}
+ #shipyard-services .mars-tech-view{max-width:165px}
+ #shipyard-services .mars-tech-view button{padding:5px 6px;font-size:8px}
+ #shipyard-services .mars-tech-filters{gap:4px}
+ #shipyard-services .mars-tech-filters button{font-size:9px;padding:5px 7px}
+}
+@media(prefers-reduced-motion:reduce){#shipyard-services button.mars-tech-node{transition:none}}

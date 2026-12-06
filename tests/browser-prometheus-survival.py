@@ -32,7 +32,7 @@ with sync_playwright() as p:
       window.__survivalStep=(seconds,repairs=false)=>{const s=__survival,dt=repairs?.25:1/60;for(let i=0;i<Math.ceil(seconds/dt);i++){
        nativeSimulation.advance(s,dt);nativeShipSystems.move(s,s,'player',{brake:true,manualFlight:true},undefined,dt);nativePrometheus.advance(s,dt);if(repairs)nativeShipRepairs.advance(s,dt);nativeShipEffects.advance(s,dt);
       }};
-      window.__survivalKill=type=>{const s=__survival;if(nativePrometheus.typeFor(s)===type)return nativeCombatShots.onPlayerHit(s,s.hull+s.shields+1000,{kind:'beam',from:{x:s.x-200,y:s.y},sourceId:'test'});
+      window.__survivalKill=type=>{const s=__survival;if((nativePrometheus.typeFor(s)??s.prometheus?.assembly?.anchor)===type)return nativeCombatShots.onPlayerHit(s,s.hull+s.shields+1000,{kind:'beam',from:{x:s.x-200,y:s.y},sourceId:'test'});
        const e=s.prometheus.sections.find(e=>e.shipType===type);return nativeShipSystems.applyDamage(s,nativeShipDefinitions.describe(s,e,{category:'prometheus'}),e.hull+e.shields+1000,{kind:'beam',from:{x:e.x-200,y:e.y}});};
       window.__survivalImage=()=>{const s=__survival,c=document.createElement('canvas');c.width=700;c.height=900;const g=c.getContext('2d',{willReadFrequently:true});
        nativePrometheus.paintPlayer(g,s,nativeShipDefinitions.describe(s),{ship:s,cx:350,cy:450,zoom:4,appearance:{lights:false}});return c.toDataURL().split(',')[1];};

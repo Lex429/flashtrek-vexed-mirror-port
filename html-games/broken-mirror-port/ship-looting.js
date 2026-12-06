@@ -108,5 +108,25 @@
     const saved=commitStages(stages,commit);if(!saved.ok)return saved;
     const after=status(state,ref);return {ok:true,transfers:stages.map(receipt),remaining:after.items.length,full:after.free<=0};
   }
-  window.nativeShipLoot=Object.freeze({range,reference,resolve,status,take,takeAll});
+  function raid(state,raider,target,{commit}={}){
+    const victim=target?.entity;
+    if(!raider?.playerOwned||!victim||victim.playerOwned||victim.phase!=='disabled'||!(victim.hull>0)||victim.shields>0||raider.system!==victim.system)return {ok:false,error:'Board a disabled ship with its shields down.'};
+    if(Math.hypot(raider.x-target.x,raider.y-target.y)>range)return {ok:false,error:'Move closer to transport the cargo.'};
+    const before={cargo:raider.cargo?{...raider.cargo}:null,oreHold:raider.oreHold,stats:raider.fleetStats?{...raider.fleetStats}:null,latinum:state.latinum,credits:victim.credits},stages=[];
+    let free=Math.max(0,window.nativeShipDefinitions.forEntity(state,raider).cargo-window.nativeShipEquipment.cargoUsed(state,raider)),tons=0;
+    for(const field of ['cargo','oreHold']){
+      const source=field==='cargo'?victim.cargo:null,good=source?.good??0,available=field==='cargo'?qty(source?.tons):qty(victim.oreHold);
+      if(!available||!free||raider.cargo&&raider.cargo.good!==good)continue;
+      const amount=Math.min(available,free),result=window.nativeNpcLives.seizeCargo(state,victim,field,amount);if(!result.ok)continue;stages.push(result);
+      raider.cargo={...(source||{}),...(raider.cargo||{}),good,owner:raider.id,tons:qty(raider.cargo?.tons)+amount,toSystem:raider.operatingBase||1,toPort:(raider.operatingBase||1)===1?3:0,fromSystem:raider.system,fromPort:raider.port};
+      free-=amount;tons+=amount;
+    }
+    const credits=qty(victim.credits);victim.credits=0;state.latinum=qty(state.latinum)+credits;raider.fleetStats||={};raider.fleetStats.earnings=qty(raider.fleetStats.earnings)+credits;raider.fleetStats.raided=qty(raider.fleetStats.raided)+tons;
+    const rollback=()=>{for(const item of stages.reverse())item.undo();raider.cargo=before.cargo;if(before.oreHold===undefined)delete raider.oreHold;else raider.oreHold=before.oreHold;if(before.stats)raider.fleetStats=before.stats;else delete raider.fleetStats;state.latinum=before.latinum;victim.credits=before.credits;};
+    let written;try{written=commit?.()||{ok:true};}catch(error){written={ok:false,error:error.message};}
+    if(!written.ok){rollback();return {ok:false,error:written.error||'Unable to save the raid.'};}
+    window.nativeShipSystems.refreshShip(state,raider,'civilian');window.nativeShipSystems.refreshShip(state,victim,target.category);
+    return {ok:true,tons,credits};
+  }
+  window.nativeShipLoot=Object.freeze({range,reference,resolve,status,take,takeAll,raid});
 })();

@@ -40,7 +40,7 @@ test('active slow frames retain elapsed time while pause and hidden gates still 
 
 test('prepared tactical actors are reused for perception and avoidance while pose, fitting and state stay current',async()=>{
   const {window:w,state,ships}=await tacticalFixture(),[ship,target]=ships;
-  Object.assign(ship,{x:1000,y:0,heading:0,vx:0,vy:0});Object.assign(target,{x:1400,y:0,heading:Math.PI,vx:0,vy:0});
+  Object.assign(ship,{x:1000,y:0,heading:0,vx:60,vy:0,speed:60});Object.assign(target,{x:1400,y:0,heading:Math.PI,vx:0,vy:0});
   const beam=w.VexedMirrorWeapons.find(item=>item.damage>0&&w.nativeCombatShots.weaponVisual(item).kind==='beam');
   const torpedo=w.VexedMirrorWeapons.find(item=>item.damage>0&&w.nativeCombatShots.weaponVisual(item).kind==='torpedo');
   w.nativeWeaponLoadout.refit(state,[beam.id],{holder:ship});

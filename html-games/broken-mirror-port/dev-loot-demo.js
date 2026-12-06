@@ -5,12 +5,12 @@
     if(!state?.devMode||!value)return false;
     let ship=value.entity||value;
     if(ship.carrier)ship=window.nativeShipRepairs.resolve(state,ship.carrier);
-    return !!ship&&!!state.devLootDemo?.ships.some(row=>String(row.id)===String(ship.id)&&(row.generation||0)===(ship.lifeGeneration||0));
+    return !!ship&&!ship.playerOwned&&!!state.devLootDemo?.ships.some(row=>String(row.id)===String(ship.id)&&(row.generation||0)===(ship.lifeGeneration||0));
   }
   function neutralize(state){
     const demo=state.devLootDemo;if(!demo)return;
     for(const row of demo.ships){
-      const ship=window.nativeNpcLives.find(state,row.id);if(!ship||(ship.lifeGeneration||0)!==(row.generation||0))continue;
+      const ship=window.nativeNpcLives.find(state,row.id);if(!ship||ship.playerOwned||(ship.lifeGeneration||0)!==(row.generation||0))continue;
       Object.assign(ship,{ownerGovernmentId:0,faction:0,government:0,npcRole:'civilian',role:'freighter',scriptedDemo:true,devLootPractice:true});
       for(const key of ['factionAssignment','federationAssignment','factionResponse','retaliationId','retaliationTargetId','retaliationUntil'])delete ship[key];
       window.nativeShipSystems.refreshShip(state,ship,'civilian');
@@ -31,7 +31,7 @@
     lives.initialize(state);repairs.initialize(state);
     const excluded=new Set([state.devRepairDemo?.targetId,state.devRepairDemo?.medicalId]);
     const candidates=state.civilianTraffic.ships.filter(e=>{
-      if(e.system!==1||e.journey||e.hull<=0||['disabled','destroyed','warp','arriving'].includes(e.phase)||excluded.has(e.id))return false;
+      if(e.playerOwned||e.system!==1||e.journey||e.hull<=0||['disabled','destroyed','warp','arriving'].includes(e.phase)||excluded.has(e.id))return false;
       const d=definitions.forEntity(state,e,{category:'civilian'}),pose=definitions.describe(state,e,{category:'civilian'});
       return !d.capabilities.medical&&d.hull>=200&&d.cargo>=40&&Math.max(pose.dimensions.width,pose.dimensions.height)<=240&&
         !repairs.missionFor(state,repairs.ref('civilian',e))&&e.repairBay?.slots.length>0&&e.repairBay.slots.every(dot=>dot.phase==='stowed'&&dot.hull>0);

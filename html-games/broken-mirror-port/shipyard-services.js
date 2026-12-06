@@ -7,6 +7,7 @@
  const yard=s=>window.nativeMarsShipyard?.definitionFor(s);
  let bridge=null,tab='upgrades',note='',contact=false,previousFocus=null,profileData=null;
  let selection=null,placement=null,highlight=null,selectedItem=null,selectedBay=null;
+ let technologyScroll=0;
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=v=>Math.floor(Number(v)||0).toLocaleString();
  const state=()=>bridge?.getState();
@@ -86,7 +87,7 @@
   note=selection?'Choose the position on your ship. Buy & install when ready.':'';
   render();revealPlacement();root.querySelector(`[data-upgrade-card="${kind}"] .mars-shop-position`)?.focus({preventScroll:true});
  }
- function previewStats(kind){if(!root.hidden&&!root.dataset.upgradeInstalling&&root.dataset.screen==='mars-services'&&tab==='upgrades')window.nativeMarsUpgrades.previewStats(root,state(),kind);}
+ function previewStats(kind){if(window.nativeMarsTechnology?.mode==='tree'&&kind===window.nativeMarsTechnology.selected.kind)kind=window.nativeMarsTechnology.previewKind(state());if(!root.hidden&&!root.dataset.upgradeInstalling&&root.dataset.screen==='mars-services'&&tab==='upgrades')window.nativeMarsUpgrades.previewStats(root,state(),kind);}
  root.addEventListener('pointerover',event=>{const card=event.target.closest('[data-upgrade-card]');if(card)previewStats(card.dataset.upgradeCard);});
  root.addEventListener('pointerout',event=>{const card=event.target.closest('[data-upgrade-card]');if(card&&!card.contains(event.relatedTarget))previewStats(event.relatedTarget?.closest?.('[data-upgrade-card]')?.dataset.upgradeCard||document.activeElement?.closest('[data-upgrade-card]')?.dataset.upgradeCard||selection);});
  root.addEventListener('focusin',event=>{const card=event.target.closest('[data-upgrade-card]');if(card)previewStats(card.dataset.upgradeCard);});
@@ -114,15 +115,19 @@
   const simple=!contact&&y.id==='mars-earth-shipyard-01';
   const tabs=[['upgrades',simple?'Upgrades':'Ship Upgrades'],['weapons','Weapons'],['shields','Shields'],['materials','Materials'],['build',simple?'Equipment':'Current Build']];
   const scroll=root.querySelector('.yard-catalog')?.scrollTop||0;
+  const oldTree=root.querySelector('.mars-tech-map');if(oldTree?.getClientRects().length)technologyScroll=oldTree.scrollTop;
+  const treeScroll=technologyScroll;
   const mars=contact&&y.id==='mars-earth-shipyard-01';
   const content=mars?marsContact(s,p):contact?`<div class="yard-contact"><img src="../flashtrek-broken-mirror/showcase-assets/structures/280-game-lit.png" alt="${safe(y.name)}"><div><p class="yard-eyebrow">${safe(y.faction)} &middot; ${safe(y.location)}</p><h2>Bring your ship in.</h2><p>Upgrade your hull, fit compatible weapons and configure your deflectors.</p><p><strong>${safe(p?.berth)}</strong><br>${safe(p?.reason)}</p><button type="button" class="yard-primary" data-yard-action="dock">Request docking</button><p class="yard-muted">Your ship will approach beneath the station frame. Services unlock when the docking clamps engage.</p></div></div>`:window.nativeShipyardOutfitting.render(s,{tab,selection,placement,highlight,selectedItem,selectedBay,simple,equipmentUi:simple?equipmentUi:null});
   root.dataset.visual=String(!contact);
   root.dataset.screen=mars?'mars-contact':simple?'mars-services':'';
   root.dataset.serviceTab=tab;
+  root.dataset.upgradeMode=simple&&tab==='upgrades'?(window.nativeMarsTechnology?.mode||'list'):'';
   const account=mars?'':`<div class="yard-account">${v.material('latinum',s.latinum,{owned:true})}${v.material('dilithium',s.dilithium,{owned:true})}</div>`;
-  root.innerHTML=`<header><div><p class="yard-eyebrow">${safe(y.faction)} &middot; ${safe(y.location)}</p><h1>${safe(y.name)}</h1></div><div class="yard-header-actions"><button data-yard-action="lighting" aria-pressed="${window.nativeFlightLightingEnabled!==false}" title="Toggle flight and station lighting">Lights ${window.nativeFlightLightingEnabled===false?'off':'on'}</button><button data-yard-action="close" class="yard-close" aria-label="Close shipyard">&times;</button></div></header>${account}${contact?'':`<nav aria-label="Shipyard services">${tabs.map(([key,label])=>`<button data-yard-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav>`}<main>${content}</main><footer><p role="status" class="yard-note">${safe((simple&&equipmentUi.status)||note||(mars?s.shipName||ship.name:`${s.shipName||ship.name} \u00b7 ${contact?'Docking clearance available':dock(s)?.plan.berth||'Service berth'}`))}</p>${mars?'<span class="mars-dock-dismiss">ESC <small>CLOSE COMMS</small></span>':''}${contact?'':`<button data-yard-action="undock" class="yard-primary">Undock</button>`}</footer>`;
+  root.innerHTML=`<header><div><p class="yard-eyebrow">${safe(y.faction)} &middot; ${safe(y.location)}</p><h1>${safe(y.name)}</h1></div><div class="yard-header-actions"><button data-yard-action="lighting" aria-pressed="${window.nativeFlightLightingEnabled!==false}" title="Toggle flight and station lighting">Lights ${window.nativeFlightLightingEnabled===false?'off':'on'}</button><button data-yard-action="close" class="yard-close" aria-label="Close shipyard">&times;</button></div></header>${account}${contact?'':`<nav aria-label="Shipyard services">${tabs.map(([key,label])=>`<button data-yard-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav>`}<main>${content}</main><footer><p role="status" class="yard-note">${safe((simple&&equipmentUi.status)||note||(mars?s.shipName||ship.name:`${s.shipName||ship.name} \u00b7 ${contact?'Docking clearance available':dock(s)?.plan.berth||'Service berth'}`))}</p>${mars?'<span class="mars-dock-dismiss">ESC <small>CLOSE COMMS</small></span>':''}${selection&&simple&&tab==='upgrades'&&window.nativeMarsTechnology?.mode==='tree'?'<button data-yard-action="cancel-preview">Cancel position</button>':''}${contact?'':`<button data-yard-action="undock" class="yard-primary">Undock</button>`}</footer>`;
   const catalog=root.querySelector('.yard-catalog');
   if(catalog)catalog.scrollTop=scroll;
+  if(root.querySelector('.mars-tech-map'))root.querySelector('.mars-tech-map').scrollTop=treeScroll;
   if(!contact)v.preview(root,s,ship);else v.stopPreview(root);
   if(simple)equipmentUi.bind();
   window.nativeMarsUpgradeEffects?.sync(root);
@@ -131,8 +136,19 @@
  root.addEventListener('click',event=>{
   const button=event.target.closest('button')||(root.dataset.screen==='mars-services'?event.target.closest('[data-upgrade-card]')?.querySelector('.mars-card-select'):null);if(!button||button.disabled)return;
   const s=state(),r=refits();
+  if(root.dataset.screen==='mars-services'&&tab==='upgrades'){
+   const technology=window.nativeMarsTechnology?.act(button);
+   if(technology){
+    window.nativeMarsUpgradeEffects?.stop(root);if(!technology.retainPlacement){equipmentUi.clear();selection=placement=selectedItem=selectedBay=null;note='';}render();
+    const chosen=window.nativeMarsTechnology.selected;
+    const focus=technology.focus?root.querySelector(technology.focus):[...root.querySelectorAll('[data-tech-node]')].find(node=>node.dataset.techNode===chosen.kind&&Number(node.dataset.techTier)===chosen.tier);
+    focus?.focus({preventScroll:true});
+    if(technology.inspect){const back=root.querySelector('[data-tech-back]');if(back?.getClientRects().length)back.focus({preventScroll:true});previewStats(window.nativeMarsTechnology.previewKind(s));}
+    return;
+   }
+  }
   if(button.dataset.yardJump){const catalog=root.querySelector('.yard-catalog'),target=root.querySelector(`[data-upgrade-section="${button.dataset.yardJump}"]`);if(catalog){if(button.dataset.yardJump==='ship')catalog.scrollTop=0;else if(target)catalog.scrollTop+=target.getBoundingClientRect().top-catalog.getBoundingClientRect().top-12;}return;}
-  if(button.dataset.yardTab){tab=button.dataset.yardTab;selection=placement=selectedItem=selectedBay=null;if(root.dataset.screen==='mars-services'){equipmentUi.clear();highlight=null;}note='';render();root.querySelector(`[data-yard-tab="${tab}"]`)?.focus();return;}
+  if(button.dataset.yardTab||button.hasAttribute('data-tech-equipment')){tab=button.dataset.yardTab||'build';selection=placement=selectedItem=selectedBay=null;if(root.dataset.screen==='mars-services'){equipmentUi.clear();highlight=null;}note='';render();root.querySelector(`[data-yard-tab="${tab}"]`)?.focus();return;}
   if(button.hasAttribute('data-place-bay')&&selection){
    const pending=window.nativeShipyardOutfitting.draft(s,r.preview(s,selection),placement);
    if(!pending||pending.zone!==button.dataset.bayZone)return;
@@ -157,14 +173,14 @@
    window.nativeMarsUpgradeEffects?.stop(root);
    const receipt=window.nativeMarsUpgradeEffects?.capture(s,'equipment:'+button.dataset.instance);
    result=r.upgradeWeapon(s,button.dataset.instance,save);
-   if(result.ok){installation=receipt;selection=placement=null;equipmentUi.clear();}
+   if(result.ok){installation=receipt;selection=placement=null;equipmentUi.clear();window.nativeMarsTechnology?.purchased(s,'equipment:'+button.dataset.instance);}
   }
   else if(action==='buy-upgrade'&&root.dataset.screen==='mars-services'){
    window.nativeMarsUpgradeEffects?.stop(root);
    const kind=button.dataset.kind,pending=kind==='thrusters'?null:r.preview(s,kind),mount=window.nativeShipyardOutfitting.draft(s,pending,selection===kind?placement:null);
    const receipt=window.nativeMarsUpgradeEffects?.capture(s,kind);
    result=kind==='thrusters'?r.upgradeThrusters(s,save):r.upgrade(s,kind,save,mount&&{cell:mount.cell,zone:mount.zone});
-   if(result.ok){installation=receipt;highlight=pending?.newBay||null;selection=placement=null;equipmentUi.clear();}
+   if(result.ok){installation=receipt;highlight=pending?.newBay||null;selection=placement=null;equipmentUi.clear();window.nativeMarsTechnology?.purchased(s,kind);}
   }
   else if(action==='upgrade'){
    if(root.dataset.screen==='mars-services'){previewUpgrade(button.dataset.kind);return;}
@@ -184,8 +200,9 @@
  });
  ribbon.addEventListener('click',event=>{if(event.target.closest('[data-yard-cancel]'))abort();});
  root.addEventListener('keydown',event=>{
+  window.nativeMarsTechnology?.keydown(event,root);
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}
-  if(event.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),select')],first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
+  if(event.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),select')].filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
  });
  window.addEventListener('keydown',event=>{if(!root.hidden&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}},true);
  window.nativeShipyardServices=Object.freeze({attach:api=>bridge=api,ready,plan,hit,select,begin,depart,abort,advance,restore,appearance,close,render,

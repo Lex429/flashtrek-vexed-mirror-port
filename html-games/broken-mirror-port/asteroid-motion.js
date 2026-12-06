@@ -66,7 +66,7 @@
     return rocks.queryBounds?.(system,{minX:Math.min(from.x,to.x)-radius,minY:Math.min(from.y,to.y)-radius,maxX:Math.max(from.x,to.x)+radius,maxY:Math.max(from.y,to.y)+radius},{swept:true})||rocks.sweptNearby(system,from,to,radius+55);
   }
   function countCandidates(state,count){window.nativeSimulationFrame?.count(state,'asteroidCandidates',count);window.nativeSimulationFrame?.count(state,'collisionCandidates',count);}
-  const observerRock=(state,rock)=>rock.corridor&&rock.system!==state.system?window.nativeSolAsteroids.find(rock.slotId,state.system):rock;
+  const observerRock=(state,rock)=>rock.corridor&&rock.system!==state.system&&!window.nativeFleetMissions?.containsCombat(state,rock,rock.system,rock.size*.43)?window.nativeSolAsteroids.find(rock.slotId,state.system):rock;
   function collideRocks(state,dt){
     const queue=[],seen=new Set();
     for(const {rock:owned,pose} of active.values())if(!gone(state,owned.slotId)&&Math.hypot(pose.vx,pose.vy)>.001){const rock=observerRock(state,owned);if(!window.nativeShipDetail?.region(state)||window.nativeShipDetail.contains(state,rock,rock.system,rock.size*.43))queue.push(rock);}
@@ -138,6 +138,7 @@
       const body=physical(rock,dt),r=rock.size*.43;
       for(const ship of systems.query(state,{system:rock.system??system,minX:Math.min(body.previousX,rock.x)-r,minY:Math.min(body.previousY,rock.y)-r,maxX:Math.max(body.previousX,rock.x)+r,maxY:Math.max(body.previousY,rock.y)+r,categories:['player','civilian','tug','repair-drone']}).bystanders)add(ship);
     }
+    for(const mission of window.nativeFleetMissions?.combatAreas(state)||[])for(const ship of systems.query(state,{...mission,categories:['player','civilian','tug','repair-drone','prometheus']}).bystanders)add(ship);
     const ships=Array.from(candidates.values());
     for(const original of ships){
       if(!original.entity||original.hull<=0||original.entity.journey||['destroyed','disabled','warp','arriving'].includes(original.entity.phase))continue;

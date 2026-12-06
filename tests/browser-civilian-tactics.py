@@ -29,7 +29,7 @@ try:
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.add_init_script("""(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>{if(callback.name==='draw')window.__tacticsDraw=callback;return raf(timestamp=>{if(callback.name==='draw'){if(window.__freezeTactics)return;window.__tacticsFrameTime=timestamp;}return callback(timestamp);});};})()""")
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('() => nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate("""() => {
           const advance=nativeCivilianTraffic.advance;
