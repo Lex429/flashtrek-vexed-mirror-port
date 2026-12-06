@@ -14,7 +14,7 @@ errors=[]
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));page=browser.new_page(viewport={'width':1280,'height':850});page.set_default_timeout(60000)
-  page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+  page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
   page.wait_for_function('()=>nativeWorldBootstrap.diagnostics().ready||nativeWorldBootstrap.diagnostics().error',timeout=120000)
   assert page.evaluate('nativeWorldBootstrap.diagnostics().ready')
   page.evaluate('()=>{window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();startNativeDevGame();}')

@@ -215,7 +215,9 @@ SCENARIO=r"""async () => {
    eq.locker=eq.locker.map(id=>ids.get(id));nativeShipEquipment.project(ship,eq);
    s.civilianTraffic.ships.push(ship);
  }
- nativeNpcLives.initialize(s);nativeShipSystems.invalidate(s);
+ // Apply the ordinary encounter migration to newly cloned crews before the
+ // exact save/reload comparison, just as activation does for production saves.
+ nativeNpcLives.initialize(s);nativeInterstellarDistress.initialize(s);nativeShipSystems.invalidate(s);
  const weapon=Object.values(s.shipEquipment.instances).find(item=>item.category==='weapon');weapon.readyAt=nativeSimulation.seconds(s)+17.125;
  s.shipSimulation.schedule.pendingSeconds=.735;
  const retain=state=>JSON.stringify({clock:state.shipSimulation,equipment:state.shipEquipment,cargo:state.solFreightHold,contracts:state.localContracts,
