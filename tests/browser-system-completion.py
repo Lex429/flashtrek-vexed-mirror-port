@@ -41,7 +41,7 @@ try:
             page.wait_for_function('()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0)')
             page.screenshot(path=str(OUT/f'atlas-{system}.png'))
         def boot(resume=False):
-            page.goto(base+'index.html')
+            page.goto(base+'index.html?devFleet=off')
             page.wait_for_function('()=>window.nativeCombatShots?.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
             page.evaluate('''resume=>{
               const ensure=nativeShipEquipment.ensure;

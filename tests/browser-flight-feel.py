@@ -14,7 +14,7 @@ try:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
         page=browser.new_page(viewport={'width':1280,'height':850});page.on('pageerror',lambda e:errors.append(e.stack))
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate('startNativeDevGame()');page.wait_for_function('()=>!!nativeNpcDev.getState()')
         page.evaluate('''()=>{
@@ -58,7 +58,7 @@ try:
           const origin={x:s.x,y:s.y},create=(id,x)=>{const e=JSON.parse(JSON.stringify(__feelTemplate));
             for(const key of ['localLeg','lifeLeg','journey','dockingMove','task','retaliationId','retaliationTargetId','retaliationUntil','combatAI','motionKick','motionSpin'])delete e[key];
             Object.assign(e,{id,system:11,x:origin.x+x,y:origin.y,shipType:47,phase:'docked',heading:Math.PI,speed:0,vx:0,vy:0,hull:1000,shields:1000,cargo:null,scriptedDemo:'flight-feel',nextActionAt:1e9,timer:1e9});return e;};
-          const neutral=create(990001,100),enemy=create(990002,850);s.civilianTraffic.ships=[neutral,enemy];
+          const neutral=create(990001,100),enemy=create(990002,850);neutral.y+=200;s.civilianTraffic.ships=[neutral,enemy];
           const rock=nativeSolAsteroids.forSystem(11)[0];nativeSolAsteroids.relocate(rock,{x:s.x+35,y:s.y,previousX:s.x+35,previousY:s.y});
           s.minedAsteroids=s.minedAsteroids.filter(id=>id!==rock.slotId);window.__feelRock=rock.slotId;
           nativeNpcLives.invalidateMembership?.(s);nativeShipSystems.invalidate(s);nativeCivilianTraffic.clearTarget();nativeAsteroidCombat.clear();

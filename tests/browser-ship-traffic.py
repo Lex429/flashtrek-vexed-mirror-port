@@ -31,7 +31,7 @@ try:
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)
-        page.goto(base+'/html-games/broken-mirror-port/index.html')
+        page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>window.startNativeDevGame&&nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=90000)
         page.evaluate('startNativeDevGame()')
         page.wait_for_function('()=>nativeNpcDev.getState()&&nativeCombatShots.isReady()&&nativeSolAsteroids.placements.length')

@@ -33,9 +33,9 @@ try:
           const raf=window.requestAnimationFrame.bind(window);
           window.requestAnimationFrame=callback=>{if(callback.name==='draw')window.__beamNativeFrame=callback;return raf(callback);};
         })();""")
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)
-        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('() => nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate("""() => {
           const advance=nativeCivilianTraffic.advance;
@@ -63,6 +63,8 @@ try:
             const target={...clone(base.civilianTraffic.ships[0]),id:98002,shipType:47,system:1,phase:'cruise',x:origin.x+Math.cos(bearing)*distance,y:origin.y+Math.sin(bearing)*distance,heading:0,speed:0,hull:1000,shields:shield==='absent'?0:shield==='collapse'?weapon.damage/2:1000};
             for(const key of ['localLeg','journey','previousX','previousY','motionSpin','motionKick','combatAI','disputeId','retaliationId'])delete target[key];
             nativeShipMotion.stop(target);state.civilianTraffic.ships=[target];
+            state.shipRepairs.calls=[];state.shipRepairs.missions=[];
+            nativeNpcLives.invalidateMembership(state);nativeShipRepairs.invalidateMembership(state);nativeShipSystems.invalidate(state);
             // Device damage enforces real generator capacity on impact. Use a
             // legal target fit so that clamping is not counted as beam damage.
             const maximum=nativeShipDefinitions.forEntity(state,target,{category:'civilian'});

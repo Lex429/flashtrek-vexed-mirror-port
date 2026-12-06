@@ -27,7 +27,7 @@ try:
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
         page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.goto(base+'/html-games/broken-mirror-port/index.html')
+        page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
         page.locator('[data-menu="dev"]').click(timeout=30000)
         page.wait_for_function('()=>nativeNpcDev.getState()&&nativeCombatShots.isReady()&&nativeSolAsteroids.placements.length')
         page.evaluate('window.requestAnimationFrame=()=>0')

@@ -51,7 +51,7 @@ if not base:
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{server.server_port}'
-url = base.rstrip('/') + '/html-games/broken-mirror-port/index.html'
+url = base.rstrip('/') + '/html-games/broken-mirror-port/index.html?devFleet=off'
 errors, failed, report = [], [], {}
 try:
     with sync_playwright() as p:
