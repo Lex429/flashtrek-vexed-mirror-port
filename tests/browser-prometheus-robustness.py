@@ -10,7 +10,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 report={'passed':False,'errors':[],'cases':[]};page=None
-observe="""()=>{const owner=nativeCivilianTraffic;window.nativeCivilianTraffic={...owner,initialize(s,...args){window.__robust=s;return owner.initialize(s,...args);}};}"""
+observe="""()=>{const owner=nativeCombatShots;window.nativeCombatShots={...owner,restore(s,...args){window.__robust=s;return owner.restore(s,...args);}};}"""
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
