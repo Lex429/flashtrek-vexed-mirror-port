@@ -194,7 +194,7 @@
         if(!alive(e)||e.phase==='disabled'||e.task?.kind!=='medical'||e.task?.status!=='active'){c.claim=null;c.status='queued';}
         else continue;
       }
-      const candidates=[...runtimes.get(s).medical.values()].map(item=>item.entity).filter(e=>alive(e)&&(c.system!==1||!window.nativeSolTraffic||window.nativeSolTraffic.allows(e.shipType))&&e.phase!=='disabled'&&!e.journey&&!e.disputeId&&!e.retaliationId&&!e.scriptedDemo&&e.task?.kind!=='medical'&&qty(e.repairDeuranium)>EPS&&bay(s,e,'civilian').slots.some(d=>d.phase==='stowed'&&d.hull>0));
+      const candidates=[...runtimes.get(s).medical.values()].map(item=>item.entity).filter(e=>alive(e)&&window.nativeSolTraffic?.permitsRescue(e,c.system)!==false&&e.phase!=='disabled'&&!e.journey&&!e.disputeId&&!e.retaliationId&&!e.scriptedDemo&&e.task?.kind!=='medical'&&qty(e.repairDeuranium)>EPS&&bay(s,e,'civilian').slots.some(d=>d.phase==='stowed'&&d.hull>0));
       candidates.sort((a,b)=>{
         const distance=e=>{const p=window.nativeNpcLives.galaxyPosition(s,e),anchor=window.nativeManualFlight.anchor(c.system);return Math.hypot(p.x-anchor.x-c.x,p.y-anchor.y-c.y);};
         return distance(a)-distance(b)||a.id-b.id;

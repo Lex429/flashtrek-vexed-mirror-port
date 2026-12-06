@@ -9,6 +9,7 @@
  const allows=type=>common.includes(Number(type))&&!!window.nativeFederationShips?.purchasableIds.includes(Number(type));
  const pick=slot=>ordinary[Number(slot)%ordinary.length];
  const resident=h=>!!h?.solFleetResident&&allows(h.shipType);
+ const permitsRescue=(h,id)=>Number(id)===1?allows(h.shipType):!resident(h);
  function rescue(s,h){return allows(h.shipType)&&window.nativeShipRepairs?.claimed(s,h)?.system===1;}
  const permits=(s,h,id)=>Number(id)!==1||!!h?.playerOwned||resident(h)||rescue(s,h);
  function alternative(s,h){
@@ -55,5 +56,5 @@
   for(const h of brought)if(h.system!==1&&lives.transfer(s,h,1,'Assigned to Sol local fleet'))moved++;
   return {moved,residents:meta.residents.length};
  }
- window.nativeSolTraffic=Object.freeze({version,residentLimit,medicalLimit,common,ordinary,allows,pick,resident,permits,alternative,reconcile});
+ window.nativeSolTraffic=Object.freeze({version,residentLimit,medicalLimit,common,ordinary,allows,pick,resident,permits,permitsRescue,alternative,reconcile});
 })();

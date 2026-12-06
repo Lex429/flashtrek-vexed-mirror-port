@@ -140,7 +140,7 @@ function scheduleCombatSave(){if(game)reportSaveResult(window.nativeSaveStorage.
 function flushCombatSave(){if(game)reportSaveResult(window.nativeSaveStorage.flush(game));}
 function clearFlightInput(options){keys={};pressed={};flightControls.reset();heldFire.stop();resetController(options);cancelTargetPress();targeting.invalidate();if(options?.flush!==false)flushCombatSave();}
 function savedGame(mode){const value=window.nativeSaveStorage.read(mode);return value&&navigation.system(value.system)&&Number.isFinite(Number(value.antimatter))?value:null;}
-function updateVisuals(){window.nativeShipSystems?.refreshShip(game,game,'player');const renderType=window.nativePrometheus?.typeFor(game)??game.shipType;const token=++visualGeneration;if(flightShip?.type!==Number(renderType))flightShip=null;window.vexedFlightAssets.loadShip(renderType,game.hull*window.nativeShipDefinitions.get(renderType).hull/Math.max(1,shipStats(game).hull)).then(asset=>{if(token===visualGeneration)flightShip=asset}).catch(()=>{});window.vexedFlightAssets.loadPlanet(game.system).catch(()=>{});window.vexedSolFlight.art(localCurrent(),game.system)}
+function updateVisuals(){window.nativeShipSystems?.refreshShip(game,game,'player');const renderType=window.nativePrometheus?.typeFor(game)??game.shipType;const token=++visualGeneration;if(flightShip?.type!==Number(renderType))flightShip=null;window.vexedFlightAssets.loadShip(renderType,game.hull*window.nativeShipDefinitions.get(renderType).hull/Math.max(1,shipStats(game).hull)).then(asset=>{if(token===visualGeneration){flightShip=asset;window.nativeSporeJumpView.prepare(asset);}}).catch(()=>{});window.vexedFlightAssets.loadPlanet(game.system).catch(()=>{});window.vexedSolFlight.art(localCurrent(),game.system)}
 window.nativeCombatShots.onPlayerImpact=impact=>window.nativePlayerCombat.visualImpact(game,impact);
 window.nativeCombatShots.onPlayerHit=(state,damage,impact)=>{
  if(state===game&&damage>0)window.nativeReincarnation.danger(state);
@@ -322,13 +322,14 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  window.nativePrometheus?.updateUi(game);
  const playerDescriptor=game?window.nativeShipDefinitions.describe(game,game,{category:'player'}):null;
  const renderPosition=window.nativeSimulationFrame.renderPose(game,playerDescriptor);
- const solPosition=game?.system===1?renderPosition:null;
- const cameraX=(renderPosition?.x??0)+(warpFlight?.cameraX||0),cameraY=(renderPosition?.y??0)+(warpFlight?.cameraY||0),cx=w/2,cy=h/2;
+ const scenePosition=warpFlight?renderPosition:window.nativeSporeJumpView.camera(game,renderPosition);
+ const solPosition=game?.system===1?scenePosition:null;
+ const cameraX=(scenePosition?.x??0)+(warpFlight?.cameraX||0),cameraY=(scenePosition?.y??0)+(warpFlight?.cameraY||0),cx=w/2,cy=h/2;
  const fogDimensions=game?.devMode&&game.system===1?flightShipDimensions():null;
- window.nativeDevFog?.frame(game,dt,{w,h,zoom,cameraX,cameraY,ship:renderPosition||game,dimensions:fogDimensions,reducedMotion:reducedMotion.matches,
+ window.nativeDevFog?.frame(game,dt,{w,h,zoom,cameraX,cameraY,ship:scenePosition||game,dimensions:fogDimensions,reducedMotion:reducedMotion.matches,
   hidden:!flightUiVisible||travelling()||game?.landed||window.nativeShipyardServices?.docked,
   suspended:paused()||document.hidden||!modal.hidden||travelling()||game?.landed||window.nativeGalaxyMap?.isOpen||window.nativeSystemHub?.active||window.nativePlanetEncounter?.active});
- syncAsteroidMineButton(renderPosition||game,{w,h,cx,cy,zoom});
+ syncAsteroidMineButton(scenePosition||game,{w,h,cx,cy,zoom});
  const planetX=cx-220-cameraX,planetY=cy+75-cameraY,planetSize=180;
  const planetObject={x:planetX,y:planetY,width:planetSize,height:planetSize};
  const screenPlanetX=cx+(planetX-cx)*zoom,screenPlanetY=cy+(planetY-cy)*zoom,screenPlanetSize=planetSize*zoom;
@@ -342,7 +343,7 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  planetHits=visualBodies?visualBodies.map(entry=>({id:entry.body.id,name:entry.body.name,contains:(x,y)=>((x-entry.screenX)/(entry.screenSize*.48))**2+((y-entry.screenY)/(entry.screenSize*.48))**2<1})):[];
  planetHit=solBodies?planetHits.find(hit=>hit.id===Number(game.localBody))||null:game&&screenPlanetX+screenPlanetSize/2>=0&&screenPlanetX-screenPlanetSize/2<=w&&screenPlanetY-screenPlanetSize/2>=0&&screenPlanetY-screenPlanetSize/2<=h?screenPlanet:null;
  if(game){
-  const phase=warpFlight?.kind||'flight';
+  const phase=warpFlight?.kind||(scenePosition?.sporeDeparture?'spore-departure':'flight');
   const previous=spaceCamera?.system===game.system&&spaceCamera?.phase===phase?spaceCamera:null;
   const locx=previous&&dt>0?-(cameraX-previous.x)/(dt*13):0,locy=previous&&dt>0?-(cameraY-previous.y)/(dt*13):0;
   spaceCamera={x:cameraX,y:cameraY,system:game.system,phase};
@@ -367,30 +368,30 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  window.nativeCollectablesView?.frame(game,{cx,cy,cameraX,cameraY,w,h,scale,safeBottom,paused:paused()||document.hidden});
  window.nativeCargoContainersView?.frame(game,{cx,cy,cameraX,cameraY,w,h,scale,safeBottom,visible:flightUiVisible&&!busy()&&!game?.landed,paused:paused()||document.hidden});
  // All ships, their lights and combat effects pass in front of planets.
- window.nativeSolAsteroids?.paint(ctx,{system:game.system,ship:renderPosition||game,cx,cy,zoom,w,h,mined:[...(game.minedAsteroids||[]),...(game.destroyedAsteroids||[])],damage:game.asteroidDamage||{},hiddenId:window.nativeAsteroidCombat?.miningId,hiddenIds:window.nativeCivilianTraffic.miningIds(game)});
+ window.nativeSolAsteroids?.paint(ctx,{system:game.system,ship:scenePosition||game,cx,cy,zoom,w,h,mined:[...(game.minedAsteroids||[]),...(game.destroyedAsteroids||[])],damage:game.asteroidDamage||{},hiddenId:window.nativeAsteroidCombat?.miningId,hiddenIds:window.nativeCivilianTraffic.miningIds(game)});
  window.nativeShipSpriteCache.beginFrame?.(ctx,{width:w,height:h});window.nativeHullBatch?.begin(ctx);
  if(game.system===1&&solPosition)window.nativeSolEconomy.paint(ctx,{state:game,ship:solPosition,cx,cy,w,h,zoom});
- window.nativeCivilianTraffic.paint(ctx,{state:game,ship:renderPosition||game,cx,cy,w,h,zoom});
- if(!window.nativePrometheus?.paintPlayer(ctx,game,playerDescriptor,{ship:renderPosition||game,cx,cy,w,h,zoom,appearance:{light:window.vexedSpace.light}}))window.nativeShipEffects.paintShip(ctx,playerDescriptor,{ship:renderPosition||game,cx,cy,w,h,asset:warpFlight?window.vexedWarp.flightShip||flightShip:flightShip,
-  x:warpFlight?warpFlight.shipX+cx-300:cx,y:warpFlight?warpFlight.shipY+cy-225:cy,dimensions:shipDimensions,warpEffect:warpFlight,
+ window.nativeCivilianTraffic.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,w,h,zoom});
+ if(!window.nativePrometheus?.paintPlayer(ctx,game,playerDescriptor,{ship:scenePosition||game,cx,cy,w,h,zoom,appearance:{light:window.vexedSpace.light}}))window.nativeShipEffects.paintShip(ctx,playerDescriptor,{ship:scenePosition||game,cx,cy,w,h,asset:warpFlight?window.vexedWarp.flightShip||flightShip:flightShip,
+  x:warpFlight?warpFlight.shipX+cx-300:cx+((renderPosition?.x??cameraX)-cameraX)*zoom,y:warpFlight?warpFlight.shipY+cy-225:cy+((renderPosition?.y??cameraY)-cameraY)*zoom,dimensions:shipDimensions,warpEffect:warpFlight,
   visualTime:warpFlight?starTime*1000:undefined,appearance:{light:window.vexedSpace.light,warpPulse:warpFlight?.pulse??(warpFlight?.kind?1:0),...window.nativeShipyardServices?.appearance(game),...window.nativeSporeJumpView.appearance(game)}});
  window.nativeHullBatch?.end(ctx);window.nativeShipSpriteCache.endFrame?.(ctx);
  window.vexedShieldGPU?.endFrame(ctx,now);
  window.nativeDevFog?.paint(ctx,'front');
  window.vexedFlightAssets.drawWarpRing(ctx,warpFlight?.ring?{...warpFlight.ring,x:warpFlight.ring.x+cx-300,y:warpFlight.ring.y+cy-225}:null,shipW);
  window.vexedFlightAssets.drawWarpFlash(ctx,warpFlight?.flash?{...warpFlight.flash,x:warpFlight.flash.x+cx-300,y:warpFlight.flash.y+cy-225}:null);
- window.nativeSporeJumpView.paint(ctx,game,{ship:renderPosition||game,cx,cy,zoom,w,h,asset:flightShip});
- window.nativeCombatShots.paintAll(ctx,{state:game,ship:renderPosition||game,cx,cy,zoom,now,w,h});
- window.nativeShipEffects.paint(game,ctx,{ship:renderPosition||game,cx,cy,zoom,w,h});
- window.nativeRepairVisuals?.paint(game,ctx,{ship:renderPosition||game,cx,cy,zoom,w,h});
- window.nativeCivilianTraffic.paintMining(ctx,{state:game,ship:renderPosition||game,cx,cy,zoom,w,h});
- window.nativeAsteroidCombat?.paint(ctx,{state:game,ship:renderPosition||game,cx,cy,zoom,now,w,h});
- window.nativeEnvironmentalImpacts?.paint(ctx,{state:game,ship:renderPosition||game,cx,cy,zoom,w,h});
+ window.nativeSporeJumpView.paint(ctx,game,{ship:scenePosition||game,player:renderPosition,cx,cy,zoom,w,h,asset:flightShip});
+ window.nativeCombatShots.paintAll(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,now,w,h});
+ window.nativeShipEffects.paint(game,ctx,{ship:scenePosition||game,cx,cy,zoom,w,h});
+ window.nativeRepairVisuals?.paint(game,ctx,{ship:scenePosition||game,cx,cy,zoom,w,h});
+ window.nativeCivilianTraffic.paintMining(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,w,h});
+ window.nativeAsteroidCombat?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,now,w,h});
+ window.nativeEnvironmentalImpacts?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,w,h});
  const droneLock=selectedDroneTarget();
- if(droneLock){const p=window.nativeSimulationFrame.renderPose(game,droneLock);window.nativeAsteroidCombat.drawTargetFrame(ctx,{name:'DOT repair drone',kind:'REPAIR DRONE',size:Math.max(24,droneLock.dimensions.width),color:'#ffd66e',shield:0,hull:droneLock.hull/droneLock.definition.hull},cx+(p.x-(renderPosition||game).x)*zoom,cy+(p.y-(renderPosition||game).y)*zoom,zoom,cx);}
- targeting.paint(ctx,game,{ship:renderPosition||game,cx,cy,zoom,w,h,current:currentTargetKey(),visible:targetInputAllowed()&&!heldFire.active&&!document.hidden});
- window.nativeMarsShipyard?.paint(ctx,{state:game,ship:renderPosition||game,cx,cy,zoom,w,h,now});
- window.nativeShipConstructionUI?.paint(ctx,{state:game,ship:renderPosition||game,cx,cy,zoom,w,h,now});
+ if(droneLock){const p=window.nativeSimulationFrame.renderPose(game,droneLock);window.nativeAsteroidCombat.drawTargetFrame(ctx,{name:'DOT repair drone',kind:'REPAIR DRONE',size:Math.max(24,droneLock.dimensions.width),color:'#ffd66e',shield:0,hull:droneLock.hull/droneLock.definition.hull},cx+(p.x-(scenePosition||game).x)*zoom,cy+(p.y-(scenePosition||game).y)*zoom,zoom,cx);}
+ targeting.paint(ctx,game,{ship:scenePosition||game,cx,cy,zoom,w,h,current:currentTargetKey(),visible:targetInputAllowed()&&!heldFire.active&&!document.hidden});
+ window.nativeMarsShipyard?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,w,h,now});
+ window.nativeShipConstructionUI?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,w,h,now});
  window.nativeShipConstructionUI?.update();
  ctx.restore();
  if(game.landed&&!warpFlight&&!window.nativeShipyardServices?.docked){ctx.fillStyle='#06101bdc';ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.fillStyle='#e7f7ff';ctx.font='22px system-ui';ctx.fillText(`PORT OF ${sys(game.system).name.toUpperCase()}`,w/2,h/2-12);ctx.font='13px system-ui';ctx.fillStyle='#9db8ce';ctx.fillText('Docked · open Trade to buy and sell cargo',w/2,h/2+18);ctx.textAlign='left'}

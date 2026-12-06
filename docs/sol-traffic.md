@@ -17,7 +17,9 @@ The existing population and traffic owners create the crews. The life owner
 filters delivery, mining, supply and patrol destinations before reserving goods
 or money. Sol patrol crews stay local; residents doing ordinary commercial work
 can return. Other regional fleets do not choose Sol as a new destination.
-Allowed medical crews can still respond to genuine distress calls in Sol.
+Sol's medic stays on local coverage; allowed regional medical crews can still
+respond to genuine distress calls in Sol. Initial corridor casualty placement
+does not bring additional crews into Sol or take its residents away.
 
 On Continue, excess or unsupported Sol crews receive another inhabited operating
 base and leave through real saved journeys. Inbound crews turn away at their

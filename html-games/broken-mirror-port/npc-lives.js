@@ -1260,7 +1260,7 @@
     localLeg(state,ship,berth,at,recovery.phase);
   }
   function startRescue(state,ship,call,at=now(state)){
-    if(call.system===1&&window.nativeSolTraffic&&!window.nativeSolTraffic.allows(ship.shipType))return false;
+    if(window.nativeSolTraffic?.permitsRescue(ship,call.system)===false)return false;
     const repairs=window.nativeShipRepairs;
     if(!repairs||!repairs.validCall(state,call)||!medical(ship)||ship.hull<=0||['destroyed','disabled'].includes(ship.phase))return false;
     interrupt(state,ship,'Medical distress response; retained cargo remains owned aboard',at);
