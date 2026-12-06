@@ -30,7 +30,7 @@ try:
         base = f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/'
 
         def boot(resume=False):
-            page.goto(base+'index.html')
+            page.goto(base+'index.html?devFleet=off')
             page.wait_for_function('()=>window.nativeCombatShots?.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
             page.evaluate('''resume=>{
               const ensure=nativeShipEquipment.ensure;

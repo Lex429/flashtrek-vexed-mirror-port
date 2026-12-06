@@ -28,7 +28,7 @@ try:
           const raf=requestAnimationFrame.bind(window);
           window.requestAnimationFrame=callback=>{if(callback.name==='draw')window.__shieldFrame=callback;return raf(callback);};
         })();""")
-        url = f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html'
+        url = f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off'
         page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(url)
         page.wait_for_function('() => window.vexedShieldGPU?.available && nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
         assert page.locator('#gpu-shield-overlay').count() == 1
@@ -68,9 +68,9 @@ try:
         assert page.evaluate('vexedShieldGPU.snapshot().lastActiveShields===0'), 'Expired shield remained active'
         # The shared overlay continues painting running lamps after shields expire.
         assert page.evaluate('vexedShieldGPU.canvas.hidden||vexedShieldGPU.snapshot().shipLamps.lastInstances>0')
+        previous_size=page.evaluate('[space.width,space.height]')
         page.set_viewport_size({'width': 1024, 'height': 768})
-        page.wait_for_function('()=>{__shieldFrame(performance.now());return vexedShieldGPU.canvas.width===space.width&&vexedShieldGPU.canvas.height===space.height;}')
-        assert page.evaluate('vexedShieldGPU.canvas.width===space.width&&vexedShieldGPU.canvas.height===space.height')
+        page.wait_for_function('previous=>{__shieldFrame(performance.now());return (space.width!==previous[0]||space.height!==previous[1])&&vexedShieldGPU.canvas.width===space.width&&vexedShieldGPU.canvas.height===space.height;}',arg=previous_size)
         page.evaluate('window.__previousGPU=vexedShieldGPU;window.__loseGPU=vexedShieldGPU.renderer.gl.getExtension("WEBGL_lose_context");__loseGPU.loseContext()')
         page.wait_for_function('() => !vexedShieldGPU.available', polling=100)
         page.evaluate('__shieldFrame(performance.now());__loseGPU.restoreContext()')

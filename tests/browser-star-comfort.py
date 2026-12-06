@@ -69,7 +69,7 @@ try:
         for a,b in zip(trail_rows,trail_rows[1:]):
             if min(a['effect'],b['effect'])<.2:continue
             step=abs(math.atan2(math.sin(b['angle']-a['angle']),math.cos(b['angle']-a['angle'])))
-            if step>.5:jumps.append(step)
+            if step>5*b['dt']+1e-8:jumps.append(step)
             assert step<=5*b['dt']+1e-8,{'before':a,'after':b,'angleStep':step}
         assert not jumps,jumps
         trail_result={'realFrames':len(trail_rows),'emptyCameraFramesWhileFast':len(empty),'directionSnaps':len(jumps),'frames':trail_rows}

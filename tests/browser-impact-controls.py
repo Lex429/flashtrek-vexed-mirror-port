@@ -59,7 +59,7 @@ try:
             host.goto(base+'/games.html?game=broken-mirror-port')
             page = host.locator('#gameFrame').element_handle().content_frame()
         else:
-            page.goto(base+'/html-games/broken-mirror-port/index.html')
+            page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
         page.locator('[data-menu="dev"]').click(timeout=30000)
         page.wait_for_function('()=>nativeNpcDev.getState()?.shipSimulation?.schedule&&window.__impactDraw&&nativeSolAsteroids.placements.length&&!nativeMenuTransition.snapshot().active')
         page.evaluate('window.__impactHold=true;window.requestAnimationFrame=()=>0')

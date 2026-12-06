@@ -18,12 +18,16 @@ try:
    const yard=nativeShipConstruction.position(s),earth=nativeSystemCatalog.bodies(1).find(b=>b.id===3);s.x=yard.x-earth.x;s.y=yard.y-earth.y;
    for(let i=0;i<11;i++){const r=nativeShipConstruction.order(s,{shipType:7,name:'Convoy '+(i+1)},()=>nativeSaveStorage.write(s));if(!r.ok)throw Error(r.error);}
    const dt=s.shipConstruction.orders.at(-1).finishAt-nativeSimulation.seconds(s)+.1;nativeSimulation.advance(s,dt);nativeShipConstruction.advance(s,dt,()=>nativeSaveStorage.write(s));
+   // Leave real closing speed for escorts after collision avoidance. A group
+   // at identical engine limits cannot recover any lost station distance.
+   const eq=nativeShipEquipment.ensure(s);eq.instances[eq.slots.engineering[0]].condition=70;
    const bounds=nativeSystemCatalog.boundary(1),point={x:bounds.x+bounds.rx-1200,y:bounds.y};s.x=point.x-earth.x;s.y=point.y-earth.y;s.angle=0;nativeShipMotion.stop(s);nativeManualFlight.initializeRegion(s);
    const ships=nativeShipConstruction.fleet(s);window.__convoyIds=ships.map(h=>h.id);
    for(const [i,h]of ships.entries()){Object.assign(h,{x:point.x-500-(i%4)*180,y:point.y+(Math.floor(i/4)-1)*180,heading:0,phase:'holding'});for(const k of ['task','localLeg','journey','navigationRequest','combatInterruption','dockingMove','dockIntent'])delete h[k];nativeShipMotion.stop(h);}
    nativeNpcLives.invalidateMembership(s);nativeShipSystems.invalidate(s);const assigned=nativeFleetMissions.assign(s,__convoyIds,'follow',null,()=>nativeSaveStorage.write(s));if(!assigned.ok)throw Error(assigned.error);
    window.__convoySamples=[];window.__convoyTake=()=>{const s=__convoy,p=vexedSolFlight.shipPosition(s),at=nativeSimulation.seconds(s),ships=__convoyIds.map(id=>{const h=nativeNpcLives.find(s,id),g=nativeFleetMissions.followGoal(s,h);return {id,system:h.system,x:h.x,y:h.y,speed:Math.hypot(h.vx||0,h.vy||0),distance:Math.hypot(h.x-p.x,h.y-p.y),error:Math.hypot(h.x-g.x,h.y-g.y),hull:h.hull,engine:nativeShipDefinitions.forEntity(s,h).engineCondition,phase:h.task?.phase,next:h.nextActionAt};});const v={at,system:s.system,region:nativeManualFlight.currentRegion(s).system,player:{x:p.x,y:p.y,speed:Math.hypot(s.vx||0,s.vy||0)},ships};__convoySamples.push(v);return v;};
-   window.__convoyTimer=setInterval(__convoyTake,500);window.nativeSimulationFrame=__convoyFrame;nativeSimulationHost.checkpoint();return {at:nativeSimulation.seconds(s),point,population:s.civilianTraffic.ships.length,ids:__convoyIds};
+   const flagshipSpeed=nativeShipDefinitions.movementFor(s).maxSpeed,escortSpeed=Math.min(...ships.map(h=>nativeShipDefinitions.movementFor(s,h,{category:'civilian'}).maxSpeed));if(!(escortSpeed>flagshipSpeed))throw Error('Convoy fixture needs physical closing speed');
+   window.__convoyTimer=setInterval(__convoyTake,500);window.nativeSimulationFrame=__convoyFrame;nativeSimulationHost.checkpoint();return {at:nativeSimulation.seconds(s),point,population:s.civilianTraffic.ships.length,ids:__convoyIds,flagshipSpeed,escortSpeed};
   }""")
   try:page.wait_for_function('()=>__convoyTake().ships.every(h=>h.error<80)',timeout=45000)
   except Exception:

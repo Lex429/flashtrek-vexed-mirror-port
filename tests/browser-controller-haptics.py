@@ -33,7 +33,7 @@ try:
             axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false}))};
           Object.defineProperty(navigator,'getGamepads',{value:()=>{__rumblePolls++;return __rumbleConnected?[__rumblePad]:[];}});
         })();""")
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.locator('[data-menu="dev"]').click()
         page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200', timeout=120000)

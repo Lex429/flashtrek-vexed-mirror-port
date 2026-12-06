@@ -46,7 +46,7 @@ try:
             for(const callback of inputs)callback({device,reportId:0x31,data:new DataView(data.buffer)});
           },16);
         })();""")
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.locator('#controller-status').click()
         assert page.locator('#pause-vibration-test').is_disabled()

@@ -76,7 +76,7 @@ try:
         errors=[];failed=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:failed.append(f'{r.status} {r.url}') if r.status>=400 else None)
-        page.goto(base+'/html-games/broken-mirror-port/index.html')
+        page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
         page.locator('[data-menu="dev"]').click(timeout=30000)
         page.wait_for_function('()=>window.nativeNpcDev?.getState() && nativeSolAsteroids.placements.length')
         report={}

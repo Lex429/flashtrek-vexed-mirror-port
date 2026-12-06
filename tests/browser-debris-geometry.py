@@ -142,7 +142,7 @@ def main():
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
             page=browser.new_page(viewport={'width':1200,'height':700});page.set_default_timeout(300000)
             page.on('pageerror',lambda error:errors.append(str(error)))
-            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
+            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
             page.locator('[data-menu="dev"]').click(timeout=120000)
             page.wait_for_function('()=>nativeNpcDev.getState()&&nativeCombatShots.isReady()')
             page.evaluate('window.__debrisRaf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0')
