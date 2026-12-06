@@ -48,7 +48,7 @@
    const ship=ships.find(v=>String(v.id)===id);let error='';
    if(!ship||!operational(ship))error='This ship needs repairs before it can take orders.';
    else if(definition.armed&&!window.nativeWeaponLoadout.equipped(s,ship).some(v=>v.weapon.damage>0))error='Fit a weapon before assigning this ship.';
-   else if(definition.mining&&(!window.nativeShipEquipment.has(s,ship,'mining-laser')||window.nativeShipDefinitions.forEntity(s,ship).capabilities.canMine===false))error='Fit a mining laser before assigning this ship.';
+   else if(definition.mining&&(!window.nativeShipEquipment.miningProfile(s,ship)||window.nativeShipDefinitions.forEntity(s,ship).capabilities.canMine===false))error='Fit a mining laser before assigning this ship.';
    else if(definition.mining&&window.nativeShipDefinitions.forEntity(s,ship).cargo<=0)error='Mining needs cargo space.';
    rows.push({id,ship,error});
   }

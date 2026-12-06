@@ -29,6 +29,7 @@
   [1009,'Transphasic Torpedo Launcher',18,48,100,700,6,26000,{benamite:10,trellium:18,dilithium:42},'Experimental heavy launcher with a very long reload.']
  ].map(([id,name,visualId,damage,recharge,range,power,price,materials,description])=>Object.freeze({id,name,visualId,damage,recharge,range,power,price,materials,description,category:'weapon',shipyardOnly:true}));
  const models=new Map([...weapons,...shields].map(m=>[String(m.id),m]));
+  const tools=Object.freeze([...['mining-laser','mining-laser-focused','mining-laser-industrial','mining-laser-plasma','mining-laser-quantum','standard-engine','upgraded-engine','advanced-engine','standard-shield','upgraded-shield','advanced-shield'].map(id=>window.nativeShipEquipment.model(id)),...(window.nativeMiningTransport?[window.nativeMiningTransport.model]:[])]);
  const integer=n=>Math.max(0,Math.floor(Number(n)||0));
  const base=s=>window.nativeShipDefinitions.get(s.shipType??7);
  const levels=s=>s.shipRefit?.version===1&&Number(s.shipRefit.hullType)===Number(s.shipType)?s.shipRefit.levels||{}:{};
@@ -84,7 +85,7 @@
  function atomic(s,action,save,{atPort=false,holder=s}={}){
   if(holder!==s){const allowed=serviceStatus(s,holder);if(!allowed.ok)return allowed;}
   if(!docked(s)&&!atPort)return {ok:false,error:'Complete docking at a shipyard first.'};
-  const fields=['latinum','dilithium','minerals','shipyardLedger','shipRefit','shipThrusters','shipEquipment','weaponLoadout','weapons','weaponInventory','repairBay','miningTool','hull','shields','inventoryLayout'];
+  const fields=['latinum','dilithium','minerals','shipyardLedger','shipRefit','shipThrusters','shipEquipment','weaponLoadout','weapons','weaponInventory','repairBay','miningTool','miningTransport','hull','shields','inventoryLayout'];
   const snapshot=JSON.stringify(Object.fromEntries(fields.filter(k=>Object.hasOwn(s,k)).map(k=>[k,s[k]])));
   const other=holder!==s?JSON.stringify(holder):null;
   try{
@@ -140,7 +141,11 @@
   return {ok:true,message:'Refit removed. Overflow equipment is retained in your locker. Materials are not refunded.'};
  },save);}
  function buy(s,id,save){return atomic(s,()=>{
-  const offer=models.get(String(id))||(id==='basic-dot'?window.nativeShipEquipment.model(id):null);if(!offer)return {ok:false,error:'Unknown Federation equipment.'};
+  const offer=models.get(String(id))||tools.find(model=>model.id===String(id))||(id==='basic-dot'?window.nativeShipEquipment.model(id):null);if(!offer)return {ok:false,error:'Unknown shipyard equipment.'};
+  if(offer.id==='mining-transport'){
+   if(window.nativeMiningTransport.owned(s))return {ok:false,error:'Mining Transport is already owned.'};
+   const paid=charge(s,offer);return paid.ok?window.nativeMiningTransport.install(s):paid;
+  }
   const paid=charge(s,offer);if(!paid.ok)return paid;const result=window.nativeShipEquipment.grant(s,offer.id);
   return {...result,message:(window.nativeWeaponGrades?.model(offer)?.name||offer.name)+' added to your locker. Fit it in Equipment.'};
  },save);}
@@ -180,6 +185,6 @@
   const adapted=shield.id==='fed-adaptive'&&family!=='unknown'&&previous?.family===family&&now-previous.lastHit<=8;
   s.shieldResponse={lastHit:now,family};return adapted?Math.max(0,amount-Math.min(amount,Math.max(0,Number(s.shields)||0)/.8)*.2):amount;
  }
- window.nativeShipyardRefits=Object.freeze({upgrades,weapons,shields,model:id=>models.get(String(id)),level,budget,slots,stats,quote,preview,validateFit,docked,serviceStatus,upgrade,upgradeThrusters,remove,buy,weaponQuote,upgradeWeapon,fit,unfit,advance,shieldHit,
+ window.nativeShipyardRefits=Object.freeze({upgrades,weapons,shields,tools,model:id=>models.get(String(id)),level,budget,slots,stats,quote,preview,validateFit,docked,serviceStatus,upgrade,upgradeThrusters,remove,buy,weaponQuote,upgradeWeapon,fit,unfit,advance,shieldHit,
   canMineralUpgrade:()=>true});
 })();

@@ -9,25 +9,25 @@
     {level:3,name:'Fleet shipyard',price:25000,description:'Industrial transport, cruisers and medical response.'},
     {level:4,name:'Advanced construction',price:60000,description:'Deep-space freight, assault ships and exploration.'},
     {level:5,name:'Capital drydock',price:120000,description:'Armored freight, command ships and deep-space flagships.'},
-    {level:6,name:'Federation starbase',price:300000,description:'Maximum bulk capacity and heavy capital construction.'}
+    {level:6,name:'Federation starbase',price:300000,description:'Heavy capital construction and full fleet access.'}
   ].map(Object.freeze));
   const branches=Object.freeze([
-    {id:'cargo',name:'Cargo & transport',short:'Logistics',description:'Grow your carrying capacity. Move more with each rank.',metric:'cargo',color:'#65d5ba'},
+    {id:'cargo',name:'Cargo & transport',short:'Logistics',description:'Freight tugs, industrial transport and armored cargo ships.',metric:'cargo',color:'#65d5ba'},
     {id:'combat',name:'Combat fleet',short:'Tactical',description:'Escorts to capital ships. Stronger hulls and shields.',metric:'defence',color:'#f0ba77'},
     {id:'support',name:'Science & support',short:'Expedition',description:'Survey, medical response and deep-space exploration.',metric:'specialist',color:'#8db8ff'}
   ].map(Object.freeze));
   // Unlock policy is explicit role data; hull stats and equipment stay with their owners.
   const designs=new Map();
-  function design(branch,rows){for(const [id,level,parent,role]of rows)designs.set(id,Object.freeze({id,branch,level,parent,role}));}
-  design('cargo',[[7,1,null,'Light transport'],[47,2,7,'Utility tug'],[12,2,7,'Local transport'],[13,2,7,'Cargo shuttle'],[8,3,13,'Freight transport'],[56,3,13,'Industrial tug'],[57,3,13,'Industrial tug'],[9,3,13,'Cargo carrier'],[4,4,9,'Deep-space freighter'],[416,5,4,'Armored freight'],[10,6,416,'Bulk cargo carrier']]);
+  function design(branch,rows){for(const [id,level,parent,role]of rows)if(window.nativeFederationShips.purchasableIds.includes(id))designs.set(id,Object.freeze({id,branch,level,parent,role}));}
+  design('cargo',[[7,1,null,'Light transport'],[10,2,7,'Bulk cargo tug'],[12,2,7,'Local transport'],[13,2,7,'Cargo shuttle'],[8,3,13,'Freight transport'],[56,3,13,'Industrial tug'],[57,3,13,'Industrial tug'],[9,3,13,'Cargo carrier'],[4,4,9,'Deep-space freighter'],[416,5,4,'Armored freight']]);
   design('combat',[[6,1,null,'Light escort'],[3,2,6,'Patrol frigate'],[14,2,6,'Escort frigate'],[45,2,6,'Heavy escort'],[2,3,45,'Cruiser'],[441,3,45,'Cruiser'],[1,3,45,'Strike cruiser'],[11,3,45,'Tactical cruiser'],[15,3,45,'Heavy cruiser'],[46,3,45,'Fleet cruiser'],[34,4,15,'Assault escort'],[442,4,15,'Assault escort'],[443,4,15,'Assault escort'],[444,4,15,'Assault escort'],[37,4,15,'Multi-vector assault'],[33,4,15,'Heavy strike cruiser'],[38,5,33,'Command cruiser'],[433,5,33,'Command cruiser'],[445,5,33,'Command cruiser'],[49,5,33,'Fleet dreadnaught'],[60,6,49,'Heavy capital ship']]);
-  design('support',[[436,1,null,'Expedition shuttle'],[437,1,null,'Expedition shuttle'],[5,2,437,'Survey vessel'],[434,2,437,'Exploration vessel'],[435,2,437,'Exploration vessel'],[58,3,5,'Medical response'],[36,4,5,'Deep-space explorer'],[438,4,5,'Deep-space explorer'],[439,4,5,'Deep-space explorer'],[35,5,36,'Exploration flagship'],[440,5,36,'Exploration flagship']]);
+  design('support',[[436,1,null,'Expedition shuttle'],[437,1,null,'Expedition shuttle'],[5,2,437,'Survey vessel'],[434,2,437,'Exploration vessel'],[435,2,437,'Exploration vessel'],[58,3,5,'Medical response'],[36,4,5,'Deep-space explorer'],[438,4,5,'Deep-space explorer'],[439,4,5,'Deep-space explorer'],[450,4,5,'Experimental science vessel'],[35,5,36,'Exploration flagship'],[440,5,36,'Exploration flagship']]);
   const definition=hull=>typeof hull==='object'?hull:window.nativeShipDefinitions.get(hull);
   const blueprint=hull=>designs.get(Number(definition(hull)?.id))||null;
   const requiredLevel=hull=>blueprint(hull)?.level||Math.max(1,Math.min(facilities.length,Math.ceil(Number(definition(hull)?.massClass)||1)));
   function facility(s){
     const saved=s?.shipConstruction?.facility,valid=[1,2].includes(saved?.version)&&Number.isInteger(saved.level)&&saved.level>=1&&saved.level<=facilities.length,level=valid?saved.level:1;
-    const legacyBlueprints=valid?(saved.version===1?catalog(s).filter(h=>h.massClass<=level).map(h=>h.id):(Array.isArray(saved.legacyBlueprints)?saved.legacyBlueprints:[]).filter(id=>window.nativeFederationShips.ids.includes(id))):[];
+    const legacyBlueprints=valid?(saved.version===1?catalog(s).filter(h=>h.massClass<=level).map(h=>h.id):(Array.isArray(saved.legacyBlueprints)?saved.legacyBlueprints:[]).filter(id=>window.nativeFederationShips.purchasableIds.includes(id))):[];
     return {...facilities[level-1],spent:Number(saved?.spent)||0,legacyBlueprints};
   }
   const unlocked=(s,hull,current=facility(s))=>!!blueprint(hull)&&(current.level>=requiredLevel(hull)||current.legacyBlueprints.includes(Number(definition(hull)?.id)));
@@ -40,7 +40,7 @@
     value.orders||=[];value.nextId=Math.max(1,Number(value.nextId)||1);return value;
   }
   function catalog(s){
-    const ids=new Set(window.nativeFederationShips?.ids||[]);
+    const ids=new Set(window.nativeFederationShips?.purchasableIds||[]);
     return window.VexedMirrorWorld.ships.filter(h=>ids.has(h.id)&&!h.devOnly).map(h=>window.nativeShipDefinitions.get(h.id));
   }
   function position(s){
@@ -129,7 +129,7 @@
       if(existing){item.status='commissioned';item.shipId=existing.id;continue;}
       window.nativeCivilianTraffic.initialize(s);
       const ships=s.civilianTraffic.ships,b=berth(s,item.shipType),definition=window.nativeShipDefinitions.get(item.shipType);
-      const ship={id:ships.reduce((n,h)=>Math.max(n,Number(h.id)||0),-1)+1,name:item.name,shipType:item.shipType,
+      const ship={id:window.nativeCivilianPopulation?.nextId?.(s)??ships.reduce((n,h)=>Math.max(n,Number(h.id)||0),-1)+1,name:item.name,shipType:item.shipType,
         playerOwned:true,constructionOrder:item.id,vesselId:station.id+':'+item.id,ownerGovernmentId:16,npcRole:'faction',role:'player-fleet',
         system:1,stationSystem:1,homeSystem:1,operatingBase:1,port:3,x:b.launchX,y:b.launchY,heading:b.heading,speed:0,
         previousX:b.launchX,previousY:b.launchY,phase:'holding',hull:definition.hull,shields:definition.shields,

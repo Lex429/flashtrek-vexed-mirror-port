@@ -85,7 +85,7 @@
   }
   function flightControls(){
     let turnaround=null,qDown=false,sDown=false,reversePress=false,sSeconds=0,stopping=false,wBlocked=false;
-    return {get maneuvering(){return turnaround!==null;},reset(){turnaround=null;qDown=false;sDown=false;reversePress=false;sSeconds=0;stopping=false;wBlocked=false;},command(ship,held,dt=1/60){
+    return {get maneuvering(){return turnaround!==null;},reset(){turnaround=null;qDown=false;sDown=false;reversePress=false;sSeconds=0;stopping=false;wBlocked=false;},cancelManeuver(){turnaround=null;},command(ship,held,dt=1/60){
       const amount=code=>Math.max(0,Math.min(1,Number(held(code))||0));
       const s=!!(held('KeyS')||held('ArrowDown')),stop=!!held('KeyX'),w=!!(held('KeyW')||held('ArrowUp'));
       let drift=!!ship.motionDrift;

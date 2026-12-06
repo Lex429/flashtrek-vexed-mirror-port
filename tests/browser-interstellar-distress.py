@@ -28,7 +28,7 @@ def main():
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
             page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');ready(page)
-            page.evaluate('''()=>{const original=nativeInterstellarDistress.initialize;window.nativeInterstellarDistress={...nativeInterstellarDistress,initialize(s,budget){if(!s.shipRepairs.interstellarDistress){window.__legacyDistressState=JSON.stringify(s);const region=nativeBadlands;window.nativeBadlands=undefined;try{original(s,96);}finally{window.nativeBadlands=region;}window.__v1DistressState=JSON.stringify(s);}return original(s,budget);}};}''')
+            page.evaluate('''()=>{const original=nativeInterstellarDistress.initialize;window.nativeInterstellarDistress={...nativeInterstellarDistress,initialize(s,budget){if(!s.shipRepairs.interstellarDistress){window.__legacyDistressState=JSON.stringify(s);const region=nativeBadlands;window.nativeBadlands=undefined;try{original(s,nativeInterstellarDistress.limit);}finally{window.nativeBadlands=region;}window.__v1DistressState=JSON.stringify(s);}return original(s,budget);}};}''')
             page.locator('[data-menu="dev"]').click()
             page.wait_for_function('()=>nativeNpcDev.getState()?.shipRepairs?.interstellarDistress?.ships.length>70')
             legacy=json.loads(page.evaluate('window.__legacyDistressState'))
@@ -39,7 +39,7 @@ def main():
               window.__realBlocked=nativeSimulation.blocked;window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
               for(let i=0;i<3;i++)nativeInterstellarDistress.initialize(s);
               const saved=s.shipRepairs.interstellarDistress,ships=s.civilianTraffic.ships;
-              check(ships.length===1200&&ships.filter(e=>e.role==='medical').length===100,'Existing population changed');
+              check(ships.length===nativeCivilianPopulation.total&&ships.filter(e=>e.role==='medical').length===70,'Existing population changed');
               const counts={},reasons={},positions=[];
               for(const row of saved.ships){
                 const e=nativeNpcLives.find(s,row.id),point=nativeNpcLives.galaxyPosition(s,e),status=nativeShipRepairs.status(s,e,'civilian');
@@ -51,7 +51,7 @@ def main():
               }
               check(Object.keys(reasons).length===3,'Missing distinct shortage variants');
               check([1,2,3].every(n=>Object.values(counts).includes(n)),'Distribution is uniform');
-              const storms=saved.badlands;check(storms.points.length===160&&storms.ships.length>=30,'Badlands concentration: '+JSON.stringify({ships:storms.ships.length,points:storms.points.length,complete:storms.complete,blocked:storms.points.filter(p=>p.blocked).length}));
+              const storms=saved.badlands;check(storms.points.length===nativeInterstellarDistress.badlandsLimit&&storms.ships.length>=30,'Badlands concentration: '+JSON.stringify({ships:storms.ships.length,points:storms.points.length,complete:storms.complete,blocked:storms.points.filter(p=>p.blocked).length}));
               for(const row of storms.ships){const e=nativeNpcLives.find(s,row.id),p=nativeNpcLives.galaxyPosition(s,e);check(e.system===73&&nativeBadlands.containsGlobal(p.x,p.y),'Storm casualty is outside the Badlands');}
               check(!s.civilianTraffic.life.markets['73:0'],'Badlands gained a civilian market');
               const probe=saved.ships.find(row=>row.reason==='supplies'),target=nativeNpcLives.find(s,probe.id);
@@ -60,7 +60,7 @@ def main():
               check(JSON.stringify(target)===before,'Inspection changed the casualty');
               check(nativeShipSystems.resolve(s,probe.id,s.system)?.entity===target,'Casualty missing from flight targeting');
               nativeCivilianTraffic.select(probe.id);
-              return {population:ships.length,medical:100,stranded:saved.ships.length,badlands:storms.ships.length,reasons,laneCounts:counts,emptyLanes:nativeTravelCorridors.lanes().length-Object.keys(counts).length,probe:probe.id,positionContinuous:true};
+              return {population:ships.length,medical:nativeCivilianPopulation.medicalTotal,stranded:saved.ships.length,badlands:storms.ships.length,reasons,laneCounts:counts,emptyLanes:nativeTravelCorridors.lanes().length-Object.keys(counts).length,probe:probe.id,positionContinuous:true};
             }''')
             page.wait_for_timeout(1000);page.screenshot(path=str(OUT/'01-stranded-in-flight.png'))
             page.evaluate('''()=>{nativeNpcDev.showMap();if(!nativeGalaxyOverview.select(__stranded.interstellarBrowserProof.id))throw Error('Casualty missing from map');}''')
@@ -103,7 +103,7 @@ def main():
               for(const row of old.badlands.ships)if(!current.badlands.ships.some(now=>JSON.stringify(now)===JSON.stringify(row)))throw Error('Continue replaced an existing Badlands casualty');
               if(JSON.stringify(nativeNpcLives.find(s,proof.id))!==proof.savedTarget)throw Error('Continue changed the disabled ship');
               if(JSON.stringify(nativeNpcLives.find(s,proof.badlandsTarget.id))!==proof.badlandsTarget.data)throw Error('Continue relocated or changed the Badlands casualty');
-              if(s.civilianTraffic.ships.length!==1200)throw Error('Continue duplicated crews');
+              if(s.civilianTraffic.ships.length!==nativeCivilianPopulation.total)throw Error('Continue duplicated crews');
               const ids=current.ships.concat(current.badlands.ships).map(row=>row.id);if(new Set(ids).size!==ids.length)throw Error('Continue duplicated casualty identities');
               nativeInterstellarDistress.initialize(s);
               if(current.badlands.ships.some(row=>!ids.includes(row.id)))throw Error('Repeated initialization duplicated casualties');
@@ -127,15 +127,15 @@ def main():
               const base=JSON.stringify(old.shipRepairs.interstellarDistress.ships),initialWrite=nativeSaveStorage.write(old);if(!initialWrite.ok)throw Error(initialWrite.error);
               resumeNativeGame('normal');const s=__normalStranded,saved=nativeSaveStorage.read('normal');
               if(JSON.stringify(s.shipRepairs.interstellarDistress.ships)!==base)throw Error('Badlands migration changed existing encounters');
-              const pack=s.shipRepairs.interstellarDistress.badlands;if(pack.points.length!==160||pack.ships.length<30)throw Error('Old encounter layout did not receive Badlands casualties');
+              const pack=s.shipRepairs.interstellarDistress.badlands;if(pack.points.length!==nativeInterstellarDistress.badlandsLimit||pack.ships.length<30)throw Error('Old encounter layout did not receive Badlands casualties');
               if(JSON.stringify(saved.shipRepairs.interstellarDistress)!==JSON.stringify(s.shipRepairs.interstellarDistress))throw Error('Badlands extension was not saved automatically');
               const initial=pack.ships.length,beforeDeliveries=s.civilianTraffic.ships.reduce((n,e)=>n+(e.deliveries||0),0),start=nativeSimulation.seconds(s);
               window.nativeSimulation={...nativeSimulation,blocked:()=>false};
-              try{for(let i=0;i<1200&&pack.ships.length<160;i++){nativeSimulation.advance(s,.5);nativeSimulationFrame.begin(s);try{nativeSolEconomy.advance(s,.5);nativeCivilianTraffic.advance(s,.5);nativeCombatShots.advance(s,.5);nativeShipEffects.advance(s,.5);}finally{nativeSimulationFrame.end(s);}}}
+              try{for(let i=0;i<1200&&pack.ships.length<nativeInterstellarDistress.badlandsLimit;i++){nativeSimulation.advance(s,.5);nativeSimulationFrame.begin(s);try{nativeSolEconomy.advance(s,.5);nativeCivilianTraffic.advance(s,.5);nativeCombatShots.advance(s,.5);nativeShipEffects.advance(s,.5);}finally{nativeSimulationFrame.end(s);}}}
               finally{window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();}
-              if(pack.ships.length!==160)throw Error('Completed jobs did not fill the pending Badlands layout: '+JSON.stringify({initial,final:pack.ships.length,seconds:nativeSimulation.seconds(s)-start}));
+              if(pack.ships.length!==nativeInterstellarDistress.badlandsLimit)throw Error('Completed jobs did not fill the pending Badlands layout: '+JSON.stringify({initial,final:pack.ships.length,seconds:nativeSimulation.seconds(s)-start}));
               const write=nativeSaveStorage.write(s);if(!write.ok)throw Error(write.error);
-              return {initialBadlands:initial,badlands:160,filledAfterSeconds:nativeSimulation.seconds(s)-start,deliveriesCompleted:s.civilianTraffic.ships.reduce((n,e)=>n+(e.deliveries||0),0)-beforeDeliveries,previousEncountersRetained:true,automaticVerifiedSave:true};
+              return {initialBadlands:initial,badlands:nativeInterstellarDistress.badlandsLimit,filledAfterSeconds:nativeSimulation.seconds(s)-start,deliveriesCompleted:s.civilianTraffic.ships.reduce((n,e)=>n+(e.deliveries||0),0)-beforeDeliveries,previousEncountersRetained:true,automaticVerifiedSave:true};
             }''',v1)
             assert not errors and not failed,(errors,failed)
             report['passed']=True;browser.close()

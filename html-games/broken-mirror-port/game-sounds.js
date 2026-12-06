@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const root='assets/game-sounds/',buffers=new Map(),voices=new Set(),last=new Map(),selections=new Map(),shuffleBags=new Map(),played={},recent=[],failed=[],buses={};
-  const limits=Object.freeze({voices:12,ui:3,weapon:6,impact:4,explosion:6,transport:1,hearing:1100});
+  const limits=Object.freeze({voices:12,ui:3,shipyard:4,weapon:6,impact:4,explosion:6,transport:1,spore:1,hearing:1100});
   let clips={},banks={},context=null,master=null,decoding=null,getState=()=>null,generation=0,asteroidExplosionIndex=0;
   let variationSeed=(Math.trunc(performance.now()*1000)^0x9e3779b9)>>>0;
   function audioRandom(){
@@ -46,7 +46,7 @@
       const compressor=context.createDynamicsCompressor();compressor.threshold.value=-12;compressor.ratio.value=5;
       if(compressor.knee)compressor.knee.value=18;if(compressor.attack)compressor.attack.value=.003;if(compressor.release)compressor.release.value=.16;
       master.connect(compressor);compressor.connect(context.destination);
-      for(const group of ['ui','weapon','impact','explosion','foregroundExplosion','transport']){buses[group]=context.createGain();buses[group].gain.value=1;buses[group].connect(master);}
+      for(const group of ['ui','shipyard','weapon','impact','explosion','foregroundExplosion','transport','spore']){buses[group]=context.createGain();buses[group].gain.value=1;buses[group].connect(master);}
     }
     if(context.state==='suspended')context.resume().catch(()=>{});
     decoding||=ready.then(()=>Promise.all(Object.entries(clips).map(async([kind,clip])=>{
@@ -73,7 +73,7 @@
     }else{try{voice.source.stop();}catch{}disconnect(voice);}
   }
   function stop(){generation++;for(const voice of [...voices])retire(voice);last.clear();}
-  function stopWorld(){generation++;for(const voice of [...voices])if(voice.group!=='ui')retire(voice);}
+  function stopWorld(){generation++;for(const voice of [...voices])if(voice.group!=='ui'&&voice.group!=='shipyard')retire(voice);}
   function duckExplosions(){
     const gain=buses.explosion?.gain;if(!gain)return;const at=context.currentTime;
     if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(at);else{gain.cancelScheduledValues?.(at);gain.setValueAtTime(gain.value,at);}
@@ -189,11 +189,21 @@
     if(!live(state)||[...voices].some(voice=>voice.group==='transport'))return false;
     return play('transport',{group:'transport',priority:5,cooldown:450,check:()=>live(state)});
   }
+  function sporeJump(state){
+    if(!live(state))return false;
+    return play('sporeJump',{group:'spore',priority:5,volume:.9,cooldown:250,phase:'spore-jump',simulationAt:window.nativeSimulation?.seconds?.(state)??null,check:()=>live(state)});
+  }
   const uiKinds={map:'navigation',navigation:'navigation',inventory:'inventory',scan:'scan',trade:'trade',comms:'comms',repair:'repair',save:'confirm',confirm:'confirm',close:'close',reject:'deny',pause:'click',click:'click'};
   function ui(action){return play(uiKinds[action]||'click');}
   function payment(state){
     return play('payment',{group:'ui',priority:5,cooldown:0,phase:'settlement',check:()=>state===getState()&&inGame()});
   }
+  function shipyard(action,{shipId=null,pan=0,rank=1,check=()=>true}={}){
+    const kind={charge:'yardCharge',online:'yardOnline',unlock:'yardUnlock',complete:'yardComplete'}[action];
+    const level=Math.max(1,Math.min(6,Math.trunc(Number(rank))||1)),profile=action==='unlock'?kind:kind+'Rank'+level;
+    return !!kind&&play(kind,{profile,group:'shipyard',priority:5,cooldown:0,shipId,pan,phase:action,check:()=>inGame()&&check()});
+  }
+  function stopShipyard(){for(const voice of [...voices])if(voice.group==='shipyard')retire(voice,.025);}
   function buttonKind(button){
     const id=button.id||'',data=button.dataset,attributes=button.getAttributeNames().join(' ');
     if(data.close!==undefined||data.back!==undefined||data.resume!==undefined||button.matches('.inventory-close,.encounter-close,.comm-exit'))return 'close';
@@ -217,13 +227,14 @@
     if(button.closest('[data-equipment-action],[data-repair-device],[data-equipment-place]'))return;
     // Delivery feedback comes from the completed transaction, including failures.
     if(button.hasAttribute('data-cargo-deliver'))return;
+    if(button.matches('[data-build-upgrade],[data-rank-skip]'))return;
     ui(buttonKind(button));
   });
   addEventListener('native-soundchange',event=>{if(event.detail.enabled){if(master)master.gain.value=.7;unlock();}else{stop();if(master)master.gain.value=0;}});
   addEventListener('native-pausechange',event=>{if(event.detail.paused)stopWorld();if(inGame())ui(event.detail.paused?'pause':'close');});
   addEventListener('native-inventorychange',event=>{if(event.detail.active)stopWorld();if(inGame())ui(event.detail.active?'inventory':'close');});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-  window.nativeGameSounds=Object.freeze({attach(state){getState=state;},ui,payment,weapon,impact,asteroidDestroyed,asteroidHit,shipAsteroidHit,transport,stop,
+  window.nativeGameSounds=Object.freeze({attach(state){getState=state;},ui,payment,shipyard,stopShipyard,weapon,impact,asteroidDestroyed,asteroidHit,shipAsteroidHit,transport,sporeJump,stop,
     ready:()=>decoding||ready,
     snapshot:()=>({enabled:enabled(),state:context?.state||'locked',decoded:[...buffers.keys()],banks:Object.fromEntries(Object.entries(banks).map(([name,entries])=>[name,entries.length])),failed:[...failed],played:{...played},active:voices.size,limits,recent:recent.map(item=>({...item}))})});
 })();

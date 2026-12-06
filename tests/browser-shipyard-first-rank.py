@@ -19,7 +19,7 @@ try:
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('()=>{const frame=nativeSimulationFrame;window.nativeSimulationFrame={...frame,run(){}};}')
-  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   page.evaluate('''()=>{const s=nativeNpcDev.getState(),yard=nativeShipConstruction.position(s),earth=nativeSystemCatalog.bodies(1).find(b=>b.id===3);Object.assign(s,{system:1,localBody:3,localBodySystem:1,localSystemVersion:2,phase:'flight',landed:false,vx:0,vy:0,speed:0,x:yard.x-earth.x,y:yard.y-earth.y});for(const key of ['shipyardDock','localCruise','arrivalApproach','pendingTransit','manualFlightRegion'])delete s[key];}''')
   for width,height in [(1920,1080),(1440,1000),(1366,768),(1366,600),(1280,720),(1200,700),(1101,700),(1024,768),(960,540),(768,900),(600,800),(390,844),(375,667),(360,640)]:
    page.set_viewport_size({'width':width,'height':height});page.evaluate('window.scrollTo(0,0)')

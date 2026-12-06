@@ -1,4 +1,4 @@
-"""Actual Dev starter fleet, safe firing lanes, a mixed-fleet battle and reload."""
+"""Explicit fleet fixture, safe firing lanes, a mixed-fleet battle and reload."""
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -9,11 +9,13 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:report['errors'].append(str(e)))
+  page.add_init_script(path=str(ROOT/'html-games/broken-mirror-port/dev-fleet.js'))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=full');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('()=>{const t=nativeCivilianTraffic;window.nativeCivilianTraffic={...t,initialize(s,...a){window.__safety=s;return t.initialize(s,...a);}};window.__safetyFrame=nativeSimulationFrame;window.nativeSimulationFrame={...__safetyFrame,run(){}};}')
-  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>window.__safety?.devFleet?.ships.length===11&&!nativeMenuTransition.snapshot().active',timeout=120000)
+  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>!!window.__safety',timeout=120000)
+  page.evaluate('nativeDevFleet.start(__safety)');page.wait_for_function('()=>window.__safety?.devFleet?.ships.length===11&&!nativeMenuTransition.snapshot().active',timeout=120000)
   report['starter']=page.evaluate('()=>{const s=__safety;return {population:s.civilianTraffic.ships.length,medical:s.civilianTraffic.ships.filter(h=>nativeShipDefinitions.forEntity(s,h).capabilities.medical).length,ships:s.devFleet.ships.map(id=>{const h=nativeNpcLives.find(s,id);return {id,type:h.shipType,name:nativeShipDefinitions.get(h.shipType).name,owned:h.playerOwned,order:h.fleetOrder.mode};})};}')
-  assert report['starter']['population']==1200 and report['starter']['medical']==100;assert len({h['type'] for h in report['starter']['ships']})==11
+  assert report['starter']['population']==840 and report['starter']['medical']==70;assert len({h['type'] for h in report['starter']['ships']})==11
   page.evaluate('nativeShipInventory.open({page:"fleet"})');page.wait_for_timeout(2000);page.screenshot(path=str(OUT/'dev-starting-fleet.png'));page.locator('.inventory-close').click()
   report['firingLane']=page.evaluate("""()=>{
    const s=__safety,ships=s.devFleet.ships.map(id=>nativeNpcLives.find(s,id)),a=ships[0],b=ships[1],enemy=s.civilianTraffic.ships.find(h=>!h.playerOwned&&!h.scriptedDemo&&!h.journey&&!nativeShipDefinitions.forEntity(s,h).capabilities.medical&&nativeShipDefinitions.forEntity(s,h).hull>=400);

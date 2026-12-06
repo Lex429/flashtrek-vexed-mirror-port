@@ -20,13 +20,15 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        # The actual Dev menu starts the rescue without fixture damage or travel.
+        # Repair artwork uses an explicit fixture; ordinary Dev starts stay clean.
         demo=browser.new_page(viewport={'width':1280,'height':850})
         demo.on('pageerror',lambda e:errors.append(str(e)))
-        demo.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        demo.add_init_script(path=str(ROOT/'html-games/broken-mirror-port/dev-repair-demo.js'))
+        demo.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         demo.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
         demo.locator('[data-menu="dev"]').click()
         demo.wait_for_function('()=>!!nativeNpcDev.getState()',timeout=30000)
+        demo.evaluate('nativeDevRepairDemo.start(nativeNpcDev.getState())')
         initial_demo=demo.evaluate(r"""()=>{
           const s=nativeNpcDev.getState(),d=s.devRepairDemo,target=nativeNpcLives.find(s,d.targetId),medic=nativeNpcLives.find(s,d.medicalId);
           if(target.phase!=='disabled'||target.hull!==d.initialHull||medic.task.kind!=='medical')throw Error('Dev launch did not start its real rescue');
@@ -61,17 +63,19 @@ try:
             'window.nativeDamageArtPreparation=parent.nativeDamageArtPreparation;',
             'window.nativeDamageArtPreparation={run:iterator=>new Promise((resolve,reject)=>{window.releaseDotPreparation=()=>parent.nativeDamageArtPreparation.run(iterator).then(resolve,reject);})};')
         cold.route('**/live-repair-assets.html*',lambda route:route.fulfill(content_type='text/html',body=cold_assets))
-        cold.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        cold.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         cold.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
         cold.evaluate('startNativeDevGame()')
         cold.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships.length')
         cold.evaluate(r"""()=>{
           const s=nativeNpcDev.getState(),e=s.civilianTraffic.ships.find(e=>e.shipType===23);
+          nativeNpcLives.interrupt(s,e,'Cold repair fixture');
           s.system=47;s.landed=false;s.x=1000;s.y=1000;s.speed=0;s.localCruise=null;
           s.civilianTraffic.ships=[e];s.civilianTraffic.disputes=[];s.civilianTraffic.retaliations=[];s.solEconomy.freighters=[];
           s.shipRepairs.missions=[];s.shipRepairs.calls=[];s.shipRepairs.nextPollAt=0;
           e.nextActionAt=null;e.lifeScheduleToken++;e.cargo=null;delete e.localLeg;delete e.journey;
           Object.assign(e,{system:47,x:1080,y:1000,shields:0,phase:'docked',repairDeuranium:20});
+          nativeNpcLives.invalidateMembership(s);nativeShipRepairs.invalidateMembership(s);nativeShipSystems.invalidate(s);nativeManualFlight.initializeRegion(s);
           const d=nativeShipDefinitions.describe(s,e,{category:'civilian'});
           nativeShipSystems.applyHit(s,{target:d,point:{x:e.x,y:e.y},from:{x:1000,y:1000}},{damage:d.definition.hull*.8,kind:'beam'},{id:'player',system:47});
           window.coldDotDraws=0;const ctx=document.querySelector('#space').getContext('2d'),drawImage=ctx.drawImage;
@@ -134,7 +138,7 @@ try:
         page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate('startNativeDevGame()')
         page.wait_for_function('()=>nativeNpcDev.getState() && nativeSolAsteroids.placements.length',timeout=120000)

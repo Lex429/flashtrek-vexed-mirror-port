@@ -193,7 +193,7 @@
     }
     if(changed)render(window.nativeShipLoot.status(bridge.state(),ref));
   }
-  const layout=new ResizeObserver(()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(fitPages);});for(const pane of Object.values(panes)){layout.observe(pane.grid);layout.observe(pane.root);const rig=pane.root.querySelector('.loot-rig');if(rig)layout.observe(rig);}
+  const layout=new ResizeObserver(()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(fitPages);});for(const pane of Object.values(panes))layout.observe(pane.grid);
   function tickCounts(now){
     counterFrame=0;if(!active()){counters.clear();return;}
     for(const [key,counter] of counters){

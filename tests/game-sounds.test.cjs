@@ -36,7 +36,7 @@ async function fixture({missingPhaserVariants=false}={}){
 }
 
 test('imported originals match their hashes and complete gameplay recordings retain their full duration',()=>{
-  assert.equal(Object.keys(catalogue.clips).length,66);
+  assert.equal(Object.keys(catalogue.clips).length,90);
   const full=new Set(['phaser','transport','asteroidHit','asteroidExplosion','asteroidExplosionAlt','shipAsteroidHit','shipExplosion','shipExplosionAlt']);
   for(const [kind,clip] of Object.entries(catalogue.clips)){
     const bytes=fs.readFileSync(path.join(root,'assets/game-sounds',clip.file));
@@ -47,6 +47,72 @@ test('imported originals match their hashes and complete gameplay recordings ret
       assert.ok(clip.metrics.onsetMs<=10);assert.ok(clip.metrics.peak<.95);
       for(const original of clip.derivedFrom)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/game-sounds',original.file))).digest('hex'),original.sha256);
     }
+  }
+});
+test('spore rupture is immediate, bounded, and shares mute, visibility and pause gates',async()=>{
+  const f=await fixture(),before=JSON.stringify(f.state);
+  assert.equal(f.api.sporeJump(f.state),true);assert.equal(f.api.sporeJump(f.state),false);
+  const cue=f.api.snapshot().recent.at(-1);assert.equal(cue.kind,'sporeJump');assert.equal(cue.group,'spore');assert.equal(cue.phase,'spore-jump');assert.equal(cue.delayMs,0);
+  f.tick(300);assert.equal(f.api.sporeJump(f.state),true);assert.equal(f.api.snapshot().active,1);
+  f.mute(true);assert.equal(f.api.sporeJump(f.state),false);assert.equal(f.api.snapshot().active,0);
+  f.mute(false);f.tick();f.block(true);assert.equal(f.api.sporeJump(f.state),false);
+  f.block(false);f.document.hidden=true;assert.equal(f.api.sporeJump(f.state),false);assert.equal(JSON.stringify(f.state),before);
+  assert.equal(catalogue.clips.sporeJump.recipe.oscillators,0);assert.ok(catalogue.clips.sporeJump.metrics.highBandTonalFrameFraction<.2);
+});
+
+test('facility cues share mute and visibility gates, retain ship identity and stop without cutting other UI',async()=>{
+  const f=await fixture(),before=JSON.stringify(f.state);let active=true;
+  f.block(true);
+  for(const action of ['charge','online','unlock','complete']){
+    assert.equal(f.api.shipyard(action,{shipId:action==='unlock'?35:null,pan:.4,check:()=>active}),true);f.tick();
+  }
+  const cues=f.api.snapshot().recent;
+  assert.deepEqual(Array.from(cues,c=>c.kind),['yardCharge','yardOnline','yardUnlock','yardComplete']);
+  assert.ok(cues.every(c=>c.group==='shipyard'&&c.bus==='shipyard'&&c.priority===5));
+  assert.equal(cues[2].shipId,35);assert.equal(cues[2].phase,'unlock');assert.equal(cues[2].pan,.4);
+  f.api.ui('map');assert.equal(f.api.snapshot().active,5);
+  f.api.stopShipyard();assert.ok(f.sources.slice(0,4).every(s=>s.stopped));assert.ok(!f.sources.at(-1).stopped);
+  assert.equal(f.api.snapshot().active,1);
+  active=false;assert.equal(f.api.shipyard('unlock',{check:()=>active}),false);
+  assert.equal(f.api.shipyard('invalid'),false);
+  f.mute(true);assert.equal(f.api.shipyard('charge'),false);assert.equal(f.api.snapshot().active,0);
+  f.mute(false);f.document.hidden=true;assert.equal(f.api.shipyard('complete'),false);
+  assert.equal(JSON.stringify(f.state),before);
+});
+test('blueprint releases cycle recorded mechanical contacts while retaining one unlock event per ship',async()=>{
+  const f=await fixture(),before=JSON.stringify(f.state),bank=catalogue.banks.yardUnlock;
+  assert.equal(bank.length,5);
+  for(let i=0;i<11;i++){
+    assert.equal(f.api.shipyard('unlock',{shipId:100+i,pan:(i/10-.5)*.6}),true);
+    f.sources.at(-1).onended();f.tick(140);
+  }
+  const cues=Array.from(f.api.snapshot().recent);
+  assert.deepEqual(cues.map(c=>c.variant),Array.from({length:11},(_,i)=>bank[i%bank.length]));
+  assert.deepEqual(cues.map(c=>c.shipId),Array.from({length:11},(_,i)=>100+i));
+  assert.ok(cues.every(c=>c.kind==='yardUnlock'&&c.phase==='unlock'&&c.group==='shipyard'));
+  assert.equal(new Set(bank.map(k=>catalogue.clips[k].sha256)).size,5);
+  assert.equal(JSON.stringify(f.state),before);
+});
+test('each facility rank selects its own pressure, steel impact and chamber seal recordings',async()=>{
+  const f=await fixture(),before=JSON.stringify(f.state);
+  for(let rank=1;rank<=6;rank++)for(const [action,kind]of [['charge','yardCharge'],['online','yardOnline'],['complete','yardComplete']]){
+    assert.equal(f.api.shipyard(action,{rank}),true);
+    const cue=f.api.snapshot().recent.at(-1);
+    assert.equal(cue.kind,kind);assert.equal(cue.profile,kind+'Rank'+rank);
+    assert.equal(cue.variant,rank===1?kind:kind+'Rank'+rank);
+    f.sources.at(-1).onended();f.tick();
+  }
+  assert.equal(JSON.stringify(f.state),before);
+});
+test('prestige audio has recorded source provenance and no sustained bright-tone layers',()=>{
+  const pack=catalogue.shipyardSoundPack;
+  assert.equal(pack.id,'industrial-recordings-v5');
+  assert.equal(Object.keys(pack.sourceMaterial).length,7);
+  for(const clip of Object.values(catalogue.clips).filter(c=>c.generator==='build-shipyard-audio.py')){
+    assert.ok(clip.derivedFrom.length>=3);
+    assert.ok(clip.derivedFrom.every(parent=>parent.file.startsWith('source-material/')));
+    assert.ok(clip.metrics.highBandTonalFrameFraction<.20);
+    assert.ok(!('carrierHz' in clip.recipe));
   }
 });
 test('private audio banks vary accepted shots while keeping NPC cooldowns shared across variants',async()=>{

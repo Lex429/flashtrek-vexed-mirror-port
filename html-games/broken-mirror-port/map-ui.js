@@ -20,6 +20,10 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const number = value => Math.round(value).toLocaleString();
+  const fuelNumber = value => Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
+  const fuelQuote=document.createElement('section');fuelQuote.className='map-warp-fuel';fuelQuote.hidden=true;fuelQuote.setAttribute('aria-label','Warp antimatter');
+  fuelQuote.innerHTML='<div class="map-fuel-values"><span>Warp cost <strong data-warp-fuel="cost"></strong></span><span>You have <strong data-warp-fuel="available"></strong></span><span class="map-fuel-balance" data-warp-fuel="balance"></span></div><p data-warp-fuel="minimum"></p>';
+  root.querySelector('.map-message').before(fuelQuote);
   const coordinateFormat = new Intl.NumberFormat('en-US', {maximumFractionDigits:0});
   const coordinate = value => coordinateFormat.format(Math.round(Number(value) || 0) || 0);
   const call = (action, value = 0) => window.nativeNavigation.call(action, value);
@@ -45,7 +49,9 @@
   let lastFrame=0, overviewFollow=true, shipArt=null, shipArtKey='', shipArtToken=0;
   let level='system',cameraFlight=null,lastControllerFrame=0,controllerUsed=false,pathSignature='';
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  let zoomDelay,zoomRepeat,zoomHeld=false;
+  let zoomDelay,zoomRepeat,zoomHeld=false,pointerModePending=false;
+  const asteroidPanel=window.nativeMapAsteroids?.create({root,viewport,redraw:requestDraw,onSelect:selectAsteroid,getSelection:()=>selected?.asteroid,isMarked:id=>!!markers[`asteroid:${id}`]});
+  const stationPanel=window.nativeMapStations?.create({root,redraw:requestDraw,onSelect:selectStation,getSelection:()=>selected?.station,isMarked:id=>!!markers[`station:${id}`]});
   function stopZoomHold(){clearTimeout(zoomDelay);clearInterval(zoomRepeat);}
   function overviewBounds(){
     const positions=[...state.nodes,state.shipPosition].filter(Boolean),xs=positions.map(node=>node.x),ys=positions.map(node=>node.y);
@@ -100,6 +106,11 @@
     });
   }
   function selectedNode() {
+    if(selected.station||selected.asteroid!==undefined){
+      const row=selected.station?stationPanel?.get(selected.station):asteroidPanel?.get(selected.asteroid);if(!row)return;
+      const earth=window.nativeManualFlight.chartPosition(1),units=window.nativeManualFlight.unitsPerChartPoint;
+      return {...row,kind:selected.station?'station':'asteroid',x:earth.x+row.x/units,y:earth.y+row.y/units};
+    }
     if (selected.body !== undefined) return solBodies(selected.system).find(body => body.id === selected.body);
     return state.nodes.find(node => node.id === selected.system) || state.selected;
   }
@@ -109,15 +120,17 @@
     if(reducedMotion.matches)camera={...goal};requestDraw();
   }
   function setLevel(value){level=value;root.dataset.level=value;}
-  function pcControls(){
+  function pcControls(deferPath=false){
+    if(deferPath&&controllerUsed)pointerModePending=true;
     controllerUsed=false;
     if(cameraFlight){cameraFlight=null;goal={...camera};}
     for(const button of root.querySelectorAll('.map-action-focus'))button.classList.remove('map-action-focus');
     syncPath();
   }
   function syncPath(){
+    if(pointerModePending)return;
     const system=state.nodes.find(node=>node.id===selected.system),name=systemName(system),node=selectedNode();
-    const signature=[level,selected.system,selected.body,name,node?.name,controllerUsed].join('|');if(signature===pathSignature)return;pathSignature=signature;root.dataset.input=controllerUsed?'controller':'pc';
+    const signature=[level,selected.system,selected.body,selected.station,selected.asteroid,name,node?.name,controllerUsed].join('|');if(signature===pathSignature)return;pathSignature=signature;root.dataset.input=controllerUsed?'controller':'pc';
     root.querySelector('.map-breadcrumbs').innerHTML=`<button type="button" data-map-view="galaxy" ${level==='galaxy'?'aria-current="page"':''}>Galaxy</button>${level!=='galaxy'?`<span>›</span><button type="button" data-map-view="system" ${level==='system'?'aria-current="page"':''}>${escape(name)}</button>`:''}${level==='destination'?`<span>›</span><span aria-current="page">${escape(node?.name||name)}</span>`:''}`;
     const help=controllerUsed?(level==='galaxy'?'D-pad / stick: nearby systems · ✕: open system':level==='system'?'D-pad / stick: nearby planets · ✕: destination details':'D-pad: choose action · ✕: confirm action')+' · L2 / R2: zoom · ○ / B: back · R3: your ship':'Click to select · Double-click to zoom · Scroll to zoom · Drag to move · Esc: close';
     const helpNode=root.querySelector('.map-help');if(helpNode.textContent!==help)helpNode.textContent=help;
@@ -162,7 +175,12 @@
     requestDraw();
   }
   function controller(input,at){
-    if(root.hidden)return;if(input.direction||input.pressed.length||input.held[6]||input.held[7]){controllerUsed=true;syncPath();}
+    if(root.hidden)return;
+    if(input.pressed.includes(4)){asteroidPanel?.toggle(undefined,true);return;}
+    if(input.pressed.includes(5)){stationPanel?.toggle(undefined,true);return;}
+    if(asteroidPanel?.controller(input))return;
+    if(stationPanel?.controller(input))return;
+    if(input.direction||input.pressed.length||input.held[6]||input.held[7]){controllerUsed=true;syncPath();}
     const dt=lastControllerFrame?clamp((at-lastControllerFrame)/1000,0,.05):0;lastControllerFrame=at;
     if(input.pressed.includes(1)){back();return;}
     if(input.pressed.includes(11)){centerOnShip(true);return;}
@@ -173,13 +191,18 @@
     if(input.direction){if(level==='destination')focusAction(input.direction);else browse(input.direction);}
     if(input.pressed.includes(0)){if(level==='galaxy')enterSystem();else if(level==='system')openDestination();else focusAction()?.click();}
   }
-  function markerID() { return selected.body !== undefined ? `body:${selected.system}:${selected.body}` : `system:${selected.system}`; }
+  function markerID() { return selected.asteroid!==undefined?`asteroid:${selected.asteroid}`:selected.station?`station:${selected.station}`:selected.body !== undefined ? `body:${selected.system}:${selected.body}` : `system:${selected.system}`; }
   function requestDraw() { if (!frame && !root.hidden) frame = requestAnimationFrame(draw); }
   function refresh() {
     if (root.hidden) return;
     const next = call('state', selected);
     if (!next?.ok) { close(false); return; }
     state = next;
+    asteroidPanel?.refresh();
+    stationPanel?.refresh();
+    if(selected.station&&!stationPanel?.get(selected.station)||selected.asteroid!==undefined&&!asteroidPanel?.get(selected.asteroid)){
+      selected={system:state.current,body:state.localBody};state=call('state',selected);
+    }
     followGoal();loadMapShip();
     updateInfo();
     requestDraw();
@@ -201,7 +224,7 @@
   function close(focus = true) {
     const wasOpen = !root.hidden;
     root.hidden = true; clearInterval(timer); timer = undefined; drag = null;
-    hover.hidden=true;
+    hover.hidden=true;pointerModePending=false;
     cameraFlight=null;lastControllerFrame=0;
     stopZoomHold();zoomHeld=false;
     cancelAnimationFrame(frame); frame = 0;
@@ -237,6 +260,14 @@
     if (body !== undefined) selected.body = Number(body);
     message = ''; refresh();
   }
+  function selectStation(row){
+    selected={system:row.system,station:row.id};
+    setLevel('destination');message='';refresh();
+  }
+  function selectAsteroid(row){
+    selected={system:row.system,asteroid:row.id};
+    setLevel('destination');message='';refresh();
+  }
   function updateInfo() {
     const node = selectedNode();
     if (!node) return;
@@ -246,40 +277,58 @@
     root.querySelector('[data-coordinate="x"]').textContent = `X: ${coordinate(state.galaxyShipPosition.x)}`;
     root.querySelector('[data-coordinate="y"]').textContent = `Y: ${coordinate(state.galaxyShipPosition.y)}`;
     root.querySelector('.map-coordinates').title = "Your ship's galactic coordinates";
-    root.querySelector('.map-destination-info h3').textContent = selected.body !== undefined ? node.name : `${systemName(node)} system`;
-    const distance = selected.body !== undefined ? Math.hypot(node.x-state.shipPosition.x, node.y-state.shipPosition.y)*1000 : state.selected.manualDistance;
-    root.querySelector('.map-destination-meta').textContent = selected.body !== undefined
+    const station=!!selected.station,asteroid=selected.asteroid!==undefined;root.dataset.pointDestination=String(station||asteroid);
+    const heading=root.querySelector('.map-destination-info h3');heading.textContent=station||asteroid||selected.body!==undefined?node.name:`${systemName(node)} system`;heading.title=heading.textContent;
+    const distance = asteroid?node.distance:station?state.selected.manualDistance:selected.body !== undefined ? Math.hypot(node.x-state.shipPosition.x, node.y-state.shipPosition.y)*1000 : state.selected.manualDistance;
+    root.querySelector('.map-destination-meta').textContent = asteroid
+      ? `Asteroid · ${number(distance)} units away`
+      : station
+      ? `${node.systemName} · ${node.type==='shipyard'?'Shipyard':node.type==='construction'?'Construction yard':'Station'} · ${number(distance)} units away`
+      : selected.body !== undefined
       ? `${systemName(state.selected)} · ${node.kind?.replaceAll("_"," ")||"world"} · ${number(distance)} units away${node.port ? ' · Port' : ''}`
-      : selected.system === state.current ? 'Your current solar system' : state.selected.travelDays >= 0 ? `${number(state.selected.travelDays)} days · ${number(state.selected.fuel)} t antimatter` : 'Manual navigation only';
+      : selected.system === state.current ? 'Your current solar system' : state.selected.travelDays >= 0 ? `${number(state.selected.travelDays)} days at warp` : 'Manual navigation only';
     const system = selected.body!==undefined && state.selected.localWorlds?.[selected.body] ? {...state.selected,...state.selected.localWorlds[selected.body]} : state.selected, welcome = reception(system);
     const badge = root.querySelector('.map-welcome');
-    badge.textContent = welcome.text;
-    badge.dataset.tone = welcome.tone;
-    badge.title = `Your reception in ${systemName(system)} system`;
+    badge.textContent = asteroid?node.type==='unknown'?'Unidentified':'Identified':welcome.text;
+    badge.dataset.tone = asteroid?node.type==='unknown'?'unknown':'friendly':welcome.tone;
+    badge.title = asteroid?node.type==='unknown'?'Mine a first sample to identify this mineral.':node.name:`Your reception in ${systemName(system)} system`;
     const status = root.querySelector('.map-system-status');
-    status.hidden = system.status !== 'Forbidden';
+    status.hidden = asteroid||system.status !== 'Forbidden';
     status.textContent = status.hidden ? '' : 'Restricted space';
     const population = selected.body !== undefined ? system.localPopulations?.[selected.body] : system.population;
     const residents = system.known && Number.isFinite(population) && population >= 0;
-    const facts = [
+    const facts = asteroid?[
+      ['Use',node.use],['Contact',node.status],['Location',node.region],['Requires',node.miningLaser]
+    ]:[
       ['Government',system.governmentName],
       ['Your standing',system.known && Number.isFinite(system.prestige) ? `${system.prestige>0?'+':''}${number(system.prestige)}` : 'Unknown'],
-      ['Population',residents ? population ? populationNumber.format(population) : 'Uninhabited' : 'Unknown'],
-      ['System strength',system.known ? number(system.strength) : 'Unknown']
+      station?['Services',node.services]:['Population',residents ? population ? populationNumber.format(population) : 'Uninhabited' : 'Unknown'],
+      station?['Travel',state.selected.canCruise||local?'Local cruise':`${number(state.selected.travelDays)} days at warp`]:['System strength',system.known ? number(system.strength) : 'Unknown']
     ];
-    root.querySelector('.map-system-facts').innerHTML = facts.map(([label,value])=>`<div><dt>${escape(label)}</dt><dd${label==='Population'&&residents?` title="${number(population)} inhabitants"`:''}>${escape(value)}</dd></div>`).join('');
+    root.querySelector('.map-system-facts').innerHTML = facts.map(([label,value])=>`<div><dt>${escape(label)}</dt><dd${station||asteroid?` title="${escape(value)}"`:label==='Population'&&residents?` title="${number(population)} inhabitants"`:''}>${escape(value)}</dd></div>`).join('');
     const cruise = root.querySelector('[data-action="cruise"]');
     const warp = root.querySelector('[data-action="warp"]');
     const nav = root.querySelector('[data-action="navigate"]');
-    cruise.hidden = !local&&!state.selected.canCruise;
-    cruise.disabled = !state.selected.canCruise;
+    cruise.hidden = asteroid||!local&&!state.selected.canCruise;
+    cruise.disabled = asteroid||!state.selected.canCruise;
     cruise.title = state.selected.cruiseError||`Cruise to ${state.selected.bodyName}`;
-    warp.hidden = local||state.selected.canCruise;
+    warp.hidden = asteroid||local||state.selected.canCruise;
     warp.textContent = 'Warp to';
-    warp.disabled = !state.selected.canTravel;
+    warp.disabled = asteroid||!state.selected.canTravel;
     warp.title = state.selected.canTravel ? `Warp to ${state.selected.bodyName}` : state.selected.error;
-    nav.disabled = false;
-    root.querySelector('.map-message').textContent = message || (!warp.hidden && !state.selected.canTravel ? state.selected.error : cruise.disabled&&local ? state.selected.cruiseError : state.inLocalTransit ? 'Cruise active. You can change destination or cancel cruise in flight [C].' : '');
+    const quote=state.selected,missing=quote.fuelShortfall>0;
+    fuelQuote.hidden=warp.hidden||quote.fuel<0||!Number.isFinite(quote.fuelRequired);
+    if(!fuelQuote.hidden){
+      fuelQuote.dataset.shortfall=String(missing);
+      fuelQuote.querySelector('[data-warp-fuel="cost"]').textContent=`${fuelNumber(quote.fuel)} t`;
+      fuelQuote.querySelector('[data-warp-fuel="available"]').textContent=state.devMode?'∞':`${fuelNumber(state.fuel)} t`;
+      fuelQuote.querySelector('[data-warp-fuel="balance"]').textContent=missing?`Need ${fuelNumber(quote.fuelShortfall)} t more`:`After warp: ${state.devMode?'∞':fuelNumber(quote.fuelRemaining)+' t'}`;
+      fuelQuote.querySelector('[data-warp-fuel="minimum"]').textContent=state.devMode?'Dev mode · no antimatter consumed.':`Minimum onboard to warp: ${fuelNumber(quote.fuelRequired)} t.`;
+    }
+    nav.disabled = asteroid&&node.depleted;
+    nav.title = asteroid?'Follow this asteroid on the radar':'Select for navigation';
+    const fuelOnlyError=!fuelQuote.hidden&&missing&&quote.error.startsWith('Insufficient antimatter.');
+    root.querySelector('.map-message').textContent = message || (asteroid?node.depleted?'This asteroid is depleted. Choose another contact.':'':!warp.hidden && !state.selected.canTravel ? fuelOnlyError?'':state.selected.error : cruise.disabled&&local ? state.selected.cruiseError : state.inLocalTransit ? 'Cruise active. You can change destination or cancel cruise in flight [C].' : '');
     const marked = !!markers[markerID()];
     const marker = root.querySelector('[data-action="marker"]');
     marker.classList.toggle('marked', marked);
@@ -290,6 +339,7 @@
   }
   function travel(action) {
     let result;
+    if(selected.asteroid!==undefined&&action!=='navigate')return;
     if (action === 'warp') {
       const destination = {...selected};
       close(false);
@@ -299,7 +349,7 @@
       }));
       return;
     }
-    result = action === 'cruise' ? call('cruise', selected) : selected.body !== undefined && selected.system === state.current ? call('local-target', selected.body) : call('track', selected.system);
+    result = action === 'cruise' ? call('cruise', selected) : selected.asteroid!==undefined?call('asteroid-track',selected.asteroid):selected.station?call('station-track',selected.station):selected.body !== undefined && selected.system === state.current ? call('local-target', selected.body) : call('track', selected.system);
     if (result?.ok) { close(false); document.getElementById('space').focus({preventScroll:true}); }
     else { message = result?.error || 'Unable to set this destination.'; updateInfo(); }
   }
@@ -333,6 +383,7 @@
     const spacing=Math.pow(10,Math.floor(Math.log10(camera.span/7))),gridX=spacing*view.scaleX,gridY=spacing*view.scaleY;
     const offsetX=((width/2-camera.x*view.scaleX)%gridX+gridX)%gridX,offsetY=((view.centerY-camera.y*view.scaleY)%gridY+gridY)%gridY;
     let markup=`<defs><pattern id="navigation-grid" width="${gridX}" height="${gridY}" x="${offsetX}" y="${offsetY}" patternUnits="userSpaceOnUse"><path d="M ${gridX} 0 H 0 V ${gridY}" fill="none" stroke="#ffffff" stroke-opacity=".035"/></pattern></defs><rect width="${width}" height="${height}" fill="url(#navigation-grid)"/>`;
+    markup+=asteroidPanel?.draw({project,camera,view,width,height})||'';
     const sol=state.nodes.find(node=>node.id===1),bodyOpacity=1-smooth(62,105,camera.span);
     if(camera.span<175)for(const system of state.nodes){
       const area=systemArea(system),center=project(area),rx=area.rx*view.scaleX,ry=area.ry*view.scaleY;
@@ -348,19 +399,21 @@
     }
     labelMeasure.font=`${fontSize}px system-ui`;
     let route;
-    if(state.cruiseTarget)route=solBodies(state.cruiseTarget.system).find(body=>body.id===state.cruiseTarget.body);
+    if(state.cruiseTarget?.station&&state.cruiseTarget.point){const earth=window.nativeManualFlight.chartPosition(1),units=window.nativeManualFlight.unitsPerChartPoint;route={x:earth.x+state.cruiseTarget.point.x/units,y:earth.y+state.cruiseTarget.point.y/units};}
+    else if(state.cruiseTarget)route=solBodies(state.cruiseTarget.system).find(body=>body.id===state.cruiseTarget.body);
     else if(state.manualTargetSystem)route=state.nodes.find(node=>node.id===state.manualTargetSystem);
     else route=solBodies(state.current).find(body=>body.id===state.localNavTarget);
-    if(route){const end=project(route);markup+=`<path class="map-navigation-line" d="M ${ship.x} ${ship.y} L ${end.x} ${end.y}"/>`;}
+    if(route&&!stationPanel?.target&&!asteroidPanel?.target){const end=project(route);markup+=`<path class="map-navigation-line" d="M ${ship.x} ${ship.y} L ${end.x} ${end.y}"/>`;}
     const items=[];
     for(const node of state.nodes){
       const opacity=node.known?1-bodyOpacity:1;if(opacity<.03)continue;
       const point=project(node.id===1?node:{x:node.x-.22,y:node.y+.075});
-      const isSelected=selected.system===node.id&&(selected.body===undefined||bodyOpacity<.5);
+      const isSelected=!selected.station&&selected.asteroid===undefined&&selected.system===node.id&&(selected.body===undefined||bodyOpacity<.5);
       const isMarked=!!markers[`system:${node.id}`]||Object.keys(markers).some(key=>key.startsWith(`body:${node.id}:`)&&markers[key]);
       items.push({node,point,isSelected,isCurrent:node.current,isMarked,body:false,opacity});
     }
     for(const region of state.nodes.filter(node=>node.known))for(const body of solBodies(region.id)){
+      if(stationPanel?.ownsBody(body.system,body.id))continue;
       const point=project(body);
       items.push({node:body,point,isSelected:selected.system===body.system&&selected.body===body.id,isCurrent:state.current===body.system&&state.localBody===body.id,isMarked:!!markers[`body:${body.system}:${body.id}`],body:true,opacity:bodyOpacity});
     }
@@ -377,12 +430,15 @@
       const description=`${name} · ${welcome.text}${reputation!==null?` · Standing ${signed(reputation)}`:''}${relation?.status==='Forbidden'?' · Restricted space':''}`;
       markup+=`<g class="map-destination-node ${isSelected?'selected':''} ${isCurrent?'current':''} ${!relation?.known?'unknown':''}" data-system="${body?node.system:node.id}" ${body?`data-body="${node.id}"`:''} data-reputation="${reputation??''}" data-standing="${escape(status)}" tabindex="${opacity>.5&&onScreen(point)?0:-1}" role="button" aria-label="${escape(description)}" aria-pressed="${isSelected}" opacity="${opacity}" style="--node-color:${color};${opacity<.35?'pointer-events:none':''}"><circle class="map-hit" cx="${point.x}" cy="${point.y}" r="${wide>.5?14:19}"/>${!body&&node.status==='Forbidden'?`<circle class="map-restricted-ring" cx="${point.x}" cy="${point.y}" r="${radius+3}"/>`:''}${isSelected?`<circle class="map-selection-ring" cx="${point.x}" cy="${point.y}" r="${radius+8}"/>`:''}<circle class="map-dot" cx="${point.x}" cy="${point.y}" r="${radius}"/>${body&&node.kind!=='star'&&node.art&&opacity>.5&&camera.span<18&&onScreen(point)?`<image href="${escape(node.art)}" x="${point.x-13}" y="${point.y-13}" width="26" height="26" pointer-events="none"/>`:""}${isMarked?`<path class="map-saved-marker" d="M ${point.x-3} ${point.y-12} v -9 h 8 v 5 h -8"/>`:''}${text}</g>`;
     }
+    markup+=stationPanel?.draw({project,camera,width,height,ship:state.shipPosition})||'';
     const angle=state.shipAngle*180/Math.PI+90,size=blend(20,16,wide),iconWidth=shipArt?size*Math.min(1,shipArt.ratio):0,iconHeight=shipArt?size*Math.min(1,1/shipArt.ratio):0;
     function shipIcon(point,offscreen=false){return `<g class="map-your-ship ${offscreen?'map-offscreen-ship':''}" transform="translate(${point.x},${point.y})" data-ship-type="${state.shipType}" data-world-x="${state.shipPosition.x}" data-world-y="${state.shipPosition.y}" aria-label="${escape(state.shipName)}, your current ship${offscreen?', outside this view':''}"><circle r="${offscreen?9:blend(11,9,wide)}"/>${shipArt?`<image href="${shipArt.url}" x="${-iconWidth/2}" y="${-iconHeight/2}" width="${iconWidth}" height="${iconHeight}" transform="rotate(${angle})"/>`:'<circle class="map-ship-loading" r="2"/>'}${camera.span<45&&!offscreen?'<text x="15" y="-10">YOU</text>':''}</g>`;}
     markup+=onScreen(ship)?shipIcon(ship):shipIcon({x:clamp(ship.x,18,width-18),y:clamp(ship.y,45,height-legendHeight-48)},true);
-    const focused=svg.contains(document.activeElement)?document.activeElement.closest('[data-system]'):null,focusSystem=focused?.dataset.system,focusBody=focused?.dataset.body;
+    const focused=svg.contains(document.activeElement)?document.activeElement.closest('[data-system],[data-asteroid],[data-station]'):null,focusSystem=focused?.dataset.system,focusBody=focused?.dataset.body,focusAsteroid=focused?.dataset.asteroid,focusStation=focused?.dataset.station;
     svg.innerHTML=markup;
     if(focusSystem)svg.querySelector(`[data-system="${focusSystem}"]${focusBody!==undefined?`[data-body="${focusBody}"]`:':not([data-body])'}`)?.focus({preventScroll:true});
+    else if(focusAsteroid!==undefined)svg.querySelector(`[data-asteroid="${focusAsteroid}"]`)?.focus({preventScroll:true});
+    else if(focusStation!==undefined)svg.querySelector(`[data-station="${focusStation}"]`)?.focus({preventScroll:true});
     root.querySelector('.map-scale').textContent=`${wide>.92?'All systems':camera.span<20?'Local area':camera.span<100?'Solar system':'Nearby systems'} · ${number(spacing*1000)} units / grid`;
     if(moving)requestDraw();
   }
@@ -401,14 +457,16 @@
     }
   });
   root.addEventListener('pointerdown',event=>{
-    if(event.button===0)pcControls();
+    if(event.button===0&&!event.target.closest('.map-asteroids'))pcControls(true);
     const action=event.target.closest('[data-action]')?.dataset.action;
     if(event.button!==0||!['in','out'].includes(action))return;
     stopZoomHold();zoomHeld=false;
     zoomDelay=setTimeout(()=>{zoomHeld=true;zoom(action==='in'?1/1.12:1.12);zoomRepeat=setInterval(()=>zoom(action==='in'?1/1.12:1.12),75);},230);
   });
-  addEventListener('pointerup',stopZoomHold);
-  addEventListener('pointercancel',stopZoomHold);
+  // Keep the target under the pointer while controller breadcrumbs collapse.
+  // The click dispatches after pointerup, before the next animation frame.
+  addEventListener('pointerup',()=>{stopZoomHold();if(pointerModePending){pointerModePending=false;requestAnimationFrame(syncPath);}});
+  addEventListener('pointercancel',()=>{stopZoomHold();pointerModePending=false;if(!root.hidden)syncPath();});
   svg.addEventListener('wheel', event => {
     event.preventDefault();
     pcControls();
@@ -418,7 +476,7 @@
   svg.addEventListener('pointerdown', event => {
     if(event.button!==0)return;
     hover.hidden=true;
-    drag={x:event.clientX,y:event.clientY,camera:{...camera},target:event.target.closest('[data-system]'),moved:false};
+    drag={x:event.clientX,y:event.clientY,camera:{...camera},target:event.target.closest('[data-system],[data-asteroid],[data-station]'),moved:false};
     svg.setPointerCapture(event.pointerId);
   });
   svg.addEventListener('pointermove', event => {
@@ -445,11 +503,13 @@
     if(!drag)return;
     const {target,moved}=drag;drag=null;
     if(svg.hasPointerCapture(event.pointerId))svg.releasePointerCapture(event.pointerId);
-    pointerSelection=target&&!moved?{system:target.dataset.system,body:target.dataset.body}:null;
-    if(target&&!moved)selectDestination(target.dataset.system,target.dataset.body);
+    pointerSelection=target&&!moved?{system:target.dataset.system,body:target.dataset.body,asteroid:target.dataset.asteroid,station:target.dataset.station}:null;
+    if(target&&!moved){if(target.dataset.station!==undefined)stationPanel?.select(target.dataset.station);else if(target.dataset.asteroid!==undefined)asteroidPanel?.select(target.dataset.asteroid,false);else selectDestination(target.dataset.system,target.dataset.body);}
   });
   svg.addEventListener('pointercancel',()=>{drag=null;});
   svg.addEventListener('dblclick', event => {
+    const station=event.target.closest('[data-station]')?.dataset.station??pointerSelection?.station;if(station!==undefined){stationPanel?.select(station);return;}
+    const asteroid=event.target.closest('[data-asteroid]')?.dataset.asteroid??pointerSelection?.asteroid;if(asteroid!==undefined){asteroidPanel?.select(asteroid);return;}
     // Painting can replace an SVG node between clicks. The browser then sends
     // dblclick to their shared SVG ancestor; retain the actual last selection.
     const target=event.target.closest('[data-system]')?.dataset||pointerSelection;if(!target)return;
@@ -458,13 +518,16 @@
     goal=selected.body!==undefined?{x:node.x,y:node.y,span:6}:systemAreaView(node);requestDraw();
   });
   svg.addEventListener('keydown', event => {
+    const station=event.target.closest('[data-station]');if(station&&(event.key==='Enter'||event.key===' ')){event.preventDefault();stationPanel?.select(station.dataset.station);focusAction();return;}
+    const asteroid=event.target.closest('[data-asteroid]');if(asteroid&&(event.key==='Enter'||event.key===' ')){event.preventDefault();asteroidPanel?.select(asteroid.dataset.asteroid);focusAction();return;}
     const target=event.target.closest('[data-system]');
     if(target&&(event.key==='Enter'||event.key===' ')){event.preventDefault();pcControls();selectDestination(target.dataset.system,target.dataset.body);root.querySelector('[data-action="navigate"]').focus();}
   });
   root.addEventListener('keydown', event => {
-    pcControls();
+    if(event.key!=='Tab'&&event.target.matches('input[type="search"],input[type="text"],textarea,select')){event.stopPropagation();return;}
+    if(!event.target.closest('.map-asteroids'))pcControls();
     if(event.key==='Tab'){
-      const targets=[...root.querySelectorAll('button:not(:disabled):not([hidden]),[tabindex="0"]')];
+      const targets=[...root.querySelectorAll('button:not(:disabled):not([hidden]),input:not(:disabled),[tabindex="0"]')].filter(node=>node.getClientRects().length);
       const first=targets[0],last=targets[targets.length-1];
       if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
@@ -474,12 +537,13 @@
   });
   document.addEventListener('keydown',event=>{
     if(root.hidden||event.repeat)return;
+    if(event.code==='KeyM'&&event.target.matches('input,textarea,select'))return;
     if(event.key==='Escape'||event.code==='KeyM'){
       event.preventDefault();event.stopImmediatePropagation();close();
     }
   },true);
   new ResizeObserver(requestDraw).observe(viewport);
   mapButton.onclick=open;
-  window.nativeGalaxyMap={open,close,back,refresh,controller,get isOpen(){return !root.hidden;},inspect:()=>({level,selected:selected?{...selected}:null,camera:{...camera},goal:{...goal},animating:!!cameraFlight,name:state?selectedNode()?.name:null})};
+  window.nativeGalaxyMap={open,close,back,refresh,controller,get isOpen(){return !root.hidden;},inspect:()=>({level,selected:selected?{...selected}:null,camera:{...camera},goal:{...goal},animating:!!cameraFlight,name:state?selectedNode()?.name:null,asteroids:asteroidPanel?.inspect(),stations:stationPanel?.inspect()})};
   addEventListener('pagehide',()=>{clearInterval(timer);cancelAnimationFrame(frame);stopZoomHold();});
 })();

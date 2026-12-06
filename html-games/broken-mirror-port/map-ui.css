@@ -63,6 +63,14 @@
 #galaxy-map .map-destination-meta{margin:0;font-size:12px;line-height:1.5;color:#aaa}
 #galaxy-map .map-message{margin:4px 0 0;font-size:12px;color:#e5c886;line-height:1.4}
 #galaxy-map .map-message:empty{display:none}
+#galaxy-map .map-warp-fuel{margin:9px 0 0;padding-top:8px;border-top:1px solid #303b40;font-size:11px;font-variant-numeric:tabular-nums}
+#galaxy-map .map-warp-fuel[hidden]{display:none}
+#galaxy-map .map-fuel-values{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 18px;color:#a7b9bd;line-height:1.4}
+#galaxy-map .map-fuel-values>span{white-space:nowrap}
+#galaxy-map .map-fuel-values strong{margin-left:4px;color:#e4f1eb;font-weight:600}
+#galaxy-map .map-fuel-balance{color:#9cdbbf;font-weight:600}
+#galaxy-map .map-warp-fuel[data-shortfall="true"] .map-fuel-balance{color:#ffb1a1}
+#galaxy-map .map-warp-fuel>p{margin:4px 0 0;color:#92a4ab;font-size:10px;line-height:1.4}
 #galaxy-map .map-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 #galaxy-map .map-primary{color:#102b2b;background:#91d4c8;border-color:#91d4c8}
 #galaxy-map .map-primary:hover{background:#b2eadc;border-color:#b2eadc}

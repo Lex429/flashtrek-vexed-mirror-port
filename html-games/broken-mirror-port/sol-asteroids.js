@@ -1,7 +1,7 @@
 /* Stable asteroid geometry. Old Sol slots are immutable; regional belts are lazy data. */
 (() => {
   'use strict';
-  const catalogUrl='../flashtrek-broken-mirror/showcase-assets/asteroids.json';
+  const catalogUrl='../flashtrek-broken-mirror/showcase-assets/asteroids.json?v=rare-ores-1';
   const artRoot='../flashtrek-broken-mirror/showcase-assets/';
   const deuraniumStages=Object.freeze(['deuranium/asteroid.png','deuranium/asteroid_light.png','deuranium/asteroid_heavy.png','deuranium/asteroid_severe.png']);
   const regions=[
@@ -26,6 +26,32 @@
   let placements=[];
   let catalogData=null,ready,indexBuilds=0,broadphaseQueries=0,broadphaseVisits=0,summaryVisits=0;
   const systems=new Map(),indexes=new Map(),grids=new Map(),beltData=new Map(),cellSize=700;
+  let devState=null,devRows=null,devRocks=[];
+  const devFields=new Map();
+  function fieldView(system,base){
+    let field=base;
+    if(devState?.devMode&&devRocks.some(rock=>rock.system===system)){
+      let cached=devFields.get(system);
+      if(!cached||cached.base!==base||cached.length!==base.length){cached={base,length:base.length,field:[...base,...devRocks.filter(rock=>rock.system===system)]};devFields.set(system,cached);}
+      field=cached.field;
+    }
+    ensureIndex(system,field);return field;
+  }
+  function setDevSamples(state,rows=state?.devMiningDemo?.samples||[]){
+    if(state?.devMode&&state===devState&&rows===devRows)return devRocks;
+    devState=null;devRows=null;devRocks=[];devFields.clear();
+    window.nativeShipSystems?.invalidate(state);
+    if(!state?.devMode||!catalogData)return [];
+    for(const row of rows){
+      if(!['iridium','void-crystal','aetherium','stellarium'].includes(row.oreType)||!Number.isSafeInteger(row.slotId)||!Number.isInteger(row.system)||!Number.isFinite(row.x)||!Number.isFinite(row.y))continue;
+      const art=catalogData.get(row.oreType)?.[0];if(!art)continue;
+      const size=Number(row.size)||58;
+      devRocks.push({...art,...row,size,maxHull:Math.max(9,Math.round(size*.45)),angle:Number(row.angle)||0,devSample:true,demo:true,rareDepositVersion:1});
+    }
+    devState=state;devRows=rows;
+    for(const system of new Set(devRocks.map(rock=>rock.system)))forSystem(system);
+    window.nativeShipSystems?.invalidate(state);return devRocks;
+  }
   // This is the existing geometry index's moving subset, not another target
   // registry. Swept queries must include a rock that crossed the rectangle and
   // finished in a different grid cell.
@@ -133,7 +159,7 @@
     placements=points;catalogData=rocksByOre;
   }
   function forSystem(system=1){
-    if(Number(system)===73&&window.nativeBadlands){if(!systems.has(73))systems.set(73,[]);ensureIndex(73,systems.get(73));return systems.get(73);}
+    if(Number(system)===73&&window.nativeBadlands){if(!systems.has(73))systems.set(73,[]);return fieldView(73,systems.get(73));}
     system=Number(system);if(!catalogData){if(system===1)ensureIndex(system,placements);return system===1?placements:[];}
     if(!systems.has(system)){
       const geology=window.nativeRegionalMinerals;
@@ -178,9 +204,25 @@
           rocks.push({...art,...point,slotId:system*100000+90000+index,system,region:belts[belt].name,oreType:'deuranium',size,maxHull:Math.max(9,Math.round(size*.45)),angle:extra()*Math.PI*2,depositVersion:1});
         }
       }
+      // New rare deposits have their own stream and reserved IDs. Existing
+      // common and deuranium geometry is never sampled or moved again.
+      for(const [oreIndex,oreType] of ['iridium','void-crystal','aetherium','stellarium'].entries()){
+        const group=catalogData.get(oreType);if(!group?.length)continue;
+        const extra=geology.seed(system*1879+441271+oreIndex*7919);
+        for(let index=0;index<(profile.rareDeposits?.[oreType]||0);index++){
+          const belt=index%2,radius=belts[belt].radius,width=belts[belt].width;let point;
+          for(let attempt=0;attempt<240;attempt++){
+            const angle=extra()*Math.PI*2,distance=radius+(extra()-.5)*width*2,candidate={x:origin.x+Math.cos(angle)*distance,y:origin.y+Math.sin(angle)*distance,angle};
+            if(!clear(candidate)||rocks.some(r=>Math.hypot(r.x-candidate.x,r.y-candidate.y)<75))continue;point=candidate;break;
+          }
+          if(!point)continue;
+          const art=group[index%group.length],size=40+extra()*16;
+          rocks.push({...art,...point,slotId:system*100000+92000+oreIndex*100+index,system,region:belts[belt].name,oreType,size,maxHull:Math.max(9,Math.round(size*.45)),angle:extra()*Math.PI*2,rareDepositVersion:1});
+        }
+      }
       systems.set(system,rocks);beltData.set(system,belts);
     }
-    const field=systems.get(system);ensureIndex(system,field);return field;
+    return fieldView(system,systems.get(system));
   }
   // Public field arrays retain their established editing semantics. Length
   // changes are detected cheaply; explicit shared invalidation covers edits
@@ -225,12 +267,13 @@
   // Keep the spatial index authoritative when a saved physical rock moves.
   // Seeded IDs, sizes and ore geology never change.
   function relocate(rock,pose){
+    if(rock.devSample&&(!devState?.devMode||!devRocks.includes(rock)))return;
     if(rock.corridor){const origin=window.nativeTravelCorridors.anchor(rock.system),core=corridorCores.get(rock.slotId);if(!origin||!core)return;
       Object.assign(core,{globalPreviousX:origin.x+(pose.previousX??rock.x),globalPreviousY:origin.y+(pose.previousY??rock.y),globalX:origin.x+pose.x,globalY:origin.y+pose.y,angle:pose.angle??rock.angle,vx:pose.vx||0,vy:pose.vy||0,spin:pose.spin||0});
       const seed=window.nativeTravelCorridors.rockInfo(rock.slotId);corridorReach=Math.max(corridorReach,Math.abs(core.globalX-seed.globalX),Math.abs(core.globalY-seed.globalY),Math.abs(core.globalPreviousX-seed.globalX),Math.abs(core.globalPreviousY-seed.globalY));corridorSpeed=Math.max(corridorSpeed,Math.abs(core.vx),Math.abs(core.vy));
       Object.assign(rock,{...pose,previousX:core.globalPreviousX-origin.x,previousY:core.globalPreviousY-origin.y});for(const [system,views] of corridorViews)if(views.has(rock.slotId))corridorRock(rock.slotId,system);return;}
     const system=Number(rock.system??1),field=systems.get(system)||(system===1?placements:null);
-    if(field)ensureIndex(system,field);
+    if(field)fieldView(system,field);
     const registered=indexes.get(system)?.get(rock.slotId)===rock,grid=grids.get(system),key=p=>Math.floor(p.x/cellSize)+':'+Math.floor(p.y/cellSize),before=key(rock),after=key(pose);
     if(registered&&grid&&before!==after){const bucket=grid.get(before),index=bucket?.indexOf(rock)??-1;if(index>=0){bucket.splice(index,1);if(!bucket.length)grid.delete(before);}const next=grid.get(after)||[];if(!next.includes(rock))next.push(rock);grid.set(after,next);}
     Object.assign(rock,{previousX:pose.previousX??rock.x,previousY:pose.previousY??rock.y,x:pose.x,y:pose.y,angle:pose.angle,vx:pose.vx||0,vy:pose.vy||0,spin:pose.spin||0});
@@ -317,6 +360,7 @@
     return null;
   }
   function frame(rock,damage){
+    if(rock.rareDepositVersion)return rock.file;
     const health=Math.max(0,1-(Number(damage)||0)/rock.maxHull);
     const stage=health<=.25?'severe':health<=.5?'heavy':health<=.75?'light':null;
     if(stage)return rock.file.replace(/\.png$/,`_${stage}.png`);
@@ -337,7 +381,7 @@
       ctx.drawImage(art,-size/2,-size/2,size,size);ctx.restore();
     }
   }
-  window.nativeSolAsteroids={paint,hitTest,frame,image,peekImage:file=>images.get(file)||null,artworkDimensions,forSystem,find,corridorMining,nearby,sweptNearby,queryBounds,invalidateIndex,prepareStep,relocate,belts(system){forSystem(system);return (beltData.get(Number(system))||[]).map(b=>({...b,mainOres:[...b.mainOres]}));},metrics(){return {builtSystems:systems.size,rocks:[...systems.values()].reduce((n,r)=>n+r.length,0),images:images.size,indexBuilds,broadphaseQueries,broadphaseVisits,summaryVisits,corridorRocks:corridorCores.size,corridorFrames:corridorViews.size};},get ready(){return ready;},get placements(){return placements;},abundance};
+  window.nativeSolAsteroids={paint,hitTest,frame,image,peekImage:file=>images.get(file)||null,artworkDimensions,forSystem,find,setDevSamples,corridorMining,nearby,sweptNearby,queryBounds,invalidateIndex,prepareStep,relocate,belts(system){forSystem(system);return (beltData.get(Number(system))||[]).map(b=>({...b,mainOres:[...b.mainOres]}));},metrics(){return {builtSystems:systems.size,rocks:[...systems.values()].reduce((n,r)=>n+r.length,0),images:images.size,indexBuilds,broadphaseQueries,broadphaseVisits,summaryVisits,corridorRocks:corridorCores.size,corridorFrames:corridorViews.size};},get ready(){return ready;},get placements(){return placements;},abundance};
   ready=fetch(catalogUrl).then(response=>{if(!response.ok)throw new Error('Asteroid catalog unavailable');return response.json();})
     .then(populate).catch(error=>console.warn('Sol asteroid artwork unavailable',error));
 })();

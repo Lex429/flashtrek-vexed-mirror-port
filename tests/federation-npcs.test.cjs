@@ -10,7 +10,7 @@ test('regular NPC generation includes every finished normal Federation hull with
  for(let i=0;i<5400&&w.nativeFederationFleet.types.some(type=>!s.civilianTraffic.ships.some(e=>e.shipType===type));i++)f.step(1/60);
  const seen=new Set(s.civilianTraffic.ships.map(e=>e.shipType));
  for(const type of w.nativeFederationFleet.types)assert.ok(seen.has(type),'Missing ordinary NPC hull '+type);
- assert.equal(s.civilianTraffic.ships.length,1200);assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ assert.equal(s.civilianTraffic.ships.length,840);assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
  for(const e of s.civilianTraffic.ships.filter(e=>e.federationDutyVersion)){
   assert.ok(w.nativeFederationFleet.has(e.shipType));assert.equal(e.role,w.nativeFederationFleet.duty(e.shipType));
   assert.equal(Number(w.VexedMirrorWorld.systems.find(system=>system.id===(e.operatingBase??e.stationSystem)).governmentId),1);
@@ -34,6 +34,7 @@ test('extending a version-one fleet ledger appends missing classes once without 
  assert.equal(ledger,old);assert.equal(ledger.assigned,7);assert.equal(ledger.commissioned,5);assert.equal(ledger.equipmentIssued,11);assert.deepEqual(plain(ledger.hullsIssued),{33:2});
  assert.deepEqual(Array.from(ledger.pending).slice(0,pending.length),pending);assert.equal(ledger.rosterVersion,2);
  for(let type=433;type<=445;type++)assert.ok(ledger.pending.includes(type),'Missing new hull '+type);
+ assert.ok(ledger.pending.includes(450),'Missing Crossfield refit');
  const queued=Array.from(ledger.pending);f.lives.initialize(s);assert.deepEqual(Array.from(ledger.pending),queued,'Repeated initialization duplicated queued hulls');
  assert.equal(JSON.stringify(s.civilianTraffic.ships),ships);assert.equal(JSON.stringify(s.civilianTraffic.life.reservations),reservations);
  function plain(value){return JSON.parse(JSON.stringify(value));}
@@ -46,7 +47,7 @@ test('installing NPC duty on an existing save queues refits while preserving pai
  const fields=['id','name','shipType','system','x','y','hull','shields','credits','cargo','shipEquipment','task','journey','nextActionAt'];
  const before=s.civilianTraffic.ships.map(e=>Object.fromEntries(fields.map(k=>[k,copy(e[k]??null)]))),escrow=copy(f.lives.initialize(s).reservations);
  install(f);
- assert.equal(s.civilianTraffic.ships.length,1200);assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ assert.equal(s.civilianTraffic.ships.length,840);assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
  assert.ok(f.lives.initialize(s).federationFleet.pending.length>0);
  for(const old of before){const current=f.lives.find(s,old.id);for(const field of fields)assert.deepEqual(copy(current[field]??null),old[field],old.id+'/'+field);}
  assert.deepEqual(copy(f.lives.initialize(s).reservations),escrow);

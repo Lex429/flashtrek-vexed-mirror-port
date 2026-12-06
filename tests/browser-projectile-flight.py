@@ -55,7 +55,7 @@ def main():
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
             page=browser.new_page(viewport={'width':1366,'height':768});page.on('pageerror',lambda e:errors.append(str(e)))
-            page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+            page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
             page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
             page.evaluate('''()=>{const advance=nativeCivilianTraffic.advance;nativeCivilianTraffic.advance=(s,dt)=>{
               window.__projectileState=s;

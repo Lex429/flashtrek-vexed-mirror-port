@@ -7,9 +7,9 @@ function money(f){return Object.values(f.lives.initialize(f.state).markets).redu
 test('Halka has abundant finite dilithium in both fields without reseeding any original system or creating a new civilian fleet',async()=>{
  const fs=require('node:fs'),path=require('node:path'),f=await fixture({regional:true,access:true,full:false,economic:false});
  const baseline=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/system-geology-v1.json'),'utf8'));
- for(const [id,hash]of Object.entries(baseline))assert.equal(crypto.createHash('sha256').update(JSON.stringify(f.window.nativeSolAsteroids.forSystem(+id).map(r=>r.slotId<262?(({width,height,...rock})=>rock)(r):r))).digest('hex'),hash,`Original field ${id} must keep all geometry, ore and IDs`);
+ for(const [id,hash]of Object.entries(baseline))assert.equal(crypto.createHash('sha256').update(JSON.stringify(f.window.nativeSolAsteroids.forSystem(+id).filter(r=>!r.rareDepositVersion).map(r=>r.slotId<262?(({width,height,...rock})=>rock)(r):r))).digest('hex'),hash,`Original field ${id} must keep all geometry, ore and IDs`);
  const rocks=f.window.nativeSolAsteroids.forSystem(53),dilithium=rocks.filter(r=>r.oreType==='dilithium');
- assert.equal(rocks.length,396);assert.ok(dilithium.length>=288);assert.ok(dilithium.length/rocks.length>.7);
+ assert.equal(rocks.filter(r=>!r.rareDepositVersion).length,396);assert.ok(dilithium.length>=288);assert.ok(dilithium.length/rocks.length>.7);
  for(const belt of f.window.nativeSolAsteroids.belts(53)){
   const field=rocks.filter(r=>r.region===belt.name);assert.ok(field.filter(r=>r.oreType==='dilithium').length/field.length>.7);
   assert.deepEqual(copy(belt.mainOres),['dilithium']);
@@ -43,7 +43,7 @@ test('regional belts preserve the exact old Sol slots and generate stable unique
 test('remote player mining pauses, reloads midway and consumes one global ore entitlement',async()=>{
  let f=await fixture({regional:true,full:false,economic:false});const rock=f.window.nativeSolAsteroids.forSystem(43)[0];
  Object.assign(f.state,{system:43,shipType:7,x:rock.x-100,y:rock.y,miningTool:true});f.ship.phase='disabled';f.ship.nextActionAt=null;
- f.window.nativeAsteroidCombat.select(rock);assert.equal(f.window.nativeAsteroidCombat.mine(f.state,{x:f.state.x,y:f.state.y}).ok,true);
+ f.window.nativeShipEquipment.grant(f.state,'mining-laser-focused',{location:'slot',slot:0});f.window.nativeAsteroidCombat.select(rock);assert.equal(f.window.nativeAsteroidCombat.mine(f.state,{x:f.state.x,y:f.state.y}).ok,true);
  tick(f,3,1/60);const midway=copy(f.state);f=await fixture({regional:true,saved:midway,economic:false});
  const clock=f.window.nativeSimulation.seconds(f.state);f.window.nativePause.active=true;tick(f,10);assert.equal(f.window.nativeSimulation.seconds(f.state),clock);f.window.nativePause.active=false;
  tick(f,6,1/60);assert.ok(f.state.minedAsteroids.includes(rock.slotId));assert.equal(f.state.asteroidOreDrops[rock.slotId],15);

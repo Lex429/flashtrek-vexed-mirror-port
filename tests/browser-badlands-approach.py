@@ -14,7 +14,7 @@ try:
   channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
   page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.locator('[data-menu="dev"]').click(timeout=60000)
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200&&nativeCombatShots.isReady()',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)
   report['neighbors']=page.evaluate('''()=>{
    const earth=nativeManualFlight.chartPosition(1),center=nativeManualFlight.anchor(73),rows=nativeManualFlight.boundaries().filter(r=>r.id!==73&&Math.hypot((r.x-center.x)/64000,(r.y-center.y)/48000)<2.5);
    return rows.map(r=>{const origin=nativeManualFlight.anchor(r.id);let closest=null;

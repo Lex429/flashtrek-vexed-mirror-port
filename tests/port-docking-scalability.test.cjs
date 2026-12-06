@@ -1,6 +1,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {fixture}=require('./npc-economy-fixture.cjs');
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+// Holding geometry intentionally changes; the historical allocator remains the
+// reference for queue priority, exclusive slots, tickets and clearing ownership.
+function ownership(value){
+ const item=plain(value);
+ if(Array.isArray(item))return item.map(ownership);
+ if(!item||typeof item!=='object')return item;
+ return Object.fromEntries(Object.entries(item).filter(([key])=>!['x','y','layoutVersion'].includes(key)).map(([key,v])=>[key,ownership(v)]));
+}
+function clearReservations(state){
+ const rows=Object.values(state.portDocking.ships),points=rows.flatMap(r=>[r,...(r.clearing?[{...r.clearing,owner:r.owner,system:r.system}]:[])]);
+ for(let i=0;i<points.length;i++)for(let j=0;j<i;j++){
+  const a=points[i],b=points[j];if(a.system===b.system&&a.owner!==b.owner)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=a.radius+b.radius+39.999,`${a.owner} overlaps ${b.owner}`);
+ }
+}
 const reference=fs.readFileSync(path.join(__dirname,'fixtures/port-docking-d68a0f0.js'),'utf8');
 
 async function world(rows,reservations={},legacy=false){
@@ -27,12 +41,13 @@ function scenario(){
  return rows;
 }
 
-test('indexed allocation preserves exact d68 candidate order, nine terminals, FIFO, overflow and clearing choices',async()=>{
+test('new holding geometry preserves historical FIFO, overflow and clearing ownership with clear reservations',async()=>{
  const rows=scenario(),current=await world(rows),old=await world(rows,{},true);
  const apply=(name,id,...args)=>{
   const actual=current.api[name](current.state,current.find(id),...args),expected=old.api[name](old.state,old.find(id),...args);
-  assert.deepEqual(plain(actual),plain(expected),`${name} civilian:${id}`);
-  assert.deepEqual(plain(current.state.portDocking),plain(old.state.portDocking),`${name} preserves the complete saved port owner`);
+  assert.deepEqual(ownership(actual),ownership(expected),`${name} civilian:${id}`);
+  assert.deepEqual(ownership(current.state.portDocking),ownership(old.state.portDocking),`${name} preserves the saved occupancy owner`);
+  clearReservations(current.state);
  };
  for(const row of rows.slice(0,52))apply('request',row.id,row.system,row.port);
  assert.equal(current.api.inspect(current.state,current.find(135)).kind,'overflow');
@@ -48,7 +63,7 @@ test('indexed allocation preserves exact d68 candidate order, nine terminals, FI
 test('5000 same-port records retain bounded queue reads and local reservation/civilian candidates',async t=>{
  const count=5000,rows=Array.from({length:count},(_,i)=>({id:i+1})),reservations={};
  for(const row of rows)reservations['civilian:'+row.id]={owner:'civilian:'+row.id,system:2,port:0,
-  x:1e6+row.id*1000,y:1e6,radius:45,ticket:row.id,kind:row.id<=4?'berth':row.id<=16?'queue':row.id%2?'parked':'overflow',...(row.id<=4?{slot:row.id-1}:{})};
+  x:1e6+row.id*1000,y:1e6,radius:45,ticket:row.id,layoutVersion:2,kind:row.id<=4?'berth':row.id<=16?'queue':row.id%2?'parked':'overflow',...(row.id<=4?{slot:row.id-1}:{})};
  const f=await world(rows,reservations),api=f.api;
  // Prime the authoritative physical owner once; initialization may scale with population.
  f.window.nativeShipSystems.query(f.state,{system:2,minX:-100,minY:-100,maxX:100,maxY:100,categories:['civilian']});
@@ -136,12 +151,12 @@ test('scheduled hull poses and legacy scripted warp anchors match the old choice
 test('published edits, nested clearing, raw invalidation and reload keep port membership and spatial choices correct',async()=>{
  const rows=Array.from({length:18},(_,i)=>({id:100+i})),current=await world(rows),old=await world(rows,{},true);
  for(const f of [current,old])for(const row of rows)f.api.request(f.state,f.find(row.id),2,0);
- const compare=id=>assert.deepEqual(plain(current.api.inspect(current.state,current.find(id))),plain(old.api.inspect(old.state,old.find(id))));
+ const compare=id=>assert.deepEqual(ownership(current.api.inspect(current.state,current.find(id))),ownership(old.api.inspect(old.state,old.find(id))));
  for(const f of [current,old]){const record=f.api.park(f.state,f.find(100),2,0);record.clearing.slot=3;record.clearing.x+=8000;record.ticket=-1;}
  compare(104);
  for(const f of [current,old]){delete f.state.portDocking.ships['civilian:103'];f.state.portDocking.ships['civilian:105'].ticket=-20;}
  compare(105);
- assert.deepEqual(plain(current.api.request(current.state,current.find(105),2,0)),plain(old.api.request(old.state,old.find(105),2,0)));
+ assert.deepEqual(ownership(current.api.request(current.state,current.find(105),2,0)),ownership(old.api.request(old.state,old.find(105),2,0)));
  // Retained raw aliases are explicitly notified, as with the shared fleet owner.
  const raw=plain(current.state.portDocking.ships),retainedRow=raw['civilian:104'],retainedClearing=raw['civilian:100'];current.state.portDocking.ships=raw;
  current.api.inspect(current.state,current.find(104));
@@ -154,13 +169,13 @@ test('published edits, nested clearing, raw invalidation and reload keep port me
   const stale=f.state.portDocking.ships['civilian:105'];f.state.portDocking.ships['civilian:105']={...plain(stale),ticket:-200,kind:'queue'};
   stale.kind='berth';stale.system=4;stale.clearing={x:460,y:0,radius:4000,slot:2};
  }
- compare(105);assert.deepEqual(plain(current.state.portDocking),plain(old.state.portDocking),'a detached observed row cannot resurrect its old membership or point');
+ compare(105);assert.deepEqual(ownership(current.state.portDocking),ownership(old.state.portDocking),'a detached observed row cannot resurrect its old membership or point');
  for(const f of [current,old])Object.defineProperty(f.state.portDocking.ships['civilian:104'],'ticket',{value:-500,enumerable:true,configurable:true,writable:true});
  current.api.invalidate(current.state);compare(104);
  const saved=plain(current.state),restored=await fixture({saved:plain(saved),economic:false});
  assert.deepEqual(plain(restored.state.portDocking),saved.portDocking,'JSON reload retains only the version-1 owner data');
  assert.deepEqual(plain(restored.window.nativePortDocking.inspect(restored.state,restored.lives.find(restored.state,104))),plain(current.api.inspect(current.state,current.find(104))));
- assert.deepEqual(plain(current.api.request(current.state,current.find(117),2,0)),plain(old.api.request(old.state,old.find(117),2,0)));
+ assert.deepEqual(ownership(current.api.request(current.state,current.find(117),2,0)),ownership(old.api.request(old.state,old.find(117),2,0)));
 });
 
 test('finite negative legacy reservation radii use a conservative broadphase without changing exact old clearance',async()=>{

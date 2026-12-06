@@ -463,6 +463,22 @@
     if(leg?.version===4){const next=window.nativeShipMotion.checkpointPilot(entity,leg,leg.pilot.command,leg.pilot.index,window.nativeSimulation.seconds(state));if(entity.localLeg===leg)entity.localLeg=next;else entity.lifeLeg=next;}
     refreshShip(state,entity,ship.category,ship.system);
   }
+  // Discontinuous movement publishes only the arrival surface. No collision or
+  // interpolation query may sweep the intervening route as ordinary flight.
+  function relocate(state,entity,category,destination,{heading,speed=0}={}){
+    if(!Number.isFinite(destination?.x)||!Number.isFinite(destination?.y))return null;
+    const before=window.nativeShipDefinitions.describe(state,entity,{category});
+    const origin={x:before.x-entity.x,y:before.y-entity.y};
+    window.nativeShipMotion.stop(entity);
+    entity.x=destination.x-origin.x;entity.y=destination.y-origin.y;
+    const angle=Number.isFinite(heading)?heading:before.heading;
+    entity[category==='player'?'angle':'heading']=angle;
+    entity.speed=Math.max(0,Number(speed)||0);entity.vx=Math.cos(angle)*entity.speed;entity.vy=Math.sin(angle)*entity.speed;
+    entity.motionAngularVelocity=0;delete entity.motionActuation;
+    entity.previousX=destination.x;entity.previousY=destination.y;
+    refreshShip(state,entity,category,before.system);window.nativeSimulationFrame?.snapPose?.(state,entity);
+    return window.nativeShipDefinitions.describe(state,entity,{category});
+  }
   function move(state,entity,category,command,profile,dt,options={}){
     if(!(dt>0)||window.nativeSimulation.blocked())return {arrived:false,moved:0};
     const descriptor=options.actor?.entity===entity&&options.actor.category===category?options.actor:window.nativeShipDefinitions.describe(state,entity,{category});
@@ -521,5 +537,5 @@
     }});
   register('asteroid',{collect:asteroidTargets,hit:(state,target,amount,impact)=>window.nativeAsteroidCombat.weaponHit(state,target.rockId,amount,impact)});
   function inspect(state,id){if(String(id)==='player')return inspectPlayer(state)[0];if(String(id).startsWith('tug:'))return window.nativeSolEconomy?.inspect?.(state,String(id).slice(4))||null;return window.nativeNpcLives?.inspect?.(state,id)||null;}
-  window.nativeShipSystems=Object.freeze({register,registered:()=>[...kinds.keys()],collect,collectShips,presentation,countShips:(state,system=state.system)=>shipRecord(state,system).ships.length,scene,collisionScene,query,neighborhood,resolve,applyHit,applyDamage,visualImpact,resolved,move,applyContact,inspectAll,inspect,observeCollection,saveCollection,saveValue:value=>saveArrays.get(value)||value,invalidate,invalidateShips,refreshShip,sampledShip,refreshAsteroid});
+  window.nativeShipSystems=Object.freeze({register,registered:()=>[...kinds.keys()],collect,collectShips,presentation,countShips:(state,system=state.system)=>shipRecord(state,system).ships.length,scene,collisionScene,query,neighborhood,resolve,applyHit,applyDamage,visualImpact,resolved,move,relocate,applyContact,inspectAll,inspect,observeCollection,saveCollection,saveValue:value=>saveArrays.get(value)||value,invalidate,invalidateShips,refreshShip,sampledShip,refreshAsteroid});
 })();

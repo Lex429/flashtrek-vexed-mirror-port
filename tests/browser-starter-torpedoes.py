@@ -39,7 +39,7 @@ try:
             assert not page.evaluate('nativeOpeningCinematic.active')
             page.wait_for_function('type=>window.__starterState?.shipType===type&&!nativeOpeningCinematic.active',arg=ship_type,timeout=120000)
             initial=page.evaluate(snapshot)
-            assert initial['models']==[1,15,None] and initial['crews']==1200,initial
+            assert initial['models']==[1,15,None] and initial['crews']==840,initial
             page.locator('#inventoryBtn').click()
             page.wait_for_selector('#ship-inventory canvas.ready',timeout=60000)
             page.locator('#ship-inventory [data-equipment-kind="weapon"][data-equipment-place="slot"][data-equipment-index="1"]').click()

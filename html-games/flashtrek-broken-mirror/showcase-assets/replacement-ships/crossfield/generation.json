@@ -1,0 +1,107 @@
+{
+  "tool": "built-in image_gen",
+  "reference": {
+    "userReference": "https://imgs.search.brave.com/J30_zBpmkZzdczkPKXntfxMo50-ozVpdvkubKvXQzUM/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly9zdGF0/aWMwLmNicmltYWdl/cy5jb20vd29yZHBy/ZXNzL3dwLWNvbnRl/bnQvdXBsb2Fkcy8y/MDE5LzAyL1VTUy1E/aXNjb3ZlcnktTkND/LTEwMzEuanBnP3E9/NTAmZml0PWNyb3Am/dz04MjUmZHByPTEu/NQ",
+    "sourceImage": "https://static0.cbrimages.com/wordpress/wp-content/uploads/2019/02/USS-Discovery-NCC-1031.jpg?q=50&fit=crop&w=825&dpr=1.5",
+    "referenceSha256": "4d6905dd59c3ea76b3a679a04f9739470a1d0209acc664c47f426e1cb48bf5ee",
+    "styleReference": "replacement-ships/galaxy/masters/intact.png"
+  },
+  "prompts": {
+    "crossfield-intact": "Use case: reference-guided production game sprite. FIRST reference: the user's USS Discovery photo is the design reference, specifically the original connected-nacelle Crossfield-class vessel. SECOND reference: the unmarked Galaxy sprite is ONLY a rendering/style reference for our existing game, not its hull design. Create ONE pristine unmarked CROSSFIELD-CLASS ship as a true orthographic TOP-DOWN dorsal game sprite, bow pointing straight UP, centered on a 1280x1280 transparent RGBA canvas with safe clear padding. Faithfully translate the Discovery silhouette: circular saucer made of THREE concentric hull sections separated by TWO thin genuine open ring gaps with narrow structural bridges, raised central bridge disk, slim neck, very broad swept TRIANGULAR engineering hull tapering forward and flaring aft, exactly TWO extremely long thin straight blade-shaped warp nacelles on the left and right, connected to the swept hull by angled pylons. The long nacelles stretch far aft below the engineering hull. Keep the elegant slender industrial 23rd-century form. Metallic pearl-gray and subtle pale bronze paneling, fine physical hull seams, tiny warm windows, crisp red running lights, narrow cyan engine strips. Controlled neutral dorsal illumination readable at small in-game scale, detailed painted/realistic material matching the second reference. The ship's physical surfaces must be fully opaque; all space around the ship, between nacelles/pylons, and the actual ring openings must be truly ALPHA TRANSPARENT. Absolutely no U.S.S. Discovery name, NCC registry, text, letters, logos or other markings. No spore cloud, no space scene, stars, planet, fog, background, checkerboard, cast shadow or outer halo. No perspective, tilt, isometric view, foreshortening, or side view. Not a Galaxy, Sovereign or four-nacelle Sagan. One whole intact ship, no damage, no cropped tips, no extra ships. Keep this original top-down master suitable for aligned progressive damage frames.",
+    "crossfield-cleanup": "Precise cleanup of this exact top-down Crossfield-class sprite, keeping its 1280x1280 canvas, placement, scale, nacelles, triangular engineering hull, metallic color, all surface detail and orientation unchanged. Two corrections ONLY. (1) Clean all white/gray matte fringes, stray white specks and dust outside the solid physical ship and inside its open ring/nacelle gaps: empty space must be truly alpha transparent with clean antialiased metal edges, no background or white haze. Preserve real metallic hull surfaces and tiny engine light details. (2) Make the Discovery saucer correctly consist of THREE concentric hull sections: retain the existing outer ring and its wide open gap, and add a second narrow concentric ALPHA-TRANSPARENT ring slit within the currently solid inner disk, surrounding the central bridge disk. This new inner slot should be clean, about 8 pixels wide at the original canvas size, with only a few slender radial structural bridges, and must NOT cut through the centerline neck. The central bridge itself stays solid and in exactly the same position. Do not change the outer silhouette, add text or markings, redesign anything, move the ship, add damage, add shadows or draw any opaque background. Exactly one intact complete unmarked ship, true transparent RGBA.",
+    "crossfield-light": "Precise-object-edit: create the LIGHT DAMAGE game frame from this exact unmarked top-down Crossfield sprite. Keep the EXACT 1254x1254 full canvas, ship scale, position, angle, center, alpha-transparent saucer slots, nacelles, neck and all surviving plating. Add just three small localized scorched punctures with torn metallic edges and tiny amber embers: one on the port outer saucer rim, one on the starboard triangular engineering panel, and one on the port nacelle casing. At least 95 percent of the physical hull stays intact. Do not remove large sections or sever pylons. Preserve painted windows and engines where undamaged. Keep absolutely every gap outside the actual ship alpha transparent, with clean edges and no white/gray matte, dust, stars, smoke, backdrop or shadow. No name, registry, numbers, labels or logos. Top-down orthographic, forward up; no scaling, rotation, zoom, reframe, new components or design change. One full matching light-damage RGBA sprite only.",
+    "crossfield-heavy": "Precise-object-edit: progress this EXACT LIGHT-DAMAGED unmarked Crossfield sprite to HEAVY DAMAGE. Preserve its EXACT complete square canvas dimensions, position, scale, top-down orientation, central bridge, ring architecture, neck, triangular engineering hull and two long nacelles. Retain and enlarge all three existing punctures. Tear away about 15 percent of solid original plating: a jagged alpha-transparent cutaway through part of the port outer saucer rim, an open irregular breach in the starboard triangular engineering panel, and a ruptured outer casing section on the port nacelle. Expose dark twisted structural ribs and small orange embers. Keep both nacelles attached, the main neck intact, and all surviving hull in exact original pixel positions. Windows and engine light may remain in undamaged regions. Actual removed hull and pre-existing ring/nacelle gaps must be genuinely ALPHA TRANSPARENT, not black paint. No loose debris, smoke, background, stars, matte halos, shadows, labels, ship name or registry. No resizing, zoom, recrop, angle change, design change or new components. One full matching heavy-damage RGBA sprite only.",
+    "crossfield-severe": "Precise-object-edit: progress this EXACT HEAVILY DAMAGED Crossfield game sprite to SEVERE DAMAGE. Preserve the exact full square canvas dimensions, ship center, scale, position and dorsal orthographic forward-up orientation. Keep and enlarge every existing wound. Remove about 35-40 percent of the original solid hull with irregular ALPHA-TRANSPARENT missing sections: enlarge the port outer ring cutaway, rupture portions of the starboard outer ring and inner saucer band, open the starboard engineering breach and part of the port engineering panel, split sections of the port nacelle casing while retaining a recognizable continuous structural spine, and scar the starboard nacelle. Preserve the central bridge disk, the main neck, the recognizable swept triangular hull and the positions of both long surviving nacelles. Expose charred ribs and scorched dull metal, with only faint residual embers. ALL healthy windows, running lights, red powered impulse panels and cyan warp engine strips must be DEAD, DARK and unlit; no bright powered lamp survives. All empty space around and within the ship must be true alpha transparency, never red/yellow/white matte, smoke, colored glow, background or loose debris. Do not add or move components, resize, reframe, rotate, put it in perspective, or add text/registry. Exactly one complete aligned severe-damage RGBA sprite."
+  },
+  "ship": {
+    "key": "crossfield",
+    "ids": [
+      450
+    ],
+    "source": "exec-ce3eabc5-144e-4482-81cc-9cf8a2648713.png",
+    "sourceSha256": "9b70ca6d3e59cb0645ee73d225cf74c8ee5d58a9997ca2c6b35e15aee8d70732",
+    "crop": [
+      353,
+      9,
+      901,
+      1245
+    ],
+    "size": [
+      227,
+      512
+    ],
+    "lamps": 29,
+    "engines": 5,
+    "frames": [
+      {
+        "stage": "intact",
+        "size": [
+          227,
+          512
+        ],
+        "solidPixels": 50587,
+        "masterSha256": "9b70ca6d3e59cb0645ee73d225cf74c8ee5d58a9997ca2c6b35e15aee8d70732",
+        "frameSha256": "da41f35111bb9f9528db4c47fe7840f93e19481d4a02b603c201c88f2857bdd2"
+      },
+      {
+        "stage": "light",
+        "size": [
+          227,
+          512
+        ],
+        "solidPixels": 53798,
+        "masterSha256": "d2ba0ef0626711068fe4a4650164f7d17b187d83de30ecbdf1fbdb31422d0292",
+        "frameSha256": "4bc06877d4cd320abfc721a131b85529e23f8b4990db7485f007000c825fc2a3",
+        "removedPixels": 0
+      },
+      {
+        "stage": "heavy",
+        "size": [
+          227,
+          512
+        ],
+        "solidPixels": 54661,
+        "masterSha256": "3f6f6b653c4882a827fb83408b42c5c4d3f9dc635b207a579a88ae49ec477726",
+        "frameSha256": "3c416f543600a6adb041d2021bd720b329fb4a42e6910a1fc8bc0efddeb98b78",
+        "removedPixels": 723
+      },
+      {
+        "stage": "severe",
+        "size": [
+          227,
+          512
+        ],
+        "solidPixels": 50599,
+        "masterSha256": "215b97ee9236b8b1eae7fc2f8864b218c27f048e0d514cb726778d318a4dffa4",
+        "frameSha256": "56426eca7be3e71bd686b0149fd52eea673e2405df9fe18684fe60464ef68fe8",
+        "removedPixels": 6064
+      }
+    ],
+    "lineage": [
+      {
+        "stage": "intact",
+        "master": "replacement-ships/crossfield/masters/intact.png",
+        "sha256": "9b70ca6d3e59cb0645ee73d225cf74c8ee5d58a9997ca2c6b35e15aee8d70732",
+        "inputSha256": null
+      },
+      {
+        "stage": "light",
+        "master": "replacement-ships/crossfield/masters/light.png",
+        "sha256": "d2ba0ef0626711068fe4a4650164f7d17b187d83de30ecbdf1fbdb31422d0292",
+        "inputSha256": "9b70ca6d3e59cb0645ee73d225cf74c8ee5d58a9997ca2c6b35e15aee8d70732"
+      },
+      {
+        "stage": "heavy",
+        "master": "replacement-ships/crossfield/masters/heavy.png",
+        "sha256": "3f6f6b653c4882a827fb83408b42c5c4d3f9dc635b207a579a88ae49ec477726",
+        "inputSha256": "d2ba0ef0626711068fe4a4650164f7d17b187d83de30ecbdf1fbdb31422d0292"
+      },
+      {
+        "stage": "severe",
+        "master": "replacement-ships/crossfield/masters/severe.png",
+        "sha256": "215b97ee9236b8b1eae7fc2f8864b218c27f048e0d514cb726778d318a4dffa4",
+        "inputSha256": "3f6f6b653c4882a827fb83408b42c5c4d3f9dc635b207a579a88ae49ec477726"
+      }
+    ]
+  }
+}

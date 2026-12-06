@@ -108,11 +108,7 @@
   const promise=Promise.all(parts().map(p=>window.nativeShipEffects.prepare(p.type,'civilian'))).then(values=>{
    if(values.some(v=>!v?.assets?.[0]))throw Error('Separation systems are not ready yet.');
    if(window.nativeRepairWork?.analyze&&typeof document.createElement==='function')for(const [i,value]of values.entries()){
-    const asset=value.assets[0];
-    // Restored captains and NPC worlds share these immutable artwork plates.
-    // Retain their expensive reconstruction analysis until the asset changes.
-    if(rebuildAssets.get(parts()[i].type)?.asset===asset)continue;
-    const empty=document.createElement('canvas');empty.width=asset.width;empty.height=asset.height;
+    const asset=value.assets[0],empty=document.createElement('canvas');empty.width=asset.width;empty.height=asset.height;
     const analyzed=window.nativeRepairWork.analyze(empty,asset.art),cells=window.nativeRepairWork.ordered(analyzed.regions),points=[];
     for(const p of cells)points.push(Math.round(p.y)*analyzed.w+Math.round(p.x),Math.round(Math.atan2(p.ny,p.nx)*1000));
     rebuildAssets.set(parts()[i].type,{asset,empty,cells,layouts:new Map(),sites:{w:analyzed.w,h:analyzed.h,tile:analyzed.tile,points}});

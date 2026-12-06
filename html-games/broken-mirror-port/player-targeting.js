@@ -100,7 +100,9 @@
       const width=Math.max(26,Math.min(220,(descriptor.dimensions.width+16)*zoom)),height=Math.max(26,Math.min(220,(descriptor.dimensions.height+16)*zoom));
       if(x+width/2<0||x-width/2>w||y+height/2<0||y-height/2>h){published=null;return;}
       const arm=Math.min(9,width/4,height/4);ctx.save();ctx.globalAlpha=.36;ctx.strokeStyle=next.danger?'#ffc68c':'#8de8e2';ctx.lineWidth=1;ctx.beginPath();
-      for(const sx of [-1,1])for(const sy of [-1,1]){const bx=x+sx*width/2,by=y+sy*height/2;ctx.moveTo(bx-sx*arm,by);ctx.lineTo(bx,by);ctx.lineTo(bx,by-sy*arm);}ctx.stroke();ctx.restore();
+      for(const sx of [-1,1])for(const sy of [-1,1]){const bx=x+sx*width/2,by=y+sy*height/2;ctx.moveTo(bx-sx*arm,by);ctx.lineTo(bx,by);ctx.lineTo(bx,by-sy*arm);}ctx.stroke();
+      if(next.kind==='asteroid'){const required=window.nativeAsteroidCombat.miningRequirement(next.entry),labelX=Math.max(130,Math.min(w-130,x)),labelY=Math.max(74,y-height/2-9);ctx.globalAlpha=.9;ctx.fillStyle='#a7e7e2';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(window.nativeAsteroidCombat.targetLabel(next.entry,state),labelX,labelY-(required.tier>1?14:0));if(required.tier>1){ctx.font='9px system-ui';ctx.fillText('Requires '+required.laser,labelX,labelY);}}
+      ctx.restore();
       published={state,system:state.system,key:next.key,current,at:window.nativeSimulation.seconds(state),heading:ship.heading??state.angle,x:ship.x,y:ship.y};
     }
     function droneHitTest(state,{ship,cx,cy,zoom=1,x,y}){

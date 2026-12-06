@@ -36,7 +36,7 @@ try:
   page.goto(url)
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('startNativeDevGame()')
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   print('Faction yard browser world ready',flush=True)
   base=page.evaluate('()=>JSON.stringify(nativeNpcDev.getState())')
   install_observer()
@@ -54,7 +54,7 @@ try:
    }
    return {yards:yards.length,factions:covered.size,hulls:ships.length,plans,crews:s.civilianTraffic.ships.length,medics:s.civilianTraffic.ships.filter(e=>e.role==='medical').length};
   }''')
-  assert audit['crews']==1200 and audit['medics']==100,audit
+  assert audit['crews']==840 and audit['medics']==70,audit
   print(json.dumps(audit),flush=True)
   yards=page.evaluate('()=>nativeMarsShipyard.definitions.map(y=>({id:y.id,system:y.system,name:y.name,bodyId:y.bodyId}))')
   # Include the translated Remus view of the Romulan yard.
@@ -106,7 +106,7 @@ try:
    assert page.evaluate('()=>nativeShipyardServices.docked&&nativeShipyardServices.active'),yard
    pose=page.evaluate('''()=>{const s=__yardState,p=vexedSolFlight.shipPosition(s),d=s.shipyardDock;return {error:Math.hypot(p.x-d.plan.x,p.y-d.plan.y),external:d.plan.external,lights:nativeShipyardServices.appearance(s).lights};}''')
    assert pose['error']<.7 and pose['lights'] is False,pose
-   assert page.locator('[data-yard-tab]').count()==5
+   assert page.locator('[data-yard-tab]').count()==6
    page.locator('[data-yard-tab="upgrades"]').click()
    before=page.evaluate('()=>({latinum:__yardState.latinum,price:nativeShipThrusters.quote(__yardState).price})')
    if yard['id']=='mars-earth-shipyard-01':

@@ -3,7 +3,11 @@
  'use strict';
  const kinds=['weapon','repairDrone','ability','engineering','shield'];
  const catalog={
-  'mining-laser':{id:'mining-laser',category:'ability',name:'Mining laser',price:120},
+  'mining-laser':{id:'mining-laser',category:'ability',name:'Basic mining laser',price:120,mining:{tier:1,speed:1,beamColor:'#36c9ff',coreColor:'#d8faff'},icon:'assets/equipment/mining-laser-basic.svg',description:'Tier 1 / 5. 1x mining speed; cuts common ore in 7.15s. Fit in a mining / ability bay. Mines Deuranium, Trellium and Tritanium.'},
+  'mining-laser-focused':{id:'mining-laser-focused',category:'ability',name:'Focused mining laser',price:600,mining:{tier:2,speed:1.5,beamColor:'#69df94',coreColor:'#e3ffeb'},icon:'assets/equipment/mining-laser-focused.svg',description:'Tier 2 / 5. 1.5x mining speed; cuts common ore in 4.77s. Fit in a mining / ability bay. Also unlocks Dilithium and Gallicite.'},
+  'mining-laser-industrial':{id:'mining-laser-industrial',category:'ability',name:'Industrial mining laser',price:2400,mining:{tier:3,speed:2,beamColor:'#ffbd5c',coreColor:'#fff1d8'},icon:'assets/equipment/mining-laser-industrial.svg',description:'Tier 3 / 5. 2x mining speed; cuts common ore in 3.58s. Fit in a mining / ability bay. Also unlocks Benamite and Iridium.'},
+  'mining-laser-plasma':{id:'mining-laser-plasma',category:'ability',name:'Plasma mining laser',price:9000,mining:{tier:4,speed:3,beamColor:'#bc8cff',coreColor:'#f3e7ff'},icon:'assets/equipment/mining-laser-plasma.svg',description:'Tier 4 / 5. 3x mining speed; cuts common ore in 2.38s. Fit in a mining / ability bay. Also unlocks Void Crystal.'},
+  'mining-laser-quantum':{id:'mining-laser-quantum',category:'ability',name:'Quantum mining laser',price:24000,mining:{tier:5,speed:4,beamColor:'#ff7ac8',coreColor:'#ffe5f5'},icon:'assets/equipment/mining-laser-quantum.svg',description:'Tier 5 / 5. 4x mining speed; cuts common ore in 1.79s. Fit in a mining / ability bay. Mines every ore, including Aetherium and Stellarium.'},
   'basic-dot':{id:'basic-dot',category:'repairDrone',name:'Basic Dot',shipType:9001,hull:40,price:1300},
   'standard-engine':{id:'standard-engine',category:'engineering',name:'Standard warp engine',price:500,speedMultiplier:1,icon:'assets/equipment/standard-engine.png',description:'Standard propulsion for every ship. Original Intrepid-class flight speed.'},
   'upgraded-engine':{id:'upgraded-engine',category:'engineering',name:'Upgraded warp engine',price:2500,speedMultiplier:1.1,icon:'assets/equipment/upgraded-engine.png',description:'Refined warp coils. 10% faster than the standard engine.'},
@@ -63,7 +67,7 @@
   }
  }
  function fittingChanged(state,holder){
-  if(!state)return;
+  if(!state||holder.storageContainer)return;
   const category=holder===state?'player':state.solEconomy?.freighters?.includes(holder)?'tug':'civilian';
   if(window.nativeShipSystems?.refreshShip)window.nativeShipSystems.refreshShip(state,holder,category);
   else window.nativeShipSystems?.invalidate?.(state,holder.system??state.system);
@@ -99,7 +103,8 @@
   if(item.category==='repairDrone')Object.assign(item,{shipType:9001,hull:40,shields:0,phase:'stowed',heading:0,speed:0});return item;
  }
  function project(holder,eq){
-  holder.miningTool=eq.slots.ability.some(id=>eq.instances[id]?.modelId==='mining-laser');
+  holder.miningTier=Math.max(0,...eq.slots.ability.map(id=>model(eq.instances[id]?.modelId)?.mining?.tier||0));
+  holder.miningTool=holder.miningTier>0;
   holder.weaponLoadout={version:1,nextId:eq.nextId,nextSlot:eq.nextSlot||0,slots:eq.slots.weapon,locker:eq.locker.filter(id=>eq.instances[id]?.category==='weapon'),instances:eq.instances};
   holder.weapons=eq.slots.weapon.map(id=>eq.instances[id]?.modelId??null);holder.weaponInventory=holder.weaponLoadout.locker.map(id=>eq.instances[id].modelId);
   holder.repairBay={version:2,generation:holder.lifeGeneration||0,capacity:eq.slots.repairDrone.length,slots:eq.slots.repairDrone.map((id,slot)=>{const d=eq.instances[id];if(d)d.slot=slot;return d;}).filter(Boolean)};
@@ -165,7 +170,8 @@
   if(!from||!to||from===to)return {ok:false,error:'Choose two different equipment owners.'};
   const source=ensure(state,from),dest=ensure(state,to),item=source.instances[id];
   if(!item)return {ok:false,error:'That equipment is no longer aboard.'};
-  if(item.category==='repairDrone'&&(item.hull<=0||item.phase!=='stowed'||item.missionId))return {ok:false,error:'Only operational, stowed DOTs can be taken.'};
+  const storage=from.storageContainer||to.storageContainer;
+  if(item.category==='repairDrone'&&(item.missionId||(storage?!['stowed','destroyed'].includes(item.phase):item.hull<=0||item.phase!=='stowed')))return {ok:false,error:'Only operational, stowed DOTs can be taken.'};
   const before={slots:Object.fromEntries(kinds.map(k=>[k,source.slots[k].slice()])),locker:source.locker.slice(),destLocker:dest.locker.slice(),nextId:dest.nextId,shields:from.shields};
   let key=id;while(dest.instances[key])key=`equipment:${dest.owner}:${dest.nextId++}`;
   for(const kind of kinds)source.slots[kind]=source.slots[kind].map(key=>key===id?null:key);
@@ -233,7 +239,13 @@
  function changeHull(state,type,{holder=state}={}){const allowed=canChangeHull(state,type,{holder});if(!allowed.ok)return allowed;const eq=ensure(state,holder),def=window.nativeShipDefinitions.get(type);holder.shipType=Number(type);window.nativeShipThrusters?.reset(holder);delete eq.bayLayout;delete holder.shipRefit;delete holder.shieldResponse;holder.shipClass=def.name;reconcile(holder,eq);holder.hull=window.nativeShipDefinitions.forEntity(state,holder).hull;holder.shields=0;holder.speed=0;holder.vitalsVersion=2;holder.phase='docked';fittingChanged(state,holder);return {ok:true};}
  function refit(state,ids,{holder=state}={}){const eq=ensure(state,holder);for(const kind of ['weapon','ability']){eq.locker.push(...eq.slots[kind].filter(Boolean));eq.slots[kind].fill(null);}for(const id of ids||[]){const kind=model(id)?.category;if(!kind)continue;const slot=eq.slots[kind].findIndex(id=>!id);grant(state,id,{holder,location:slot<0?'locker':'slot',slot});}eq.nextSlot=0;project(holder,eq);return holder.weaponLoadout;}
  function purchase(state,id,{holder=state}={}){const item=model(id);if(!item)return {ok:false,error:'Unknown equipment.'};if(item.shipyardOnly)return {ok:false,error:'Purchase Federation equipment at Mars Orbital Shipyard.'};if((holder===state?state.latinum:holder.credits)<item.price)return {ok:false,error:'Not enough credits for this equipment.'};const result=grant(state,id,{holder});if(result.ok){if(holder===state)state.latinum-=item.price;else holder.credits-=item.price;}return result;}
+ // The strongest fitted cutter wins. Spare tools and extra bays never stack.
+ function miningProfile(state,holder=state){
+  const eq=ensure(state,holder);let best=null;
+  for(const id of eq.slots.ability){const item=eq.instances[id],data=model(item?.modelId);if(data?.mining&&(!best||data.mining.speed>best.speed))best={...data.mining,modelId:data.id,instanceId:id,name:data.name};}
+  return best;
+ }
  const ready=(item,now)=>(Number(item?.readyAt)||0)<=now,consume=(item,spec,now)=>{item.readyAt=now+spec.recharge;};
- window.nativeShipEquipment=Object.freeze({condition,damageDevices,ensure,capacities,model,models,forInstance,weaponGrade,ownedWeapons,advanceWeaponGrade,restockDev,prepareDevCargo,compatible,grant,move,transfer,inventoryKeys,inventoryCells,inventoryLayout,moveInventory,bayLayout,placeBay,equipped,cargoUsed,storedCargoUsed,canChangeHull,changeHull,purchase,kinds,project,has:(s,e,id)=>{const eq=ensure(s,e);return eq.slots[model(id)?.category]?.some(key=>eq.instances[key]?.modelId===id)||false;}});
+ window.nativeShipEquipment=Object.freeze({condition,damageDevices,ensure,capacities,model,models,miningProfile,forInstance,weaponGrade,ownedWeapons,advanceWeaponGrade,restockDev,prepareDevCargo,compatible,grant,move,transfer,inventoryKeys,inventoryCells,inventoryLayout,moveInventory,bayLayout,placeBay,equipped,cargoUsed,storedCargoUsed,canChangeHull,changeHull,purchase,kinds,project,has:(s,e,id)=>{const eq=ensure(s,e);return eq.slots[model(id)?.category]?.some(key=>eq.instances[key]?.modelId===id)||false;}});
  window.nativeWeaponLoadout=Object.freeze({ensure:(s,h=s,d)=>{ensure(s,h,d);return window.nativePrometheusLoadouts?.loadoutFor(s,h)||h.weaponLoadout;},equipped:(s,h=s,d)=>window.nativePrometheusLoadouts?.fitted(s,h)||equipped(s,h,d),grant,move,refit,ready,consume,project:(h)=>project(h,h.shipEquipment)});
 })();

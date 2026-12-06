@@ -34,7 +34,7 @@ def main():
             page.goto(base+'/html-games/broken-mirror-port/index.html',wait_until='domcontentloaded')
             ready='()=>nativeCombatShots.isReady()&&document.getElementById("startup").hidden'
             page.wait_for_function(ready,timeout=120000);page.locator('[data-menu="dev"]').click()
-            page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=90000)
+            page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=90000)
             page.evaluate('''()=>{window.__regionsBlocked=nativeSimulation.blocked;window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();window.requestAnimationFrame=()=>0;}''')
             page.wait_for_timeout(100)
             report=page.evaluate('''()=>{
@@ -62,9 +62,9 @@ def main():
                 Object.assign(s,{x:4000000,y:4000000});check(!nativeShipDetail.isDetailed(s,b,{category:'civilian'}),'Target should be outside the active area');
                 nativeSimulation.advance(s,.1);nativeCombatShots.advance(s,.1);check(b.hull+b.shields<before,'A launched shot stopped when its area went to sleep');
                 const after=b.hull+b.shields;nativeSimulation.advance(s,.5);nativeCombatShots.advance(s,.5);check(b.hull+b.shields===after,'Launched beam replayed damage');
-                check(s.civilianTraffic.ships.length===1200&&JSON.stringify(ids)===JSON.stringify(s.civilianTraffic.ships.map(e=>e.id)),'Area changes altered the saved fleet');
+                check(s.civilianTraffic.ships.length===nativeCivilianPopulation.total&&JSON.stringify(ids)===JSON.stringify(s.civilianTraffic.ships.map(e=>e.id)),'Area changes altered the saved fleet');
                 s.activeRegionsBrowserProof='complete';
-                return {civilians:1200,medical:s.civilianTraffic.ships.filter(e=>e.shipType===58).length,sleepingRoutePreserved:true,wakePose:shown.x,noHistoricalSweep:true,boundaryChanged:true,launchedShotResolvedOutsideActiveArea:true,shotExactlyOnce:true};
+                return {civilians:nativeCivilianPopulation.total,medical:s.civilianTraffic.ships.filter(e=>e.shipType===58).length,sleepingRoutePreserved:true,wakePose:shown.x,noHistoricalSweep:true,boundaryChanged:true,launchedShotResolvedOutsideActiveArea:true,shotExactlyOnce:true};
               }finally{window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();}
             }''')
             page.evaluate('()=>{nativeSaveStorage.schedule(__regionsFixture,{now:0,delay:.01,maxWait:.01});nativeSaveStorage.flushDue(__regionsFixture,{now:1});}')
@@ -79,7 +79,7 @@ def main():
             page.locator('[data-menu="continue-dev"]').click()
             page.wait_for_function('()=>nativeNpcDev.getState()?.activeRegionsBrowserProof==="complete"')
             report['reload']=page.evaluate('()=>{const s=nativeNpcDev.getState();return {civilians:s.civilianTraffic.ships.length,medical:s.civilianTraffic.ships.filter(e=>e.shipType===58).length,region:nativeShipDetail.region(s)};}')
-            assert report['reload']['civilians']==1200 and report['reload']['medical']==100
+            assert report['reload']['civilians']==840 and report['reload']['medical']==70
             assert report['reload']['region'] and not errors and not failed,(errors,failed)
             report.update(passed=True,javascriptErrors=errors,failedRequests=failed)
             (OUTPUT/'browser-regions.json').write_text(json.dumps(report,indent=2),encoding='utf-8')

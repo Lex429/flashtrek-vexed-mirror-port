@@ -4,7 +4,7 @@ const copy=x=>JSON.parse(JSON.stringify(x)),near=(a,b)=>assert.ok(Math.abs(a-b)<
 async function setup(saved){
  const f=await fixture({saved,full:false,economic:false,traffic:true});
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/civilian-population.js'),'utf8'),f.context);
- f.state.civilianTraffic.population={version:1};
+ f.state.civilianTraffic.population={version:f.window.nativeCivilianPopulation.version,reductionVersion:1};
  if(!saved){Object.assign(f.state,{system:2,x:0,y:0,hull:100,shields:100,landed:false});f.state.solEconomy.freighters=[];f.state.civilianTraffic.ships=[];}
  f.window.nativePlayerCombat={visualImpact:()=>{}};
  return f;

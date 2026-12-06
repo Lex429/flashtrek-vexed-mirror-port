@@ -40,6 +40,33 @@ test('leaving the saved system permits a return warp to an exact body and distan
  assert.equal(q.travelDays,Math.floor(q.manualDistance/5000));
  const before=JSON.stringify(s);w.nativeNavigation.call('state',{system:1,body:5});assert.equal(JSON.stringify(s),before,'Inspection is read only');
 });
+
+test('warp previews report consumption, onboard minimum and exact missing refill without charging the player',()=>{
+ const f=fixture(),{w,state:s}=f;Object.assign(s,{x:1e6,y:1e6});w.nativeManualFlight.initializeRegion(s);
+ const choice={system:1,body:7},base=w.nativeNavigation.call('state',choice).selected;
+ assert.equal(base.fuel,Math.floor(base.travelDays/2/3));assert.equal(base.fuelRequired,Math.floor(base.travelDays/4)+1);
+ assert.ok(base.fuelRequired>base.fuel,'Existing launch reserves exceed actual consumption');
+ for(const available of [0,base.fuel,base.fuelRequired-1,base.fuelRequired,base.fuelRequired+7]){
+  s.antimatter=available;const before=JSON.stringify(s),q=w.nativeNavigation.call('state',choice).selected;
+  assert.equal(q.fuelShortfall,Math.max(0,base.fuelRequired-available));assert.equal(q.fuelRemaining,available-q.fuel);
+  assert.equal(q.canTravel,available>=q.fuelRequired);assert.equal(JSON.stringify(s),before,'A fuel preview must be read-only');
+  if(q.fuelShortfall){assert.match(q.error,new RegExp(`need ${q.fuelShortfall} t more`));assert.equal(w.nativeNavigation.call('course',choice).ok,false);assert.equal(JSON.stringify(s),before);}
+ }
+ s.antimatter=base.fuelRequired;assert.ok(w.nativeNavigation.call('course',choice).ok);
+ const planned=w.vexedTravelEvents.plan(s,f.travelled,()=>.99);
+ assert.equal(planned.report.fuelUsed,base.fuel);assert.equal(planned.next.antimatter,base.fuelRequired-base.fuel);
+ assert.equal(s.antimatter,base.fuelRequired,'Only committing travel spends fuel');
+});
+
+test('zero-day warp boundaries and Dev previews preserve the existing fuel rules',()=>{
+ const {w,state:s}=fixture();Object.assign(s,{x:1e6,y:1e6,antimatter:0});w.nativeManualFlight.initializeRegion(s);
+ const stats=w.nativeShipDefinitions.forEntity(s);w.nativeShipDefinitions.forEntity=()=>({...stats,warpSpeedMultiplier:100000});
+ const choice={system:1,body:7};let q=w.nativeNavigation.call('state',choice).selected;
+ assert.equal(q.travelDays,0);assert.equal(q.fuel,0);assert.equal(q.fuelRequired,1);assert.equal(q.fuelShortfall,1);assert.equal(q.canTravel,false);
+ s.antimatter=1;q=w.nativeNavigation.call('state',choice).selected;assert.equal(q.canTravel,true);assert.equal(q.fuelShortfall,0);assert.equal(q.fuelRemaining,1);
+ Object.assign(s,{devMode:true,antimatter:0});q=w.nativeNavigation.call('state',choice).selected;
+ assert.equal(q.fuel,0);assert.equal(q.fuelRequired,0);assert.equal(q.fuelShortfall,0);assert.equal(q.canTravel,true);
+});
 test('the minimum warp distance applies outside a system, with cruise for nearby bodies',()=>{
  const {w,state:s}=fixture(),original=w.nativeManualFlight.currentRegion;
  w.nativeManualFlight.currentRegion=()=>({kind:'interstellar',system:null});

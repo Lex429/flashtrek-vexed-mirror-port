@@ -32,6 +32,50 @@ current build. Paid thruster improvements and hull refits use the same verified
 atomic transactions. Undocking physically clears the berth. Docked and partly
 completed approaches survive Continue.
 
+The map's **Stations** icon shares the 40-pixel left category rail with Asteroids.
+Its small floating menu contains only type toggles: shipyards, construction yards
+and stations. It has no named facility list. Selecting a facility's map icon
+updates the existing destination footer with its name, services, distance, system
+and standing. The existing **Cruise to**, **Warp to**, **Select for navigation**
+and marker buttons operate on that facility; no separate station detail card or
+travel controls are created. Navigation tracks the exact station, and a saved
+map marker uses its stable station ID rather than its parent planet's ID.
+Each facility remains individually selectable at galaxy scale; nearby icons fan
+out with leader lines. Dev exposes all 21 facilities; ordinary games retain system
+discovery. Counts describe existing facilities, not new settlements.
+Browsing, selecting stations and changing type filters preserve the chart's
+viewport and camera. Type filters change visibility without clearing the selected
+destination. L1 opens Asteroids and R1 opens Stations; their filter menus share
+the same space. Selecting a planet or system replaces the selected station.
+
+`station-navigation.js` reads existing registry/catalog positions without artwork,
+physics activation, crew creation or market initialization. Its optional saved
+`stationNavTarget` references one stable facility ID. Explicit tracking uses the
+existing navigation bridge, verified mode-separated save owner and radar guidance.
+Station, asteroid and ordinary navigation commands replace one another's targets;
+no docking, cruise or teleport occurs when tracking. Romulus/Remus resolve the
+same physical yard across either legacy coordinate frame. `map-stations.js` owns
+the menu and markers; station catalog bodies receive one map marker each.
+`native-navigation.js` resolves station IDs through that same catalog, using the
+existing cruise/warp distance and fuel rules. Saved cruises retain the optional
+`localCruise.station` ID alongside the legacy parent body; transit receipts retain
+`destinationStationId`. Both cruise stops and warp approaches use the facility's
+actual position and size, without landing on its parent planet. Movement, time,
+fuel and durable commits remain with their existing owners.
+The destination footer previews warp consumption, current antimatter, the
+existing minimum onboard load and any missing refill. That launch minimum is
+higher than the charged amount under the recovered fuel rules; the preview
+exposes both without changing the rules. Quotes refresh while the map is open
+and never spend fuel. Dev mode displays zero cost and unlimited availability.
+Run `station-navigation.test.cjs` and `browser-map-stations.py` alongside the
+asteroid and controller map checks when extending this directory.
+
+The **Equipment store** sells mining lasers, engines and ordinary shield
+generators at their existing prices. Purchases go into the ship's locker for
+fitting through Equipment or Inventory. Weapons and advanced deflectors remain
+in their dedicated shipyard stores. Planet markets trade cargo and ore, and
+do not sell ships, weapons, mining equipment or hardware upgrades.
+
 `faction-shipyards.js` registers static metadata after the world and physical
 catalog load, in both the main page and bootstrap worker. It indexes yards by
 legacy and physical system IDs. Positions use the current catalog coordinate

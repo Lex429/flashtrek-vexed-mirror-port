@@ -17,7 +17,11 @@
     [444,'U.S.S. Defiant NX-74205',34],
     [445,'Sagan Class',38]
   ].map(Object.freeze));
-  const ids=Object.freeze([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,33,34,35,36,37,38,45,46,47,49,56,57,58,60,416,426,427,...additions.map(([id])=>id)]);
+  const generatedAdditions=Object.freeze([
+    [450,'Crossfield Class',36,'crossfield',83]
+  ].map(Object.freeze));
+  const generatedIds=new Set(generatedAdditions.map(([id])=>id));
+  const ids=Object.freeze([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,33,34,35,36,37,38,45,46,47,49,56,57,58,60,416,426,427,...additions.map(([id])=>id),...generatedIds]);
   // New Saber/Runabout commissions include a Photon Torpedo beside the phaser.
   // Keep the recovered catalog and shared equipment owner in agreement; saved
   // fittings and hull purchases still retain their already owned equipment.
@@ -40,28 +44,35 @@
     debrisGeometry:window.VexedMirrorDebrisGeometry?.ships?.[type],npcPolicy:'cargo',
     emitters:window.nativeShipWeaponMounts?.get(type)?.emitters||{beam:{x:0,y:-.28},beamAft:{x:0,y:.34},projectile:{x:0,y:-.36}}
   });
-  for(const [id,name,templateId] of additions){
+  for(const [id,name,templateId,replacementKey,frameHeight] of [...additions,...generatedAdditions]){
     const template=world.ships.find(ship=>ship.id===templateId),profile=window.starterShips?.get(id);
-    const height=window.nativeShipDefinitions.dimensions({shipType:templateId}).height;
+    const height=frameHeight||window.nativeShipDefinitions.dimensions({shipType:templateId}).height;
     // New artwork retains the established class's balance and flight scale.
     // Previews choose their own canvas scale through the existing UI owners.
-    const stats={...template,id,name,defaultWeapons:[...template.defaultWeapons]};
+    const stats={...template,id,name,defaultWeapons:[...template.defaultWeapons],
+      ...(replacementKey?{description:'Experimental science hull with concentric saucer sections, a swept engineering hull and two long nacelles.'}:{})};
     const existing=world.ships.find(ship=>ship.id===id);
     if(existing&&existing.name!==name)throw Error('Federation ship ID is already assigned: '+id);
     if(!existing)world.ships.push(stats);
     const dimensions=window.VexedMirrorDebrisGeometry?.ships?.[id],ratio=profile?.displayRatio||profile?.width/profile?.height||dimensions?.width/dimensions?.height||1;
     window.nativeShipDefinitions.register(id,{
       ...stats,artworkProfile:profile,dimensions:{width:height*ratio,height},
-      artwork:{source:'flight',frames:profile?.artworkFrames||['','-light','-heavy','-severe'].map(stage=>`new-ship-art/ship-${id}${stage}.png`)},
+      artwork:{source:'flight',frames:replacementKey?['intact','light','heavy','severe'].map(stage=>`replacement-ships/${replacementKey}/${stage}.png`):profile?.artworkFrames||['','-light','-heavy','-severe'].map(stage=>`new-ship-art/ship-${id}${stage}.png`)},
+      ...(generatedIds.has(id)?{physical:{...window.nativeShipDefinitions.get(templateId).physical}}:{}),
       debrisGeometry:window.VexedMirrorDebrisGeometry?.ships?.[id],
       emitters:window.nativeShipWeaponMounts?.get(id)?.emitters||profile?.artworkEmitters||{...window.nativeShipDefinitions.get(templateId).emitters}
     });
   }
-  window.nativeFederationShips=Object.freeze({ids,additions,isAnimated:id=>finished.has(Number(id)),
+  // Keep excluded hulls available to saved ships,
+  // NPCs and Dev previews, while selling only the selected production designs.
+  const excludedFromSale=new Set([47,426,433,435,438,439,440,441,442,443,444]);
+  const saleAllowed=id=>!excludedFromSale.has(Number(id))&&!world.ships.find(ship=>ship.id===Number(id))?.devOnly;
+  const purchasableIds=Object.freeze(ids.filter(saleAllowed));
+  window.nativeFederationShips=Object.freeze({ids,additions,generatedAdditions,purchasableIds,isAnimated:id=>finished.has(Number(id)),
     offers(state,port,original=[]){
-      // Keep named Dev-only variants and every existing port's stock policy.
-      if(Number(state.system)!==1||Number(port)!==5)return original;
-      return [...new Set([...original,...ids.filter(id=>!world.ships.find(ship=>ship.id===id)?.devOnly)])];
+      const available=original.filter(saleAllowed);
+      if(Number(state.system)!==1||Number(port)!==5)return available.length===original.length?original:available;
+      return [...new Set([...available,...purchasableIds])];
     }
   });
 })();

@@ -45,6 +45,13 @@ test('lazy mining appearance variation is operation-local across camera, rotatio
   assert.ok(initial.every(p=>p.spin>=-.1&&p.spin<=.1),'existing spin range is retained');
 });
 
+test('hard ore stretches the visible cutting sequence at the same rate as the mining owner',()=>{
+ const f=fixture(),m={rock:f.rock,born:1000,tool:{speed:4,hardness:8}};
+ f.window.nativeAsteroidMiningEffects.draw(f.ctx,m,{x:200,y:250,source:{x:0,y:250},now:5000,zoom:1,w:800,h:600});
+ assert.equal(m.effect.clock,3000,'four real seconds advance the Stellarium cut animation by two virtual seconds');
+ assert.equal(f.calls().random,0);
+});
+
 function replay(schedule){
   const f=fixture(),state={system:43,shipType:7,x:0,y:0,hull:50,shields:50,minerals:{},latinum:200,deuranium:5,
     planetPopulationCounts:{1:1000000000,2:2000000000},solPopulations:{3:1000000000,4:100000000},day:0};

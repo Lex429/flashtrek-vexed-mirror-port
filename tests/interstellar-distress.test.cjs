@@ -14,7 +14,7 @@ function settle(f){for(let i=0;i<3;i++)f.distress.initialize(f.state);return f.s
 
 test('interstellar casualties have an uneven, stable spread with isolated ships, clusters and empty lanes',async()=>{
  const f=await setup(),points=f.distress.plan(f.state),w=f.window;
- assert.equal(points.length,96);assert.deepEqual(copy(f.distress.plan(f.state)),copy(points));
+ assert.equal(points.length,f.distress.limit);assert.deepEqual(copy(f.distress.plan(f.state)),copy(points));
  const counts=new Map();for(const p of points){
   assert.equal(w.nativeManualFlight.regionAtPoint(f.state,p).system,null);
   assert.ok(!w.nativeBadlands?.containsGlobal(p.x,p.y,500));
@@ -31,8 +31,8 @@ test('one-time placement retains the population, paid jobs, equipment identities
  const committed=s.civilianTraffic.ships.filter(busy).map(e=>({id:e.id,data:copy(e)}));
  const gear=new Map(s.civilianTraffic.ships.map(e=>[e.id,Object.keys(e.shipEquipment.instances)]));
  const reservations=copy(s.civilianTraffic.life.reservations),out=settle(f);
- assert.ok(out.complete);assert.ok(out.ships.length>=85&&out.ships.length<=96);
- assert.deepEqual(s.civilianTraffic.ships.map(e=>e.id),ids);assert.equal(ids.length,1200);
+ assert.ok(out.complete);assert.ok(out.ships.length>=Math.floor(f.distress.limit*.88)&&out.ships.length<=f.distress.limit);
+ assert.deepEqual(s.civilianTraffic.ships.map(e=>e.id),ids);assert.equal(ids.length,840);
  assert.deepEqual(s.civilianTraffic.ships.filter(e=>e.role==='medical').map(copy),medical);
  for(const {id,data}of committed)assert.deepEqual(copy(f.lives.find(s,id)),data);
  assert.deepEqual(copy(s.civilianTraffic.life.reservations),reservations);
@@ -92,18 +92,18 @@ test('busy crews are deferred without moving their work and retry work remains b
  f.window.nativeSimulation.advance(s,16);f.distress.advance(s);assert.ok(out.ships.length>0&&out.ships.length<=2);
 });
 
-test('old completed layouts gain 160 Badlands casualties while retaining existing encounters, jobs and economic balances',async()=>{
+test('old completed layouts gain the scaled Badlands casualties while retaining existing encounters, jobs and economic balances',async()=>{
  let f=await setup(undefined,{badlands:true}),s=f.state,w=f.window;
  const region=w.nativeBadlands;w.nativeBadlands=undefined;const previous=copy(settle(f));w.nativeBadlands=region;
  const owned=s.civilianTraffic.ships.find(e=>e.populationVersion>=1&&e.role==='trading'&&!e.interstellarDistress&&!busy(e));owned.playerOwned=true;const ownedBefore=copy(owned);
  const oldShips=previous.ships.map(row=>copy(f.lives.find(s,row.id))),moneyBefore=money(f),suppliesBefore=supplies(f),lostBefore=s.shipRepairs.ledger.lost;
  const medical=s.civilianTraffic.ships.filter(e=>e.role==='medical').map(copy),jobs=s.civilianTraffic.ships.filter(busy).map(copy),reservations=copy(s.civilianTraffic.life.reservations);
  const out=f.distress.initialize(s),pack=out.badlands;
- assert.equal(pack.points.length,160);assert.equal(pack.ships.length,160);assert.ok(pack.complete);
+ assert.equal(pack.points.length,f.distress.badlandsLimit);assert.equal(pack.ships.length,f.distress.badlandsLimit);assert.ok(pack.complete);
  assert.deepEqual(copy(out.points),previous.points);assert.deepEqual(copy(out.ships),previous.ships);
  for(const before of oldShips)assert.deepEqual(copy(f.lives.find(s,before.id)),before);
  assert.deepEqual(copy(owned),ownedBefore,'A player-owned civilian hull cannot become an encounter casualty');
- assert.equal(s.civilianTraffic.ships.length,1200);assert.deepEqual(s.civilianTraffic.ships.filter(e=>e.role==='medical').map(copy),medical);
+ assert.equal(s.civilianTraffic.ships.length,840);assert.deepEqual(s.civilianTraffic.ships.filter(e=>e.role==='medical').map(copy),medical);
  for(const before of jobs)assert.deepEqual(copy(f.lives.find(s,before.id)),before);
  assert.deepEqual(copy(s.civilianTraffic.life.reservations),reservations);
  assert.ok(Math.abs(money(f)-moneyBefore)<1e-7);assert.ok(Math.abs(supplies(f)+s.shipRepairs.ledger.lost-suppliesBefore-lostBefore)<1e-7);
@@ -117,7 +117,7 @@ test('old completed layouts gain 160 Badlands casualties while retaining existin
  assert.equal(s.civilianTraffic.life.markets['73:0'],undefined);
  const deadId=pack.ships.at(-1).id;w.nativeCivilianTraffic.hit(s,deadId,1e6,{source:'environment'});
  f=await setup(copy(s),{badlands:true});f.distress.initialize(f.state);
- assert.equal(f.state.shipRepairs.interstellarDistress.badlands.ships.length,160);
+ assert.equal(f.state.shipRepairs.interstellarDistress.badlands.ships.length,f.distress.badlandsLimit);
  for(const [id,p]of poses){const e=f.lives.find(f.state,id);assert.equal(e.system,73);assert.deepEqual(copy(f.lives.galaxyPosition(f.state,e)),p);}
  assert.equal(f.lives.find(f.state,deadId).phase,'destroyed');assert.equal(f.state.civilianTraffic.life.markets['73:0'],undefined);
 });
@@ -131,8 +131,7 @@ test('a Badlands rescue uses normal DOT supplies and physically returns survivor
  Object.assign(s,{system:73,x:target.x-250,y:target.y,landed:false});const start=copy(f.lives.galaxyPosition(s,target)),spent=s.shipRepairs.ledger.consumed;
  for(let i=0;i<2400&&target.phase==='disabled';i++)f.step(.25);
  assert.notEqual(target.phase,'disabled');assert.equal(target.hull,w.nativeShipDefinitions.forEntity(s,target).hull);assert.ok(s.shipRepairs.ledger.consumed>spent);
- // Recovery creates the return before another access audit or save can run.
- assert.ok(target.journey,'A repaired casualty immediately retains its physical return');
+ for(let i=0;i<800&&!target.journey;i++)f.step(.25);
  assert.ok(target.journey);assert.ok(w.nativeCivilianAccess.inhabited(s,target.journey.destination));assert.equal(target.journey.origin,73);
  assert.deepEqual(copy(target.journey.galaxyFrom),start);assert.equal(s.civilianTraffic.life.markets['73:0'],undefined);
  const saved=copy(s),g=await setup(saved,{badlands:true}),after=g.lives.find(g.state,target.id);

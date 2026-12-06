@@ -1650,6 +1650,1646 @@
         "onsetMs": 1.25,
         "peak": 0.68498
       }
+    },
+    "yardCharge": {
+      "file": "generated/facility-charge.wav",
+      "title": "Industrial pressure charge",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        }
+      ],
+      "sha256": "0d2435ba362e66cbdad771089b7c8d78ef01552e51563a1a064b19636ee98350",
+      "bytes": 157484,
+      "peak": 0.25,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-charge",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 1,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 0.82,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 1.875,
+        "peak": 0.83999,
+        "truePeak": 0.84055,
+        "rmsDb": -15.06,
+        "highBandTonalFrameFraction": 0.0089
+      }
+    },
+    "yardOnline": {
+      "file": "generated/facility-online.wav",
+      "title": "Recorded steel strike and pressure shock",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "16aafab9af8089b38889e76932c376215949e0d29f45a39b5906e180d2bd69af",
+      "bytes": 403244,
+      "peak": 0.52,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-online",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 1,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 2.1,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.583,
+        "peak": 0.83999,
+        "truePeak": 0.84065,
+        "rmsDb": -17.89,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardUnlock": {
+      "file": "generated/blueprint-unlock.wav",
+      "title": "Heavy clamp release 1",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "611b2ecd705b1b86ff3d3152cf0361d57e1f5f608fc88b63d18e8871ae50683e",
+      "bytes": 55724,
+      "peak": 0.145,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "blueprint-unlock",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": null,
+        "variation": 1
+      },
+      "metrics": {
+        "durationSeconds": 0.29,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.208,
+        "peak": 0.83999,
+        "truePeak": 0.84148,
+        "rmsDb": -16.93,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardComplete": {
+      "file": "generated/facility-complete.wav",
+      "title": "Heavy chamber seal",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "166479312ef2537adb185c273fdb40eb88003d88d55a989dd3771e604c19f953",
+      "bytes": 316844,
+      "peak": 0.33,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-complete",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 1,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 1.65,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.562,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -18.96,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardUnlock2": {
+      "file": "generated/blueprint-unlock-2.wav",
+      "title": "Heavy clamp release 2",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "76abafaad54e8537a846300f22d00e622b8444adb1864ea2519e5e9a26cefcf7",
+      "bytes": 55724,
+      "peak": 0.145,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "blueprint-unlock-2",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": null,
+        "variation": 2
+      },
+      "metrics": {
+        "durationSeconds": 0.29,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.833,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -15.95,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardUnlock3": {
+      "file": "generated/blueprint-unlock-3.wav",
+      "title": "Heavy clamp release 3",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "63a613951d2709ed8edf227f4dc36a944370380c6b6afc7f6eef06f67b6547f4",
+      "bytes": 55724,
+      "peak": 0.145,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "blueprint-unlock-3",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": null,
+        "variation": 3
+      },
+      "metrics": {
+        "durationSeconds": 0.29,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.312,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -13.84,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardUnlock4": {
+      "file": "generated/blueprint-unlock-4.wav",
+      "title": "Heavy clamp release 4",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "d8e8da0de03f7872fdf2da6307f54753dc6d065db5bc4fc9d68f7b422e25bd83",
+      "bytes": 55724,
+      "peak": 0.145,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "blueprint-unlock-4",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": null,
+        "variation": 4
+      },
+      "metrics": {
+        "durationSeconds": 0.29,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.25,
+        "peak": 0.83999,
+        "truePeak": 0.84277,
+        "rmsDb": -15.37,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardUnlock5": {
+      "file": "generated/blueprint-unlock-5.wav",
+      "title": "Heavy clamp release 5",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "58129b66089fb281f7294bb2113d2c5d11fac69933bdecd673a370b3cc130fe0",
+      "bytes": 55724,
+      "peak": 0.145,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "blueprint-unlock-5",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": null,
+        "variation": 5
+      },
+      "metrics": {
+        "durationSeconds": 0.29,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.479,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -14.89,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardChargeRank2": {
+      "file": "generated/facility-charge-rank-2.wav",
+      "title": "Industrial pressure charge / Rank 2",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        }
+      ],
+      "sha256": "6fa377d1b733cc5789392762d12f69fb714c97ed754e355d76736bfa2a9de981",
+      "bytes": 157484,
+      "peak": 0.262,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-charge-rank-2",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 2,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 0.82,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 1.104,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -15.28,
+        "highBandTonalFrameFraction": 0.0086
+      }
+    },
+    "yardOnlineRank2": {
+      "file": "generated/facility-online-rank-2.wav",
+      "title": "Recorded steel strike and pressure shock / Rank 2",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "a1855cfe2cb06433a9ff16915582a61e1cee89cda21a5a891726a39d7ecf2fc9",
+      "bytes": 403244,
+      "peak": 0.536,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-online-rank-2",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 2,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 2.1,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.604,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -18.11,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardCompleteRank2": {
+      "file": "generated/facility-complete-rank-2.wav",
+      "title": "Heavy chamber seal / Rank 2",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "88389fbec97d216fcc88fb3b9d0ed7c14da9988fd064404895b090331dc01dd5",
+      "bytes": 316844,
+      "peak": 0.35,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-complete-rank-2",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 2,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 1.65,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.729,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -18.68,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardChargeRank3": {
+      "file": "generated/facility-charge-rank-3.wav",
+      "title": "Industrial pressure charge / Rank 3",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        }
+      ],
+      "sha256": "13a98b4d8736e78227245d0983585205c3ce0d48e5ae6634483222df2dbe2f69",
+      "bytes": 157484,
+      "peak": 0.274,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-charge-rank-3",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 3,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 0.82,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.792,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -14.68,
+        "highBandTonalFrameFraction": 0.04
+      }
+    },
+    "yardOnlineRank3": {
+      "file": "generated/facility-online-rank-3.wav",
+      "title": "Recorded steel strike and pressure shock / Rank 3",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "594d9144ab8d149aab3d37f6ab9a18e859b5e7b25bbe09bfb45736a02ecf39ff",
+      "bytes": 403244,
+      "peak": 0.552,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-online-rank-3",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 3,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 2.1,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.604,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -17.56,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardCompleteRank3": {
+      "file": "generated/facility-complete-rank-3.wav",
+      "title": "Heavy chamber seal / Rank 3",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "d9c5cac77c2b7f330470ec23fce1fbb038bff8425c3ec669c442b821599f86cd",
+      "bytes": 316844,
+      "peak": 0.37,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-complete-rank-3",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 3,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 1.65,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 1.438,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -20.01,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardChargeRank4": {
+      "file": "generated/facility-charge-rank-4.wav",
+      "title": "Industrial pressure charge / Rank 4",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        }
+      ],
+      "sha256": "9041a5e61229efff627cec97f4d34c511414a431460e0f2965d0fa21cc68e36c",
+      "bytes": 157484,
+      "peak": 0.286,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-charge-rank-4",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 4,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 0.82,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.667,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -15.5,
+        "highBandTonalFrameFraction": 0.02
+      }
+    },
+    "yardOnlineRank4": {
+      "file": "generated/facility-online-rank-4.wav",
+      "title": "Recorded steel strike and pressure shock / Rank 4",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "64b0b5d14e2a322da38702af36c876eaf93e1077601c978462343c9c3da69dbc",
+      "bytes": 403244,
+      "peak": 0.568,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-online-rank-4",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 4,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 2.1,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.604,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -17.46,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardCompleteRank4": {
+      "file": "generated/facility-complete-rank-4.wav",
+      "title": "Heavy chamber seal / Rank 4",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "40ef1876927d512514822037f12661fd6b87233cc9c872171649649e73c79eea",
+      "bytes": 316844,
+      "peak": 0.39,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-complete-rank-4",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 4,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 1.65,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.583,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -18.84,
+        "highBandTonalFrameFraction": 0.0196
+      }
+    },
+    "yardChargeRank5": {
+      "file": "generated/facility-charge-rank-5.wav",
+      "title": "Industrial pressure charge / Rank 5",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        }
+      ],
+      "sha256": "d16ce44b7c4234fc3c232d7a5966005911297c0f8250d327026ee222f5212aa7",
+      "bytes": 157484,
+      "peak": 0.298,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-charge-rank-5",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 5,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 0.82,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.896,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -15.24,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardOnlineRank5": {
+      "file": "generated/facility-online-rank-5.wav",
+      "title": "Recorded steel strike and pressure shock / Rank 5",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "e31932c65700120af1f8bacbee71846b66a716fe7e07a7b09f4cb2bfbb0e7134",
+      "bytes": 403244,
+      "peak": 0.584,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-online-rank-5",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 5,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 2.1,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.625,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -17.58,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardCompleteRank5": {
+      "file": "generated/facility-complete-rank-5.wav",
+      "title": "Heavy chamber seal / Rank 5",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "397f7c69421ee116312932c4b8f1c4c5238698badd27762d0f0d4f05a37a3340",
+      "bytes": 316844,
+      "peak": 0.41,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-complete-rank-5",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 5,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 1.65,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.562,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -18.96,
+        "highBandTonalFrameFraction": 0.0227
+      }
+    },
+    "yardChargeRank6": {
+      "file": "generated/facility-charge-rank-6.wav",
+      "title": "Industrial pressure charge / Rank 6",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        }
+      ],
+      "sha256": "f868ea304d2676420defc63cc873fdac7b54f45c549d43bd08bb2893b26184de",
+      "bytes": 157484,
+      "peak": 0.31,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-charge-rank-6",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 6,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 0.82,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.896,
+        "peak": 0.83999,
+        "truePeak": 0.84073,
+        "rmsDb": -14.61,
+        "highBandTonalFrameFraction": 0.019
+      }
+    },
+    "yardOnlineRank6": {
+      "file": "generated/facility-online-rank-6.wav",
+      "title": "Recorded steel strike and pressure shock / Rank 6",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "13ec062acfad9e8ce735d54289d19f9d191a3b67ca42b01d830ec97883536daa",
+      "bytes": 403244,
+      "peak": 0.6,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-online-rank-6",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 6,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 2.1,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.646,
+        "peak": 0.83999,
+        "truePeak": 0.84074,
+        "rmsDb": -18.67,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "yardCompleteRank6": {
+      "file": "generated/facility-complete-rank-6.wav",
+      "title": "Heavy chamber seal / Rank 6",
+      "generator": "build-shipyard-audio.py",
+      "generatorVersion": 5,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/tng_cargobay.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/tng_cargobay.mp3",
+          "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+          "bytes": 196641
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/borg_engine_hum.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "aliensounds/borg_engine_hum.mp3",
+          "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+          "bytes": 121929
+        },
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        }
+      ],
+      "sha256": "306d6e6086e2af12daa9fbf95125cf2fdd366f38c8467da03577a1575e0455df",
+      "bytes": 316844,
+      "peak": 0.43,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "character": "facility-complete-rank-6",
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 7790,
+        "oscillators": 0,
+        "melodicLayers": 0,
+        "rank": 6,
+        "variation": null
+      },
+      "metrics": {
+        "durationSeconds": 1.65,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.708,
+        "peak": 0.83999,
+        "truePeak": 0.84053,
+        "rmsDb": -18.58,
+        "highBandTonalFrameFraction": 0.0
+      }
+    },
+    "sporeJump": {
+      "file": "generated/spore-jump.wav",
+      "title": "Spore drive \u00b7 spatial rupture",
+      "generator": "build-spore-audio.py",
+      "generatorVersion": 1,
+      "derivedFrom": [
+        {
+          "file": "source-material/tos_hullhit_3.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/tos_hullhit_3.mp3",
+          "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+          "bytes": 214305
+        },
+        {
+          "file": "source-material/largeexplosion4.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "explosions/largeexplosion4.mp3",
+          "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+          "bytes": 170946
+        },
+        {
+          "file": "source-material/federation_large_door_open.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/federation_large_door_open.mp3",
+          "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+          "bytes": 64161
+        },
+        {
+          "file": "source-material/jefferies_tube.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "doors/jefferies_tube.mp3",
+          "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+          "bytes": 34209
+        },
+        {
+          "file": "source-material/tos_electric_arc_2.mp3",
+          "collection": "Local TrekCore Audio library",
+          "originalPath": "other/tos_electric_arc_2.mp3",
+          "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+          "bytes": 150561
+        }
+      ],
+      "sha256": "0605c9a46bc0de930d3314a1b2c6fcb54d1ffcae034c6e4489a6bb70554fcb08",
+      "bytes": 149804,
+      "peak": 0.55,
+      "duration": null,
+      "offset": 0,
+      "recipe": {
+        "synthesis": "recorded-industrial-contacts-pressure",
+        "seed": 450,
+        "oscillators": 0,
+        "melodicLayers": 0
+      },
+      "metrics": {
+        "durationSeconds": 0.78,
+        "channels": 2,
+        "sampleRate": 48000,
+        "onsetMs": 0.562,
+        "peak": 0.67998,
+        "truePeak": 0.68147,
+        "rmsDb": -17.88,
+        "highBandTonalFrameFraction": 0.0244
+      }
     }
   },
   "banks": {
@@ -1715,6 +3355,122 @@
     "hullTorpedo": [
       "hullTorpedoVariant1",
       "hullTorpedoVariant2"
+    ],
+    "yardUnlock": [
+      "yardUnlock",
+      "yardUnlock2",
+      "yardUnlock3",
+      "yardUnlock4",
+      "yardUnlock5"
+    ],
+    "yardChargeRank1": [
+      "yardCharge"
+    ],
+    "yardOnlineRank1": [
+      "yardOnline"
+    ],
+    "yardCompleteRank1": [
+      "yardComplete"
+    ],
+    "yardChargeRank2": [
+      "yardChargeRank2"
+    ],
+    "yardOnlineRank2": [
+      "yardOnlineRank2"
+    ],
+    "yardCompleteRank2": [
+      "yardCompleteRank2"
+    ],
+    "yardChargeRank3": [
+      "yardChargeRank3"
+    ],
+    "yardOnlineRank3": [
+      "yardOnlineRank3"
+    ],
+    "yardCompleteRank3": [
+      "yardCompleteRank3"
+    ],
+    "yardChargeRank4": [
+      "yardChargeRank4"
+    ],
+    "yardOnlineRank4": [
+      "yardOnlineRank4"
+    ],
+    "yardCompleteRank4": [
+      "yardCompleteRank4"
+    ],
+    "yardChargeRank5": [
+      "yardChargeRank5"
+    ],
+    "yardOnlineRank5": [
+      "yardOnlineRank5"
+    ],
+    "yardCompleteRank5": [
+      "yardCompleteRank5"
+    ],
+    "yardChargeRank6": [
+      "yardChargeRank6"
+    ],
+    "yardOnlineRank6": [
+      "yardOnlineRank6"
+    ],
+    "yardCompleteRank6": [
+      "yardCompleteRank6"
     ]
+  },
+  "shipyardSoundPack": {
+    "id": "industrial-recordings-v5",
+    "sourceMaterial": {
+      "engine": {
+        "file": "source-material/borg_engine_hum.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "aliensounds/borg_engine_hum.mp3",
+        "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+        "bytes": 121929
+      },
+      "door": {
+        "file": "source-material/federation_large_door_open.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "doors/federation_large_door_open.mp3",
+        "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+        "bytes": 64161
+      },
+      "hatch": {
+        "file": "source-material/jefferies_tube.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "doors/jefferies_tube.mp3",
+        "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+        "bytes": 34209
+      },
+      "cargo": {
+        "file": "source-material/tng_cargobay.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "doors/tng_cargobay.mp3",
+        "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+        "bytes": 196641
+      },
+      "hull": {
+        "file": "source-material/tos_hullhit_3.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "explosions/tos_hullhit_3.mp3",
+        "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+        "bytes": 214305
+      },
+      "blast": {
+        "file": "source-material/largeexplosion4.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "explosions/largeexplosion4.mp3",
+        "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+        "bytes": 170946
+      },
+      "arc": {
+        "file": "source-material/tos_electric_arc_2.mp3",
+        "collection": "Local TrekCore Audio library",
+        "originalPath": "other/tos_electric_arc_2.mp3",
+        "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+        "bytes": 150561
+      }
+    },
+    "description": "Recorded heavy doors, hatches, hull contact, pressure and electrical noise."
   }
 }

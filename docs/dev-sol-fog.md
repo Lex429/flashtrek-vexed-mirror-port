@@ -1,20 +1,29 @@
 # Sol fog flight test
 
+Fresh Dev games start in **ISS Crossfield**, a fully repaired and shielded
+Crossfield Class (450), with the ordinary Dev inventory and Quantum mining setup.
+Continue keeps the ship already stored in that Dev save. Normal faction starts
+retain their own starting hulls.
+
 The real Badlands now uses the same plasma funnels, branch lightning, sheet
 flashes, plasma heat fronts and turbulent currents in normal gameplay. Its world
 weather is generated locally across the region instead of copying the seven
 preview funnels into every cloud tile. See [Badlands](badlands.md).
 
-On the local loopback port 7790 site, Dev Sol starts with two armed escorts and
-no automatic loot/repair scene or test fog bank. Continue applies the same
-two-escort limit to older Dev saves without deleting ships, equipment, jobs or
-cargo. Only those two saved escorts enter local physical queries, rendering,
-radar, weapons and repair-drone activity; other crews retain analytical jobs.
-Normal games and other sites retain ordinary traffic.
+On the local loopback port 7790 site, Dev uses ordinary game traffic by default,
+including civilian, military, medical and Sol freight ships. Continue restores
+the same saved crews, equipment, jobs and cargo, including older isolated Dev
+saves. Dev starts use normal ship activity without staged repair/loot scenes
+or free escorts. Continue retires those setups in older Dev saves, returning
+borrowed crews to normal work while retaining purchased ships and possessions.
+The test fog bank remains disabled by default.
 
-Append `?devTraffic=off` for an empty local Dev area, or `?devTraffic=on` to restore
-full traffic and automatic demonstrations. Fresh Dev starts use two escorts;
-`?devTraffic=on&devFleet=full` explicitly requests the former eleven-ship group.
+Append `?devTraffic=off` for an empty local Dev area, or `?devTraffic=reduced` to
+limit local traffic to at most two explicitly registered test escorts and their
+drones. Without a registered test fleet, this also leaves the local area empty.
+Both options retain other crews' analytical jobs and saved possessions.
+`?devTraffic=on` also selects ordinary traffic. `devFleet=full` no longer grants
+ships when starting or continuing a Dev game.
 `dev-traffic.js` owns this policy. Verify with
 `node --test tests/dev-traffic.test.cjs` and `python tests/browser-dev-traffic.py`
 while the local server is running.

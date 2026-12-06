@@ -113,7 +113,7 @@
   const y=yard(s);root.setAttribute('aria-label',y.name);
   const ship=window.nativeShipDefinitions.forEntity(s),v=window.nativeOutfittingView,p=plan(s);
   const simple=!contact&&y.id==='mars-earth-shipyard-01';
-  const tabs=[['upgrades',simple?'Upgrades':'Ship Upgrades'],['weapons','Weapons'],['shields','Shields'],['materials','Materials'],['build',simple?'Equipment':'Current Build']];
+  const tabs=[['upgrades',simple?'Upgrades':'Ship Upgrades'],['weapons','Weapons'],['shields','Shields'],['tools','Equipment store'],['materials','Materials'],['build',simple?'Equipment':'Current Build']];
   const scroll=root.querySelector('.yard-catalog')?.scrollTop||0;
   const oldTree=root.querySelector('.mars-tech-map');if(oldTree?.getClientRects().length)technologyScroll=oldTree.scrollTop;
   const treeScroll=technologyScroll;

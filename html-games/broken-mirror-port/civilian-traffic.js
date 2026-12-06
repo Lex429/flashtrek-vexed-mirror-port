@@ -20,6 +20,7 @@
   };
   const density=system=>system.trafficSeedCount??(system.id===1?18:Number(system.populationBillions)>=8?4:Number(system.populationBillions)>=2?3:Number(system.populationBillions)>0||system.asteroids?2:1);
   const trafficType=(system,slot,state)=>{
+    if(system.id===1&&window.nativeSolTraffic)return window.nativeSolTraffic.pick(slot);
     const owned={1:47,4:23,7:18,12:52}[Number(system.governmentId)];
     const selected=window.nativeFactionFleets?window.nativeFactionFleets.pick(system,slot,state):window.nativeFederationFleet?.pick(system,slot);
     if(selected!=null)return selected;
@@ -43,13 +44,14 @@
     dispute.hails||=[];dispute.hails.push({speaker:ship.id,text,dueAt:state.civilianTraffic.clock+.3});
   }
   function create(id,type,system,port,state){
+    if(system===1&&window.nativeSolTraffic&&!window.nativeSolTraffic.allows(type))type=window.nativeSolTraffic.pick(id);
     const seedSystem=system,access=window.nativeCivilianAccess;
     const fleet=window.nativeFactionFleets?.forSystem(state,system),native=fleet?.has(type);
     if(access&&!access.inhabited(state,system)&&!(native&&fleet.militaryOnly&&fleet.bases(state).includes(system))){system=access.nearestHome(state,system)??system;port=system===1?3:0;}
     const hull=stats(type),position=place(system,port,id),assigned=native&&system===seedSystem,
       federation=assigned?fleet.governmentId===1:Number(world.systems.find(entry=>entry.id===system)?.governmentId)===1&&window.nativeFederationFleet?.has(type);
     return {
-    id,name:`${hull.name} ${String(id+1).padStart(2,'0')}`,shipType:type,ownerGovernmentId:assigned?fleet.governmentId:Number(world.systems.find(entry=>entry.id===homes[type])?.governmentId)||1,
+    id,name:`${hull.name} ${String(id+1).padStart(2,'0')}`,shipType:type,...(system===1&&window.nativeSolTraffic?{solFleetResident:true}:{}),ownerGovernmentId:assigned?fleet.governmentId:Number(world.systems.find(entry=>entry.id===homes[type])?.governmentId)||1,
     homeSystem:assigned?system:homes[type],seedSystem,stationSystem:system,system,port,x:position.x,y:position.y,heading:-Math.PI/2,phase:'docked',timer:4+(id*7)%15,
     hull:hull.hull,shields:hull.shields,cargo:null,oreHold:0,credits:100+id*25,legs:0,deliveries:0,mined:0,deals:0,
     ...(assigned?{[federation?'federationDutyVersion':'factionDutyVersion']:fleet.version,role:fleet.duty(type),npcRole:fleet.duty(type)==='patrol'?'faction':'civilian'}:
@@ -68,10 +70,13 @@
     if(traffic.version<2){
       for(const ship of traffic.ships)ship.stationSystem=ship.stationSystem||ship.system;
       let id=Math.max(...traffic.ships.map(ship=>ship.id))+1;
+      const population=window.nativeCivilianPopulation,quotas=population?new Map(population.plan(state).map(row=>[row.system,row.ordinary])):null;
       for(const system of systems){
         // Keep the original fleet IDs/count; excluded seed slots belong to a
         // nearby inhabited base instead of creating forbidden/empty residents.
-        const target=density(system),present=traffic.ships.filter(ship=>(ship.seedSystem??ship.stationSystem??ship.system)===system.id).length;
+        const military=window.nativeFactionFleets?.forSystem(state,system.id)?.militaryOnly;
+        if(quotas&&!quotas.has(system.id)&&!military)continue;
+        const target=Math.min(density(system),quotas?.get(system.id)??Infinity),present=traffic.ships.filter(ship=>(quotas?ship.stationSystem??ship.system:ship.seedSystem??ship.stationSystem??ship.system)===system.id).length;
         for(let slot=present;slot<target;slot++){
           const port=system.id===1?solPorts[(slot+1)%solPorts.length]:0;
           const ship=create(id++,trafficType(system,slot,state),system.id,port,state);
@@ -92,7 +97,7 @@
     if(!population||traffic.population?.version===population.version)return;
     const plan=population.plan(state),ships=traffic.ships,isMedical=ship=>stats(ship).capabilities.medical===true;
     let remaining=Math.max(0,population.total-population.medicalTotal-ships.filter(ship=>!isMedical(ship)).length);
-    let id=ships.reduce((n,ship)=>Math.max(n,Number(ship.id)||0),-1)+1,capital=0,added=0;
+    let id=population.nextId?.(state)??ships.reduce((n,ship)=>Math.max(n,Number(ship.id)||0),-1)+1,capital=0,added=0;
     const additions=[];
     const based=new Map();for(const ship of ships)if(!isMedical(ship)){const base=ship.operatingBase??ship.stationSystem??ship.system;based.set(base,(based.get(base)||0)+1);}
     for(const row of plan)for(let slot=based.get(row.system)||0;slot<row.ordinary&&remaining>0;slot++){
@@ -107,8 +112,9 @@
     // Publish once so indexed life/docking reads cannot rebuild the whole fleet
     // after every individual crew added during a live-save migration.
     ships.push(...additions);
-    traffic.population={version:population.version,target:population.total,medicalTarget:population.medicalTotal,added,
-      bases:plan,ledger:{initialCapital:capital}};
+    const previous=traffic.population;
+    traffic.population={...previous,version:population.version,target:population.total,medicalTarget:population.medicalTotal,added:(previous?.added||0)+added,
+      bases:plan,ledger:{...previous?.ledger,initialCapital:(previous?.ledger?.initialCapital||0)+capital}};
     if(added){window.nativeNpcLives?.invalidateMembership?.(state);window.nativeShipRepairs?.invalidateMembership?.(state);window.nativeShipSystems?.invalidateShips?.(state);}
   }
   function migrateClock(state,traffic){
@@ -177,24 +183,26 @@
   const operational=ship=>ship&&!['disabled','destroyed','warp','arriving'].includes(ship.phase)&&ship.hull>disabledHull(ship);
   const availableForDispute=(traffic,ship)=>operational(ship)&&!window.nativeFactionDefence?.isFaction(ship)&&!ship.disputeId&&!ship.retaliationId&&(ship.disputeCooldownUntil||0)<=traffic.clock;
   const isMiningRock=(state,id)=>(window.nativeNpcLives?.mining?.(state)||initialize(state).ships).some(ship=>ship.miningRockSlot===id&&['mining-flight','mining','collecting'].includes(ship.phase));
-  function availableRock(state,region){
-    return (window.nativeSolAsteroids?.placements||[]).find(rock=>rock.region===region&&!rockGone(state,rock)&&!isMiningRock(state,rock.slotId)&&rock.slotId!==window.nativeAsteroidCombat?.miningId)||null;
+  function availableRock(state,region,ship){
+    const tool=window.nativeAsteroidCombat.miningProfile(state,ship);
+    return (window.nativeSolAsteroids?.placements||[]).find(rock=>rock.region===region&&window.nativeAsteroidCombat.canMineWith(rock,tool)&&!rockGone(state,rock)&&!isMiningRock(state,rock.slotId)&&rock.slotId!==window.nativeAsteroidCombat?.miningId)||null;
   }
   function miningFlight(state,ship,rock){
     ship.miningRockSlot=rock.slotId;ship.goalX=rock.x+110+(ship.id%3)*15;ship.goalY=rock.y+40+(ship.id%2)*20;
     ship.phase='mining-flight';note(state,`${ship.name} is approaching ${rock.name} in the ${rock.region}.`);
   }
   function beginMining(state,ship,rock,{theft=true}={}){
-    if(!canMine(ship)){ship.phase='docked';ship.timer=1;return;}
+    if(!canMine(ship)||!window.nativeAsteroidCombat.miningAccess(rock,window.nativeAsteroidCombat.miningProfile(state,ship)).ok){ship.phase='docked';ship.timer=1;ship.miningRockSlot=null;return;}ship.miningTierVersion=1;
     ship.miningRockSlot=rock.slotId;ship.miningStartedAt=state.civilianTraffic.clock;ship.miningSourceX=ship.x;ship.miningSourceY=ship.y;
-    ship.speed=0;ship.heading=Math.atan2(rock.y-ship.y,rock.x-ship.x);ship.phase='mining';ship.timer=window.nativeAsteroidCombat.miningTiming.cutSeconds;
+    ship.miningToolProfile=window.nativeAsteroidCombat.miningProfile(state,ship,rock);
+    ship.speed=0;ship.heading=Math.atan2(rock.y-ship.y,rock.x-ship.x);ship.phase='mining';ship.timer=window.nativeAsteroidCombat.timingFor(ship.miningToolProfile).cutSeconds;
     miningVisuals.delete(ship.id);note(state,`${ship.name} engaged its mining laser on ${rock.name}.`);
     window.nativeShipSystems?.refreshShip?.(state,ship,'civilian',ship.system);
     if(theft)planOreTheft(state,ship,rock);
   }
   function finishMining(state,ship){
     const rock=rockById(ship.miningRockSlot);
-    if(rock&&window.nativeAsteroidCombat.completeMining(state,rock).ok){
+    if(rock&&window.nativeAsteroidCombat.completeMining(state,rock,null,{holder:ship,tool:ship.miningToolProfile,enforceTier:ship.miningTierVersion===1}).ok){
       ship.phase='collecting';ship.timer=window.nativeAsteroidCombat.miningTiming.transportSeconds;
       note(state,`${ship.name} cut ${rock.name}; its ore is waiting for transport.`);
     }else{ship.phase='docked';ship.timer=1;ship.miningRockSlot=null;miningVisuals.delete(ship.id);}
@@ -485,7 +493,7 @@
     const resident=state.civilianTraffic.ships.filter(other=>other.stationSystem===ship.stationSystem&&other.system===ship.system&&other.phase!=='warp'&&other.phase!=='destroyed').length;
     if(cargo&&cargo.toSystem!==ship.system){if(ship.system===ship.stationSystem&&resident<=1){if(ship.system===1)ship.timer=8;else localPatrol(ship);return;}warp(state,ship,cargo.toSystem);return;}
     if(ship.system!==1){if(ship.system===ship.stationSystem&&resident<=1){localPatrol(ship);return;}warp(state,ship,ship.system===ship.stationSystem?neighbors(ship.system)[(ship.id+ship.legs)%neighbors(ship.system).length]:ship.stationSystem);return;}
-    if(canMine(ship)&&ship.legs%5===3&&stats(ship).cargo-(ship.cargo?.tons||0)-(ship.oreHold||0)>=4){const rock=availableRock(state,'Asteroid Belt');if(rock){miningFlight(state,ship,rock);return;}}
+    if(canMine(ship)&&ship.legs%5===3&&stats(ship).cargo-(ship.cargo?.tons||0)-(ship.oreHold||0)>=4){const rock=availableRock(state,'Asteroid Belt',ship);if(rock){miningFlight(state,ship,rock);return;}}
     const next=cargo?.toPort||solPorts[(ship.id+ship.legs+2)%solPorts.length];
     if(next!==ship.port){cruise(state,ship,next);return;}
     warp(state,ship,destinations[(ship.id+ship.legs+1)%destinations.length]||14);
@@ -568,7 +576,7 @@
       if(ship.phase==='mining'){ship.timer-=dt;if(ship.timer<=0)finishMining(state,ship);continue;}
       if(ship.phase==='collecting'){ship.timer-=dt;if(ship.timer<=0)collectMinedOre(state,ship);continue;}
       if(ship.phase==='cruise'||ship.phase==='mining-flight'||ship.phase==='encounter'){
-        if(ship.phase==='mining-flight'&&rockGone(state,rockById(ship.miningRockSlot))){const replacement=availableRock(state,'Asteroid Belt');if(replacement)miningFlight(state,ship,replacement);else{ship.phase='docked';ship.timer=2;ship.miningRockSlot=null;}continue;}
+        if(ship.phase==='mining-flight'&&rockGone(state,rockById(ship.miningRockSlot))){const replacement=availableRock(state,'Asteroid Belt',ship);if(replacement)miningFlight(state,ship,replacement);else{ship.phase='docked';ship.timer=2;ship.miningRockSlot=null;}continue;}
         const moved=window.nativeShipMotion.step(ship,{goal:{x:ship.goalX,y:ship.goalY},snap:true},window.nativeShipDefinitions.movementFor(state,ship,{category:'civilian'}),dt,state);
         if(moved.arrived){if(ship.phase==='mining-flight'){beginMining(state,ship,rockById(ship.miningRockSlot));ship.port=6;}else if(ship.phase==='encounter'){const destination=ship.system===1?place(1,ship.port,ship.id):{x:-150+(ship.id%3)*45,y:55+(ship.id%2)*60};ship.goalX=destination.x;ship.goalY=destination.y;ship.phase='cruise';}else arrive(state,ship);}
 
@@ -661,12 +669,12 @@
     const result=[];
     for(const vessel of window.nativeNpcLives?.mining?.(state)||localShips(state)){
       if(vessel.system!==state.system||window.nativeDevTraffic?.excludes(state,vessel,'civilian'))continue;
-      if(vessel.phase!=='mining'&&(vessel.phase!=='collecting'||clock-(vessel.miningStartedAt??clock)>=8.5))continue;
+      if(vessel.phase!=='mining'&&(vessel.phase!=='collecting'||clock-(vessel.miningStartedAt??clock)>=window.nativeAsteroidCombat.timingFor(vessel.miningToolProfile).animationSeconds))continue;
       const rock=rockById(vessel.miningRockSlot);if(!rock)continue;
       const born=now-Math.max(0,clock-(vessel.miningStartedAt??clock))*1000;
       let visual=miningVisuals.get(vessel.id);
       if(!visual||visual.rock.slotId!==rock.slotId){visual={rock,ship:{x:vessel.miningSourceX??vessel.x,y:vessel.miningSourceY??vessel.y},born,effect:null};miningVisuals.set(vessel.id,visual);}
-      visual.born=born;
+      visual.born=born;visual.tool=vessel.miningToolProfile;
       result.push(visual);
     }
     return result;

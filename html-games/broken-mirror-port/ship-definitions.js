@@ -66,7 +66,8 @@
   // Class differences belong here, never in the identity of the controller.
   const classes={18:{npcPolicy:'civilian',defaultRole:'mining'},23:{npcPolicy:'civilian',defaultRole:'trading'},
     10:{npcPolicy:'cargo'},56:{npcPolicy:'cargo'},57:{npcPolicy:'cargo'},
-    58:{slots:{repairDrone:6},npcPolicy:'medical',capabilities:{medical:true},repair:{bay:{x:.5,y:-1}}}};
+    58:{slots:{repairDrone:6},npcPolicy:'medical',capabilities:{medical:true},repair:{bay:{x:.5,y:-1}}},
+    450:{capabilities:{sporeDrive:Object.freeze({cooldown:3,cost:4,maxRange:2400,escapeDistance:1200,reacquire:.9})}}};
   // Artwork crops may change aspect ratio without changing the established
   // hull mass, rotational inertia, engine speed or installed thruster behavior.
   for(const [type,physical] of Object.entries({
@@ -74,6 +75,7 @@
     6:{mass:1.419998500903397,inertia:86.61480016432274},
     10:{mass:12.499130672448924,inertia:6477.0742761377405},
     13:{mass:30.932790138791198,inertia:16561.91661964802},
+    35:{mass:74.62169803207007,inertia:68502.50997460836},
     36:{mass:9.784704428231391,inertia:3571.7493749226833},
     38:{mass:38.893792942945836,inertia:32451.59199522473},
     49:{mass:82.92480320531374,inertia:80071.4342765204},

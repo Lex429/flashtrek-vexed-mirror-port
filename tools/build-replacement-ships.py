@@ -135,6 +135,8 @@ def main():
     profiles = json.loads(subprocess.check_output(['node', '-e', code, str(profile_path)], text=True))
     catalog_path = ART / 'catalog.json'
     catalog = json.loads(catalog_path.read_text(encoding='utf8'))
+    audit_path = DEST / 'generation.json'
+    previous_audit = json.loads(audit_path.read_text(encoding='utf8')) if audit_path.exists() else {'prompts': {}, 'ships': []}
     audit = []
     for item in incoming['ships']:
         folder = DEST / item['key']
@@ -166,8 +168,9 @@ def main():
             files.append(target.relative_to(ART).as_posix())
             metrics.append({'stage': label, 'size': list(size), 'solidPixels': sum(frame.getchannel('A').histogram()[150:]),
                             'masterSha256': sha(master_dest), 'frameSha256': sha(target)})
+            input_source = Path(item.get('stageInputs', {}).get(label, previous))
             lineage.append({'stage': label, 'master': master_dest.relative_to(ART).as_posix(), 'sha256': sha(master_dest),
-                            'inputSha256': sha(previous) if stage else None})
+                            'inputSha256': sha(input_source) if stage else None})
             previous = master
         width, height = size
         damage = measure_damage(frames)
@@ -194,7 +197,12 @@ def main():
                    'fragmentOptions': {'armorChips': True, 'darkening': 42, 'minimumAlpha': 150, 'regions': damage, 'maxPieces': 3}}
         for ship_id in item['ids']:
             profiles[str(ship_id)] = profile
-            row = next(row for row in catalog['ships'] if row['id'] == ship_id)
+            row = next((row for row in catalog['ships'] if row['id'] == ship_id), None)
+            if row is None:
+                template = next(row for row in catalog['ships'] if row['id'] == item['templateId'])
+                row = json.loads(json.dumps(template))
+                row.update(id=ship_id, name=item['name'])
+                catalog['ships'].append(row)
             row.update(original=files[0], frames=files, bounds=[0, width, 0, height], damageReady=True,
                        damageFramesReady=True, artworkStatus='animated',
                        origin='User replacement artwork with generated damage stages', replacementSource=source.name)
@@ -209,7 +217,10 @@ def main():
                       'engines': sum(p['kind'] == 'core' for p in lamps), 'frames': metrics, 'lineage': lineage})
     profile_path.write_text('/* Measured ship lamps and breaches. Replacement frames share one intact-derived crop. */\nwindow.newShipAnimationProfiles=' + json.dumps(profiles, separators=(',', ':')) + ';\nObject.assign(window.earthAnimationProfiles,window.newShipAnimationProfiles);\nif(window.newShipAnimationProfiles[58])window.olympicAnimationProfile=window.newShipAnimationProfiles[58];\n', encoding='utf8', newline='\n')
     catalog_path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + '\n', encoding='utf8', newline='\n')
-    (DEST / 'generation.json').write_text(json.dumps({'tool': 'built-in image_gen', 'prompts': incoming['prompts'], 'ships': audit}, indent=2, ensure_ascii=False) + '\n', encoding='utf8', newline='\n')
+    replaced = {row['key'] for row in audit}
+    combined = [row for row in previous_audit['ships'] if row['key'] not in replaced] + audit
+    prompts = {**previous_audit['prompts'], **incoming['prompts']}
+    audit_path.write_text(json.dumps({'tool': 'built-in image_gen', 'prompts': prompts, 'ships': combined}, indent=2, ensure_ascii=False) + '\n', encoding='utf8', newline='\n')
     print(json.dumps([{'key': row['key'], 'size': row['size'], 'lamps': row['lamps'], 'removed': [stage.get('removedPixels', 0) for stage in row['frames']]} for row in audit]))
 
 

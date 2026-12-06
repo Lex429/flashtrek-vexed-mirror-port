@@ -10,22 +10,37 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]
+EXCLUDED=[47,426,433,435,438,439,440,441,442,443,444]
 try:
  with sync_playwright() as p:
   channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000})
+  page.add_init_script('''(()=>{
+   const create=AudioContext.prototype.createDynamicsCompressor;
+   window.__yardAudio=[];
+   AudioContext.prototype.createDynamicsCompressor=function(...args){
+    const node=create.apply(this,args),connect=node.connect.bind(node),ctx=this;
+    node.connect=(target,...rest)=>{
+     if(target!==ctx.destination)return connect(target,...rest);
+     const analyser=ctx.createAnalyser();analyser.fftSize=1024;window.__yardAudio.push({analyser,peak:0});connect(analyser);return analyser.connect(target);
+    };return node;
+   };
+   setInterval(()=>{for(const p of __yardAudio){const data=new Float32Array(1024);p.analyser.getFloatTimeDomainData(data);for(const v of data)p.peak=Math.max(p.peak,Math.abs(v));}},8);
+  })();''')
   page.set_default_timeout(30000)
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
+  page.locator('#menu-sound-toggle').click();page.locator('#menu-sound-toggle').click()
+  page.wait_for_function('()=>nativeGameSounds.snapshot().decoded.includes("yardComplete")',timeout=30000)
   def observe():
    page.evaluate('''()=>{
     const ensure=nativeShipEquipment.ensure;window.nativeShipEquipment={...nativeShipEquipment,ensure(s,h=s,d){if(s?.captain&&s===h)window.__yardState=s;return ensure(s,h,d);}};
     const frame=nativeSimulationFrame;window.nativeSimulationFrame={...frame,run(){}};
    }''')
   observe();page.evaluate('startNativeDevGame()')
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   initial=page.evaluate('''()=>{
    const s=nativeNpcDev.getState();window.__yardState=s;
    Object.assign(s,{devMode:false,captain:'Facility Test',shipName:'ISS Original',shipType:7,system:1,localBody:3,localBodySystem:1,localSystemVersion:2,phase:'flight',landed:false,latinum:2000000,vx:0,vy:0,speed:0});
@@ -36,6 +51,10 @@ try:
   }''')
   page.locator('#fleet-shipyard-button').click()
   assert page.locator('[data-build-ship]').count()==initial['ships']
+  assert initial['ships']==34
+  for ship in EXCLUDED:assert page.locator(f'[data-build-ship="{ship}"]').count()==0
+  for ship in [10,34,36]:assert page.locator(f'[data-build-ship="{ship}"]').count()==1
+  assert page.locator('[data-build-tier="2"] [data-build-ship="10"]').count()==1
   assert page.evaluate('''()=>{const allowed=new Set(nativeFederationShips.ids),actual=nativeShipConstruction.catalog(__yardState);return actual.every(h=>allowed.has(h.id))&&[16,17,18,26].every(id=>!document.querySelector(`[data-build-ship="${id}"]`));}''')
   assert page.locator('[data-build-tier]').count()==6
   assert page.locator('[data-build-class]').count()==0
@@ -46,7 +65,7 @@ try:
   assert page.locator('[data-build-branch="combat"] [data-build-ship="6"]').count()==1
   assert page.locator('[data-build-branch="support"] [data-build-ship="58"]').count()==1
   page.locator('[data-branch-filter="cargo"]').click()
-  assert page.locator('[data-build-ship]:visible').count()==11
+  assert page.locator('[data-build-ship]:visible').count()==10
   page.locator('[data-branch-filter="all"]').click()
   assert page.locator('.build-hero,.build-visual,[data-ship-preview]').count()==0
   page.screenshot(path=str(OUT/'fixed-order-panel.png'))
@@ -102,43 +121,116 @@ try:
   page.locator('[data-facility-level="1"]').click()
   page.screenshot(path=str(OUT/'facility-tree-desktop.png'))
   # A double click buys exactly one level, and each later level is explicitly bought.
+  expected_unlocks=page.evaluate('nativeShipConstruction.facilityUpgrade(__yardState).unlocks.map(h=>h.id)')
+  assert not set(expected_unlocks).intersection(EXCLUDED)
+  assert 10 in expected_unlocks
   page.locator('[data-build-upgrade]').dblclick()
   assert page.evaluate('()=>nativeShipConstruction.facility(__yardState).level')==2
   spent=10000
   assert page.evaluate('__yardState.latinum')==initial['money']-spent
   page.wait_for_function('()=>nativeShipConstructionUI.snapshot().rankSequence?.elapsed>.3')
+  assert page.locator('[data-unlock-ship][data-state="locked"]').count()==len(expected_unlocks)
+  assert sorted(page.evaluate('nativeShipConstructionUI.snapshot().rankSequence.ids'))==sorted(expected_unlocks)
+  # A hidden tab pauses the reveal and cancels audio, without catching up on return.
+  hidden_at=page.evaluate('''()=>{window.__yardHidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>__yardHidden});document.dispatchEvent(new Event('visibilitychange'));return nativeShipConstructionUI.snapshot().rankSequence.elapsed;}''')
+  page.wait_for_timeout(450)
+  assert abs(page.evaluate('nativeShipConstructionUI.snapshot().rankSequence.elapsed')-hidden_at)<.05
+  page.evaluate("()=>{window.__yardHidden=false;document.dispatchEvent(new Event('visibilitychange'));}")
   page.screenshot(path=str(OUT/'rank-up-assembly.png'))
-  rank_early=canvas_hash('[data-rank-canvas]')
-  page.wait_for_function('()=>nativeShipConstructionUI.snapshot().rankSequence?.elapsed>3.1')
+  rank_early=page.locator('[data-unlock-hero-art]').evaluate('e=>getComputedStyle(e).opacity')
+  featured=page.locator('[data-unlock-hero-art]').get_attribute('src')
+  # Sample the intermediate state atomically; screenshots can outlast a reveal.
+  midway=page.wait_for_function('''()=>{
+   const sequence=nativeShipConstructionUI.snapshot().rankSequence;
+   if(!sequence||sequence.elapsed<2.6)return false;
+   const art=document.querySelector('[data-unlock-hero-art]');
+   return {unlocked:document.querySelectorAll('[data-unlock-ship][data-state="unlocked"]').length,opacity:getComputedStyle(art).opacity,featured:art.getAttribute('src')};
+  }''').json_value()
+  assert 0<midway['unlocked']<len(expected_unlocks),midway
+  assert midway['opacity']!=rank_early
+  assert midway['featured']==featured
   page.screenshot(path=str(OUT/'rank-up-unlocks.png'))
-  assert canvas_hash('[data-rank-canvas]')!=rank_early
+  assert page.locator('[data-unlock-hero-art]').get_attribute('src')==featured
   assert page.locator('.build-rank-cinematic').is_visible()
   assert page.evaluate('__yardState.latinum')==initial['money']-spent
-  page.wait_for_function('()=>!nativeShipConstructionUI.snapshot().rankSequence',timeout=30000)
+  page.wait_for_function('()=>nativeShipConstructionUI.snapshot().rankSequence?.complete',timeout=30000)
+  assert page.locator('[data-unlock-ship][data-state="unlocked"]').count()==len(expected_unlocks)
+  for image in page.locator('[data-unlock-ship] img').all():
+   image.evaluate('e=>e.decode()');assert image.evaluate('e=>e.naturalWidth>0')
+  assert page.locator('.unlock-ship-color').evaluate_all('images=>images.every(e=>Number(getComputedStyle(e).opacity)>.99)')
+  cues=page.evaluate('nativeGameSounds.snapshot().recent.filter(c=>c.group==="shipyard")')
+  assert [c['kind'] for c in cues].count('yardOnline')==1
+  assert [c['kind'] for c in cues].count('yardComplete')==1
+  assert sorted(c['shipId'] for c in cues if c['kind']=='yardUnlock')==sorted(expected_unlocks),cues
+  assert len({c['variant'] for c in cues if c['kind']=='yardUnlock'})==5,cues
+  rank_audio_peak=page.evaluate('Math.max(...__yardAudio.map(p=>p.peak))')
+  assert .01<rank_audio_peak<.95
+  page.screenshot(path=str(OUT/'rank-up-complete.png'))
+  page.wait_for_timeout(1200)
+  assert page.locator('.build-rank-cinematic').is_visible()
+  assert page.locator('[data-rank-skip]').inner_text()=='Explore new ships'
+  page.locator('[data-rank-skip]').click()
+  assert page.locator('.build-ship-card.is-new').count()==len(expected_unlocks)
+  assert page.evaluate('nativeShipConstructionUI.snapshot().orderView')=='catalog'
   for level,cost in [(3,25000),(4,60000),(5,120000),(6,300000)]:
    if level==3:page.set_viewport_size({'width':390,'height':844})
+   if level==4:page.set_viewport_size({'width':375,'height':667})
+   if level==5:page.set_viewport_size({'width':960,'height':540})
    if level==6:page.emulate_media(reduced_motion='reduce')
    back=page.locator('[data-build-back]')
    if back.is_visible():back.click()
+   next_unlocks=page.evaluate('nativeShipConstruction.facilityUpgrade(__yardState).unlocks.map(h=>h.id)')
+   assert not set(next_unlocks).intersection(EXCLUDED)
+   assert 10 not in next_unlocks
    page.locator('[data-build-upgrade]').click()
    spent+=cost
    assert page.evaluate('()=>nativeShipConstruction.facility(__yardState).level')==level
    assert page.evaluate('__yardState.latinum')==initial['money']-spent
    assert page.locator('.build-rank-cinematic').is_visible()
+   assert sorted(page.evaluate('nativeShipConstructionUI.snapshot().rankSequence.ids'))==sorted(next_unlocks)
+   for ship in EXCLUDED:assert page.locator(f'[data-unlock-ship="{ship}"]').count()==0
    if level==3:
     page.wait_for_function('()=>nativeShipConstructionUI.snapshot().rankSequence?.elapsed>2.8')
     assert page.locator('.build-rank-cinematic').evaluate('e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1')
     page.screenshot(path=str(OUT/'rank-up-phone.png'))
+   if level in [3,4,5]:
+    assert page.locator('.build-rank-cinematic').evaluate('e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1')
+    assert page.locator('[data-rank-content]').evaluate('e=>e.scrollHeight<=e.clientHeight+1')
+    page.screenshot(path=str(OUT/f'rank-{level}-reveal.png'))
    if level==6:
     page.wait_for_function('()=>document.querySelector("[data-rank-phase]").textContent==="NEW STATION RANK ONLINE"')
     page.screenshot(path=str(OUT/'rank-six-reduced-motion.png'))
+    assert page.evaluate('nativeShipConstructionUI.snapshot().rankSequence.complete')
+    assert page.locator('[data-unlock-ship][data-state="locked"]').count()==0
    page.locator('[data-rank-skip]').click()
    assert page.evaluate('nativeShipConstructionUI.snapshot().rankSequence') is None
-   if level==3:page.set_viewport_size({'width':1440,'height':1000})
+   before_skip=page.evaluate('nativeGameSounds.snapshot().played.yardUnlock||0')
+   page.wait_for_timeout(350)
+   assert page.evaluate('nativeGameSounds.snapshot().played.yardUnlock||0')==before_skip
+   page.set_viewport_size({'width':1440,'height':1000})
   page.emulate_media(reduced_motion='no-preference')
   assert page.locator('[data-build-upgrade]').is_disabled()
   assert not page.locator('.build-ship-card.is-locked').count()
-  assert page.evaluate('''()=>{const s=__yardState,before=JSON.stringify(s);return [16,17,18,26].every(shipType=>!nativeShipConstruction.order(s,{shipType},()=>nativeSaveStorage.write(s)).ok)&&JSON.stringify(s)===before;}''')
+  assert page.evaluate('''excluded=>{const s=__yardState,before=JSON.stringify(s);return [16,17,18,26,...excluded].every(shipType=>!nativeShipConstruction.order(s,{shipType},()=>nativeSaveStorage.write(s)).ok)&&JSON.stringify(s)===before;}''',EXCLUDED)
+  page.locator('[data-build-search]').fill('Defiant')
+  assert page.locator('[data-build-ship]:visible').count()==1
+  page.locator('[data-build-ship="34"]').click()
+  assert page.locator('.build-selected-art img').get_attribute('data-build-art')=='34'
+  page.screenshot(path=str(OUT/'selected-original-defiant.png'))
+  page.locator('[data-build-search]').fill('Intrepid')
+  assert page.locator('[data-build-ship]:visible').count()==1
+  assert page.locator('[data-build-ship="36"]').is_visible()
+  page.screenshot(path=str(OUT/'single-intrepid.png'))
+  page.locator('[data-build-search]').fill('Oberth')
+  assert page.locator('[data-build-ship]:visible').count()==0
+  page.locator('[data-build-search]').fill('Tug Class II')
+  assert page.locator('[data-build-ship="10"]').is_visible()
+  page.locator('[data-build-ship="10"]').click()
+  assert page.locator('[data-build-tier="2"] [data-build-ship="10"]').count()==1
+  page.screenshot(path=str(OUT/'tug-ii-replaces-oberth.png'))
+  page.locator('[data-build-search]').fill('Voyager')
+  assert page.locator('[data-build-ship]:visible').count()==0
+  page.locator('[data-build-search]').fill('')
   # Real controller polling can inspect a card, move focus and close the modal.
   page.evaluate('''()=>{window.__yardPad={id:'Standard Gamepad',index:1,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};window.__yardPadSamples=[];window.__yardPadConnected=true;
    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{if(__yardPadSamples.length<2000)__yardPadSamples.push({at:performance.now(),buttons:__yardPad.buttons.flatMap((b,i)=>b.pressed?[i]:[])});return __yardPadConnected?[null,__yardPad]:[];}});
@@ -184,7 +276,7 @@ try:
   layouts=[]
   for width,height in [(1440,1000),(1366,768),(1280,720),(960,540),(768,900),(390,844),(375,667)]:
    page.set_viewport_size({'width':width,'height':height})
-   for ship in [7,57,440,433]:
+   for ship in [7,57,416,34]:
     back=page.locator('[data-build-back]')
     if back.is_visible():back.click()
     page.locator(f'[data-build-ship="{ship}"]').click();check_selected_layout()
@@ -228,7 +320,8 @@ try:
   assert page.evaluate('__yardState.latinum')==legacy['money']
   assert page.evaluate('JSON.stringify(__yardState.shipConstruction.orders)')==legacy['orders']
   assert not errors,errors
-  report={'passed':True,'shipCards':len(art),'roleBranches':3,'facilityLevels':6,'upgradeCost':spent,'lockedPurchaseRejected':True,'saveRollback':True,'doubleClickSafe':True,'cinematicRankPixels':True,'fixedOrderPanel':True,'separateDetails':True,'buildAnimationPreviewRemoved':True,'queueProgressVisible':True,'reducedMotion':True,'controller':True,'continued':True,'paidOrder':order['id'],'selectionBounds':selection_checks,'layouts':layouts,'errors':errors}
+  report={'passed':True,'shipCards':len(art),'roleBranches':3,'facilityLevels':6,'upgradeCost':spent,'lockedPurchaseRejected':True,'saveRollback':True,'doubleClickSafe':True,'cinematicRankPixels':True,'actualShipUnlocks':expected_unlocks,'synchronizedUnlockSounds':True,'pitchedUnlockVariants':5,'realAudioPeak':rank_audio_peak,'completedRevealWaitsForPlayer':True,'hiddenTabPausesReveal':True,'skipCancelsSounds':True,'fixedOrderPanel':True,'separateDetails':True,'buildAnimationPreviewRemoved':True,'queueProgressVisible':True,'reducedMotion':True,'controller':True,'continued':True,'paidOrder':order['id'],'selectionBounds':selection_checks,'layouts':layouts,'errors':errors}
+  report.update({'selectedDefiant':34,'excludedDesigns':EXCLUDED,'standardIntrepids':[36],'tugReplacement':{'ship':10,'rank':2,'excludedOberth':47}})
   (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True);browser.close()
 finally:
  server.shutdown()

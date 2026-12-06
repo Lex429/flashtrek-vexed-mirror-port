@@ -19,7 +19,7 @@ try:
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200')
+  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total')
   initial=page.evaluate('''()=>{window.__sim=nativeSimulation;window.nativeSimulation={...__sim,blocked:()=>true};nativeSimulationHost.checkpoint();return JSON.stringify(nativeNpcDev.getState());}''')
   page.evaluate('''()=>{
     window.__contacts=[];const api=nativeCivilianTraffic,playerHit=nativeCombatShots.onPlayerHit;
@@ -34,13 +34,8 @@ try:
   for ship_type in [19,18,17]:
    setup=page.evaluate('''({saved,type})=>{
     if(!nativeSaveStorage.write(JSON.parse(saved)).ok)throw Error('Fixture save failed');resumeNativeGame('dev');const s=nativeNpcDev.getState();
-    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===7&&e.shipType===type&&e.system===14&&!e.journey&&e.hull>0&&!e.interstellarDistress);
+    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===7&&e.shipType===type&&e.system===14&&!e.journey&&e.hull>0&&nativeFactionDefence.region(s,e)===14&&Math.hypot(e.x,e.y)>750);
     if(!e)throw Error('Ferenginar has no local '+type+' hull');
-    // Put the existing crew in a clear local firing fixture; ordinary paid
-    // routes and mining positions no longer guarantee a site outside the port.
-    nativeNpcLives.interrupt(s,e,'Controlled Ferengi response fixture');nativePortDocking.release(s,e);
-    for(const key of ['localLeg','journey','dockingMove','dockIntent','navigationRequest'])delete e[key];
-    Object.assign(e,{x:1300,y:1200,phase:'holding',nextActionAt:1e9});nativeShipMotion.stop(e);nativeNpcLives.refreshLocation(s,e);nativeShipSystems.refreshShip(s,e,'civilian');
     const guards=s.civilianTraffic.ships.filter(e=>e.ownerGovernmentId===7&&e.role==='patrol'&&e.system===14&&!e.journey&&e.hull>0);
     if(guards.length<nativeFactionFleets.defenderTarget(s,14))throw Error('All Ferenginar patrols left their home system');
     nativeNpcDev.visit(e.id);const target=nativeShipSystems.resolve(s,e.id);nativeShipMotion.stop(s);

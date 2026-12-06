@@ -1,0 +1,51 @@
+{
+  "engine": {
+    "file": "source-material/borg_engine_hum.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "aliensounds/borg_engine_hum.mp3",
+    "sha256": "a05fb0f980e1c6d87ff58b6f8a31b619cb98eaf6724ffe3f1ad508d5b2580b95",
+    "bytes": 121929
+  },
+  "door": {
+    "file": "source-material/federation_large_door_open.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "doors/federation_large_door_open.mp3",
+    "sha256": "b112e2ff0127e1820cc308ee440f2a2db3995fd8045aeb586b5614f87f0d811a",
+    "bytes": 64161
+  },
+  "hatch": {
+    "file": "source-material/jefferies_tube.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "doors/jefferies_tube.mp3",
+    "sha256": "85f8e32fa86e9f2cf0ab4b943303b67b54cd6034c938995f6ec9413a44f57493",
+    "bytes": 34209
+  },
+  "cargo": {
+    "file": "source-material/tng_cargobay.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "doors/tng_cargobay.mp3",
+    "sha256": "1130b8cd326f9f530f74a3d52808306994a40e6dcf1a028b4b4e35851ffc5338",
+    "bytes": 196641
+  },
+  "hull": {
+    "file": "source-material/tos_hullhit_3.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "explosions/tos_hullhit_3.mp3",
+    "sha256": "2753ad6f607ff801651189978660c9964f91859514c81dd6df7c81d2c711f496",
+    "bytes": 214305
+  },
+  "blast": {
+    "file": "source-material/largeexplosion4.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "explosions/largeexplosion4.mp3",
+    "sha256": "5f779d5b2fcb67ab8ceeee2f5f2d0d2a6a41c6a2fccf1010071f1e2604afc46a",
+    "bytes": 170946
+  },
+  "arc": {
+    "file": "source-material/tos_electric_arc_2.mp3",
+    "collection": "Local TrekCore Audio library",
+    "originalPath": "other/tos_electric_arc_2.mp3",
+    "sha256": "807f93343c5dcb126e9ac2fe0f2d46b57fc7be398cc367c9f0cc2b5d6c378759",
+    "bytes": 150561
+  }
+}

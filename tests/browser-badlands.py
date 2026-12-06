@@ -12,7 +12,7 @@ try:
   channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
   page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
-  page.locator('[data-menu="dev"]').click(timeout=60000);page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200&&nativeCombatShots.isReady()',timeout=120000)
+  page.locator('[data-menu="dev"]').click(timeout=60000);page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)
   page.wait_for_function('()=>{if(vexedWarp.active)return true;const r=nativeNavigation.call("course",73);window.__badlandsAttempt=r;return r.ok;}',timeout=45000)
   page.wait_for_function('()=>vexedWarp.phase==="report"&&vexedWarp.snapshot().ready||vexedWarp.phase==="error"',timeout=120000)
   assert page.evaluate('vexedWarp.phase')=='report',page.evaluate('vexedWarp.snapshot()')

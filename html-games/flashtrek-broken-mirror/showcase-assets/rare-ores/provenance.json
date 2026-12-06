@@ -1,0 +1,87 @@
+{
+  "tool": "built-in image_gen.imagegen",
+  "transparent_background": true,
+  "created": "2026-12-06",
+  "assets": [
+    {
+      "id": "iridium",
+      "kind": "asteroid",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One irregular roughly rounded asteroid boulder, made of dense silver-blue metallic ore. Pitted charcoal stone cut by chunky bright silver iridium veins and a few cool electric-blue glints; metallic, heavy and rugged. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. Rock and mineral remain one contiguous solid asteroid; restrained glow inside the silhouette. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/iridium/asteroid.png.",
+      "file": "rare-ores/iridium/asteroid.png",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "1749913792c506335d3bc8748db1b3d487a4c4dede7d7d8b9fd8aeb4131afc5b",
+      "sourceImage": "exec-3f1ba0a3-2377-4c0d-b8ee-afa3442b0483.png"
+    },
+    {
+      "id": "iridium",
+      "kind": "ore",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One compact broken ore nugget, an irregular chunk rich in exposed mineral with only a little residual dark stone, made of dense silver-blue metallic ore. Pitted charcoal stone cut by chunky bright silver iridium veins and a few cool electric-blue glints; metallic, heavy and rugged. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. A small solid contiguous nugget with large readable facets and polished mineral surfaces, not a heap or several separate objects. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/iridium/ore.png.",
+      "file": "rare-ores/iridium/ore.png",
+      "width": 1312,
+      "height": 1199,
+      "sha256": "dae5c6f5e843fa2c93175ceecda77a6cd562f8cdf2eb4fdd5dbf38f090e799cf",
+      "sourceImage": "exec-36efc7f2-c744-419b-b687-6c972d9e66e1.png"
+    },
+    {
+      "id": "void-crystal",
+      "kind": "asteroid",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One irregular roughly rounded asteroid boulder, made of Void Crystal. Jagged black volcanic stone with vivid violet amethyst crystals growing out of branching purple luminous fissures; mysterious violet core, craggy and angular. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. Rock and mineral remain one contiguous solid asteroid; restrained glow inside the silhouette. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/void-crystal/asteroid.png.",
+      "file": "rare-ores/void-crystal/asteroid.png",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "38bcd9eb3588f13b52135b323b4a42bc79a7baa5e50eeb7728aa59f8df599399",
+      "sourceImage": "exec-4bed6996-db87-445c-b8d8-17f41eeac46a.png"
+    },
+    {
+      "id": "void-crystal",
+      "kind": "ore",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One compact broken ore nugget, an irregular chunk rich in exposed mineral with only a little residual dark stone, made of Void Crystal. Jagged black volcanic stone with vivid violet amethyst crystals growing out of branching purple luminous fissures; mysterious violet core, craggy and angular. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. A small solid contiguous nugget with large readable facets and polished mineral surfaces, not a heap or several separate objects. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/void-crystal/ore.png.",
+      "file": "rare-ores/void-crystal/ore.png",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "e0de143bac4b47b45819db17dd7354eb54a012d8977a314b6c95110066f1eab3",
+      "sourceImage": "exec-15f4751c-8e88-4507-a15c-2e5e7f6b4f8a.png"
+    },
+    {
+      "id": "aetherium",
+      "kind": "asteroid",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One irregular roughly rounded asteroid boulder, made of Aetherium. Jagged deep blue-black stone shell opened around a large brilliant luminous cyan and turquoise crystal core, with clear icy prismatic crystal points; striking cyan glow. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. Rock and mineral remain one contiguous solid asteroid; restrained glow inside the silhouette. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/aetherium/asteroid.png.",
+      "file": "rare-ores/aetherium/asteroid.png",
+      "width": 1261,
+      "height": 1247,
+      "sha256": "29e0c762718730fc84ba629ba7fb964b419b7d66cb16c6810c45b0ca74e2248d",
+      "sourceImage": "exec-c8b7c9a3-0f11-4cc2-8cbd-6f964ed20f96.png"
+    },
+    {
+      "id": "aetherium",
+      "kind": "ore",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One compact broken ore nugget, an irregular chunk rich in exposed mineral with only a little residual dark stone, made of Aetherium. Jagged deep blue-black stone shell opened around a large brilliant luminous cyan and turquoise crystal core, with clear icy prismatic crystal points; striking cyan glow. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. A small solid contiguous nugget with large readable facets and polished mineral surfaces, not a heap or several separate objects. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/aetherium/ore.png.",
+      "file": "rare-ores/aetherium/ore.png",
+      "width": 1312,
+      "height": 1199,
+      "sha256": "aa3072f01b6a7eb5f275f77123bf4487baaa8ee102af0ba94d8e5a5e39f132f4",
+      "sourceImage": "exec-c2521bcf-2c97-4f76-a6a6-06d2a8319b8d.png"
+    },
+    {
+      "id": "stellarium",
+      "kind": "asteroid",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One irregular roughly rounded asteroid boulder, made of Stellarium. Cratered dark graphite stone with rich golden metallic veins and bright pearl-white crystal inclusions; warm gold and white starlight glints, precious and ancient. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. Rock and mineral remain one contiguous solid asteroid; restrained glow inside the silhouette. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/stellarium/asteroid.png.",
+      "file": "rare-ores/stellarium/asteroid.png",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "bd4f5697e066838d33bcf4b9f4ad4348408d8ebd953bdf444426f79969531edd",
+      "sourceImage": "exec-7d6c279d-ce1f-4a77-93ed-0dc8c07f2987.png"
+    },
+    {
+      "id": "stellarium",
+      "kind": "ore",
+      "prompt": "Use case: stylized-concept. Asset type: single transparent raster sprite for a top-down 2D space mining game. Subject: One compact broken ore nugget, an irregular chunk rich in exposed mineral with only a little residual dark stone, made of Stellarium. Cratered dark graphite stone with rich golden metallic veins and bright pearl-white crystal inclusions; warm gold and white starlight glints, precious and ancient. Detailed realistic 3D-rendered rock/mineral texture, strong readable silhouette at tiny game scale, three-quarter overhead view, neutral soft light from upper left, subtle self illumination only in the mineral. A small solid contiguous nugget with large readable facets and polished mineral surfaces, not a heap or several separate objects. Entire object centered with at least 12% transparent padding on every side, roughly square framing. True transparent alpha background including corners, no black or white background, no floor, no cast shadow, no stars, no labels, no text, no borders, no UI, no watermark. Final project asset: rare-ores/stellarium/ore.png.",
+      "file": "rare-ores/stellarium/ore.png",
+      "width": 1312,
+      "height": 1199,
+      "sha256": "abeac09608f94d0090bd2e58fae0437920705286b45e1462888911be4c7a1678",
+      "sourceImage": "exec-940154ee-7b40-448f-b7b1-19c9324145c7.png"
+    }
+  ]
+}

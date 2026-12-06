@@ -88,6 +88,7 @@
     return origin && {x:origin.x-220, y:origin.y+75};
   }
   function guidance(state,id=state.manualTargetSystem) {
+    if(arguments.length===1&&!id&&!state.localCruise&&!state.arrivalApproach){const point=window.nativeStationNavigation?.guidance(state)||window.nativeAsteroidSurvey?.guidance(state);if(point)return point;}
     const ship=position(state),destination=planetPosition(id),system=byId.get(Number(id));
     if(!ship||!destination||!system)return null;
     const dx=destination.x-ship.x,dy=destination.y-ship.y;

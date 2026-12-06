@@ -551,13 +551,13 @@
       "massClass": 5,
       "price": 94500,
       "frames": [
-        "ship-35-0.png",
-        "ship-35-1.png",
-        "ship-35-2.png",
-        "ship-35-3.png"
+        "replacement-ships/galaxy/intact.png",
+        "replacement-ships/galaxy/light.png",
+        "replacement-ships/galaxy/heavy.png",
+        "replacement-ships/galaxy/severe.png"
       ],
       "dimensions": {
-        "width": 89.19251445789186,
+        "width": 105.02826115015463,
         "height": 119.23385744762567
       }
     },
@@ -1343,6 +1343,22 @@
       "dimensions": {
         "width": 82.72978999195199,
         "height": 124.0946229406165
+      }
+    },
+    {
+      "id": 450,
+      "name": "Crossfield Class",
+      "massClass": 2,
+      "price": 75090,
+      "frames": [
+        "replacement-ships/crossfield/intact.png",
+        "replacement-ships/crossfield/light.png",
+        "replacement-ships/crossfield/heavy.png",
+        "replacement-ships/crossfield/severe.png"
+      ],
+      "dimensions": {
+        "width": 36.798828125,
+        "height": 83
       }
     }
   ]

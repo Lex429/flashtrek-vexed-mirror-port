@@ -218,5 +218,49 @@
     "file": "deuranium/asteroid.png",
     "width": 1280,
     "height": 1280
+  },
+  {
+    "id": 2000,
+    "name": "Iridium asteroid",
+    "oreType": "iridium",
+    "oreLabel": "Iridium",
+    "oreRole": "Rare mineral for premium planetary refinery sales.",
+    "oreImage": "rare-ores/iridium/ore.png",
+    "file": "rare-ores/iridium/asteroid.png",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "id": 2001,
+    "name": "Void Crystal asteroid",
+    "oreType": "void-crystal",
+    "oreLabel": "Void Crystal",
+    "oreRole": "Rare mineral for premium planetary refinery sales.",
+    "oreImage": "rare-ores/void-crystal/ore.png",
+    "file": "rare-ores/void-crystal/asteroid.png",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "id": 2002,
+    "name": "Aetherium asteroid",
+    "oreType": "aetherium",
+    "oreLabel": "Aetherium",
+    "oreRole": "Rare mineral for premium planetary refinery sales.",
+    "oreImage": "rare-ores/aetherium/ore.png",
+    "file": "rare-ores/aetherium/asteroid.png",
+    "width": 1261,
+    "height": 1247
+  },
+  {
+    "id": 2003,
+    "name": "Stellarium asteroid",
+    "oreType": "stellarium",
+    "oreLabel": "Stellarium",
+    "oreRole": "Rare mineral for premium planetary refinery sales.",
+    "oreImage": "rare-ores/stellarium/ore.png",
+    "file": "rare-ores/stellarium/asteroid.png",
+    "width": 1254,
+    "height": 1254
   }
 ]

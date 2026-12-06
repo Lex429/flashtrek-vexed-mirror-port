@@ -1,139 +1,127 @@
 [
   {
-    "name": "Cold damage artwork, pause and map preparation boundaries",
-    "run": "python tests/browser-stability.py --label ci"
+    "name": "Crossfield spore drive, real V controls, beam dodge, escape, save and real RAF",
+    "run": "python tests/browser-spore-drive.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-fleet-fog.py --catalog-stages 0,1,2,3",
-    "run": "python tests/browser-fleet-fog.py --catalog-stages 0,1,2,3"
+    "name": "Inventory cargo transport, generated storage containers, recovery and Continue",
+    "run": "python tests/browser-cargo-containers.py"
   },
   {
-    "name": "Prometheus live battle, physical contacts, self-fire immunity and surviving sections",
-    "run": "python tests/browser-prometheus-robustness.py"
+    "name": "Dev nearby rare asteroid samples, fitted Quantum, Ctrl mining and saved depletion",
+    "run": "python tests/browser-dev-mining.py"
   },
   {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-projectile-flight.py",
-    "run": "python tests/browser-projectile-flight.py"
+    "name": "Map station directory, discovery, filters, saved tracking and unchanged chart geometry",
+    "run": "python tests/browser-map-stations.py"
   },
   {
-    "name": "Audited Earth traffic jam in local flight and Dev inspector",
-    "run": "python tests/browser-earth-jam.py"
-  },
-  {
-    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-setup-preview.py",
-    "run": "python tests/browser-setup-preview.py"
-  },
-  {
-    "name": "Neutral Dev targets, paged inventories, animated transfers, Take all and Continue",
-    "run": "python tests/browser-dev-looting.py"
-  },
-  {
-    "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-federation-ships.py",
-    "run": "python tests/browser-federation-ships.py"
-  },
-  {
-    "name": "Constitution flight, weapons, damaged hulls and saved equipment",
-    "run": "python tests/browser-constitution-ships.py"
-  },
-  {
-    "name": "Full fleet dimensions, four damage frames and player/NPC lighting parity",
-    "run": "python tests/browser-ship-presentation.py"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-combat-controls.py",
-    "run": "python tests/browser-combat-controls.py"
+    "name": "Map asteroid surveys, mineral knowledge, filtered contacts, saved tracking and responsive sidebar",
+    "run": "python tests/browser-map-asteroids.py"
   },
   {
     "name": "Fixed Earth ship order panel, separate queue, paid orders and phone layouts",
     "run": "python tests/browser-shipyard-order-panel.py"
   },
   {
-    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-material-layout.py",
-    "run": "python tests/browser-mars-material-layout.py"
+    "name": "Dev mixed starter fleet, safe firing lanes, eleven-ship combat and saved ownership",
+    "run": "python tests/browser-fleet-combat-safety.py"
   },
   {
-    "name": "Live Dot repair nozzles, saved simulation, hull restoration and destruction / tests/browser-fleet-repairs.py",
-    "run": "python tests/browser-fleet-repairs.py"
-  },
-  {
-    "name": "Prometheus section survival, original hardware and reconstruction / tests/browser-prometheus-survival.py",
-    "run": "python tests/browser-prometheus-survival.py"
+    "name": "Eleven escorts depart, follow manual flight out of Sol, turn and settle",
+    "run": "python tests/browser-fleet-convoy.py"
   },
   {
     "name": "Fleet warp recovery, remote combat and loot, saved orders and physical following",
     "run": "python tests/browser-fleet-warp.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (2/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 1 --shards 8"
+    "name": "NPC Prometheus assault, real section combat, targeting and saved recall",
+    "run": "python tests/browser-npc-prometheus.py"
   },
   {
-    "name": "Showcase control pages, window fit and repair fleet actions",
-    "run": "python tests/browser-showcase-workspace.py"
+    "name": "Mars technology tree, real tier purchases, owned weapons and responsive inspection",
+    "run": "python tests/browser-mars-technology.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-dev-nebula-storm.py",
-    "run": "python tests/browser-dev-nebula-storm.py"
+    "name": "Inventory Fleet tab, saved orders, command transfer and narrow layouts",
+    "run": "python tests/browser-inventory-fleet.py"
   },
   {
-    "name": "Galaxy map dragging, zoom, ship search and following",
-    "run": "python tests/browser-galaxy-controls.py"
+    "name": "Fleet inventory, paged layouts, selected-holder refits, saved equipment and live Follow",
+    "run": "python tests/browser-fleet-inventory.py"
   },
   {
-    "name": "Prometheus section survival, original hardware and reconstruction / tests/browser-prometheus.py",
-    "run": "python tests/browser-prometheus.py"
+    "name": "Fleet transport, capacity and ownership conservation, saved cargo and large paged roster",
+    "run": "python tests/browser-fleet-transfers.py"
   },
   {
-    "name": "Cold physical debris, original topology and camera-independent contacts",
-    "run": "python tests/browser-debris-geometry.py"
+    "name": "Earth Heavy Shipyard construction, fleet purchases and saved command transfer",
+    "run": "python tests/browser-ship-construction.py"
   },
   {
-    "name": "Optional opening film, current shared effects and complete playback / tests/browser-opening-campaign.py --continuous",
-    "run": "python tests/browser-opening-campaign.py --continuous"
+    "name": "First shipyard rank fully visible without scrolling across laptops and phones",
+    "run": "python tests/browser-shipyard-first-rank.py"
   },
   {
-    "name": "Earth bonus items, transporter reveal and saved collection",
-    "run": "python tests/browser-collectables.py"
+    "name": "Federation role paths, actual ship unlocks, synchronized sound and saved purchases",
+    "run": "python tests/browser-shipyard-progression.py"
   },
   {
-    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-faction-shipyards.py",
-    "run": "python tests/browser-faction-shipyards.py"
+    "name": "Crossfield unlock, paid commission, inventory, weapon alignment and Continue",
+    "run": "python tests/browser-crossfield.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (6/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 5 --shards 8"
+    "name": "Original skull and wordmarks, six rank palettes, ship reveals and desktop/phone layouts",
+    "run": "python tests/browser-shipyard-unlocks.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (7/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 6 --shards 8"
+    "name": "Six ranks of stereo reactor and blade audio, plasma accents, real output levels and mute",
+    "run": "python tests/browser-shipyard-audio.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (8/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 7 --shards 8"
+    "name": "Full construction visibility across desktop, phone and complete launch",
+    "run": "python tests/browser-construction-visibility.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (3/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 2 --shards 8"
+    "name": "Flight, jobs, combat and showcase browser smoke",
+    "run": "python tests/browser-smoke.py"
   },
   {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (4/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 3 --shards 8"
-  },
-  {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (5/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 4 --shards 8"
-  },
-  {
-    "name": "Full-roster weapon mounts, aligned damage frames and visible launches (1/8)",
-    "run": "python tests/browser-weapon-mounts.py --shard 0 --shards 8"
+    "name": "Optional opening film, current shared effects and complete playback / tests/browser-opening-frame-pacing.py",
+    "run": "python tests/browser-opening-frame-pacing.py"
   },
   {
     "name": "Optional opening film, current shared effects and complete playback / tests/browser-opening-cinematic.py",
     "run": "python tests/browser-opening-cinematic.py"
   },
   {
-    "name": "Inventory mouse and touch dragging / tests/browser-inventory-fit.py",
-    "run": "python tests/browser-inventory-fit.py"
+    "name": "Optional opening film, current shared effects and complete playback / tests/browser-opening-campaign.py --continuous",
+    "run": "python tests/browser-opening-campaign.py --continuous"
+  },
+  {
+    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-faction-shipyards.py",
+    "run": "python tests/browser-faction-shipyards.py"
+  },
+  {
+    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-shipyard.py",
+    "run": "python tests/browser-shipyard.py"
+  },
+  {
+    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-inline-upgrades.py",
+    "run": "python tests/browser-mars-inline-upgrades.py"
+  },
+  {
+    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-material-clarity.py",
+    "run": "python tests/browser-mars-material-clarity.py"
+  },
+  {
+    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-material-layout.py",
+    "run": "python tests/browser-mars-material-layout.py"
+  },
+  {
+    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-upgrade-effects.py",
+    "run": "python tests/browser-mars-upgrade-effects.py"
   },
   {
     "name": "Owned weapon stages, base-only purchases, Inventory and saved recharge upgrades",
@@ -144,148 +132,200 @@
     "run": "python tests/browser-shipyard-equipment.py"
   },
   {
-    "name": "Prometheus independent escort manoeuvres",
-    "run": "python tests/browser-prometheus-escorts.py"
+    "name": "Beam attachments and shield/hull alignment in a real browser / tests/browser-ship-contract.py",
+    "run": "python tests/browser-ship-contract.py"
   },
   {
-    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-setup-showcase.py",
-    "run": "python tests/browser-setup-showcase.py"
+    "name": "Beam attachments and shield/hull alignment in a real browser / tests/browser-player-destruction.py",
+    "run": "python tests/browser-player-destruction.py"
   },
   {
-    "name": "Federation role paths, cinematic station ranks, live ship previews and saved purchases",
-    "run": "python tests/browser-shipyard-progression.py"
+    "name": "Beam attachments and shield/hull alignment in a real browser / tests/browser-reincarnation.py",
+    "run": "python tests/browser-reincarnation.py"
   },
   {
-    "name": "Visible warp disappearance point, starburst and paused flash",
-    "run": "python tests/browser-warp-departure.py"
+    "name": "Rearward beam targeting, physical interception and rotating shield contacts",
+    "run": "python tests/browser-beam-targeting.py"
   },
   {
-    "name": "Manual repair drone deployment and midway reload",
-    "run": "python tests/browser-manual-repair.py"
+    "name": "Full-roster weapon mounts, aligned damage frames and visible launches",
+    "run": "python tests/browser-weapon-mounts.py"
   },
   {
-    "name": "NPC Prometheus assault, real section combat, targeting and saved recall",
-    "run": "python tests/browser-npc-prometheus.py"
-  },
-  {
-    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-inline-upgrades.py",
-    "run": "python tests/browser-mars-inline-upgrades.py"
-  },
-  {
-    "name": "Persistent freighter life, observer inspection and distant delivery",
-    "run": "python tests/browser-npc-lives.py"
-  },
-  {
-    "name": "Distance-based body navigation, cruise override and visible cancellation",
-    "run": "python tests/browser-cruise-navigation.py"
-  },
-  {
-    "name": "Prometheus separation animation",
-    "run": "python tests/browser-prometheus-animation.py"
-  },
-  {
-    "name": "Visible DOT launch, hull approach and bay recovery",
-    "run": "python tests/browser-drone-launch.py"
-  },
-  {
-    "name": "Current ship appearance first, damage promotion and loading fallback",
-    "run": "python tests/browser-cold-ship-loading.py"
-  },
-  {
-    "name": "Aries Dev selection, nacelle charge and powered ship roster",
-    "run": "python tests/browser-warp-charge-ships.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-planet-lighting.py --label ci",
-    "run": "python tests/browser-planet-lighting.py --label ci"
-  },
-  {
-    "name": "Destructible DOTs, live cargo theft, controller looting and saved belongings",
-    "run": "python tests/browser-dot-looting.py"
-  },
-  {
-    "name": "Warp bearings, destination readiness and durable retry/resume",
-    "run": "python tests/browser-warp-transition.py"
-  },
-  {
-    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-shipyard.py",
-    "run": "python tests/browser-shipyard.py"
-  },
-  {
-    "name": "Civilian live-shot awareness, survival policies and preserved jobs / tests/browser-civilian-tactics.py",
-    "run": "python tests/browser-civilian-tactics.py"
-  },
-  {
-    "name": "Fleet inventory, paged layouts, selected-holder refits, saved equipment and live Follow",
-    "run": "python tests/browser-fleet-inventory.py"
-  },
-  {
-    "name": "Live Dot repair nozzles, saved simulation, hull restoration and destruction / tests/browser-ship-repairs.py",
-    "run": "python tests/browser-ship-repairs.py"
-  },
-  {
-    "name": "Flight, jobs, combat and showcase browser smoke",
-    "run": "python tests/browser-smoke.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-approach.py",
-    "run": "python tests/browser-badlands-approach.py"
-  },
-  {
-    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-menu-transition.py",
-    "run": "python tests/browser-menu-transition.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tools/build-nebula-asteroids.py --check",
-    "run": "python tools/build-nebula-asteroids.py --check"
-  },
-  {
-    "name": "Prometheus moving separation and docking",
-    "run": "python tests/browser-prometheus-moving.py"
-  },
-  {
-    "name": "Animated GPU lamps preserve original hull and damage pixels / tests/browser-ship-lamps.py",
-    "run": "VEXED_LIGHTING_WORKER_FAILURE=1 python tests/browser-ship-lamps.py"
+    "name": "Newborn projectile tails stay ahead of the launch plane in GPU and Canvas",
+    "run": "python tests/browser-projectile-tail.py"
   },
   {
     "name": "Retained GPU shield pixels, default gameplay, pause and context recovery",
     "run": "python tests/browser-shield-gpu-visuals.py --output test-results/shield-gpu-design\npython tests/browser-shield-gpu-live.py\ngit fetch --no-tags --depth=1 origin ab5bb2504957c1de4cf239bfee882b810e1128e2\nmkdir -p test-results/shield-cinematic-baseline\ngit show ab5bb2504957c1de4cf239bfee882b810e1128e2:html-games/flashtrek-broken-mirror/shield-gpu.js > test-results/shield-cinematic-baseline/shield-gpu.js\npython tests/browser-shield-cinematic.py --baseline test-results/shield-cinematic-baseline --output test-results/shield-cinematic\n"
   },
   {
-    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-upgrade-effects.py",
-    "run": "python tests/browser-mars-upgrade-effects.py"
+    "name": "Civilian live-shot awareness, survival policies and preserved jobs / tests/browser-civilian-tactics.py",
+    "run": "python tests/browser-civilian-tactics.py"
   },
   {
-    "name": "Eleven escorts depart, follow manual flight out of Sol, turn and settle",
-    "run": "python tests/browser-fleet-convoy.py"
+    "name": "Civilian live-shot awareness, survival policies and preserved jobs / tests/browser-faction-defence.py",
+    "run": "python tests/browser-faction-defence.py"
   },
   {
-    "name": "Mars technology tree, real tier purchases, owned weapons and responsive inspection",
-    "run": "python tests/browser-mars-technology.py"
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-combat-controls.py",
+    "run": "python tests/browser-combat-controls.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-intrepid-fog.py",
-    "run": "python tests/browser-intrepid-fog.py"
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-gamepad-controls.py",
+    "run": "python tests/browser-gamepad-controls.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-controller-map.py",
+    "run": "python tests/browser-controller-map.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-controller-haptics.py",
+    "run": "python tests/browser-controller-haptics.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-dualsense-hid.py",
+    "run": "python tests/browser-dualsense-hid.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-projectile-flight.py",
+    "run": "python tests/browser-projectile-flight.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-shield-maintenance.py",
+    "run": "python tests/browser-shield-maintenance.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-engine-failure.py",
+    "run": "python tests/browser-engine-failure.py"
+  },
+  {
+    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-thrusters.py",
+    "run": "python tests/browser-thrusters.py"
+  },
+  {
+    "name": "Reverse, exact stop, turnaround and contextual long-range targeting",
+    "run": "python tests/browser-flight-feel.py"
+  },
+  {
+    "name": "Reused lighting surfaces, animation cadence and turning damage states",
+    "run": "python tests/browser-ship-lighting.py"
+  },
+  {
+    "name": "Incremental artwork pixels and reusable painted lamp textures",
+    "run": "python tests/browser-incremental-art.py"
+  },
+  {
+    "name": "Bounded optional artwork worker, original pixel algorithms and explicit readiness",
+    "run": "python tests/browser-optional-art-worker.py"
+  },
+  {
+    "name": "Shared spatial scenes, complete catch-up and durable reload",
+    "run": "python tests/browser-spatial-performance.py"
+  },
+  {
+    "name": "Cold physical debris, original topology and camera-independent contacts",
+    "run": "python tests/browser-debris-geometry.py"
+  },
+  {
+    "name": "Fixed display-independent physics, interpolation and 5000-record verified reload",
+    "run": "python tests/browser-foundation.py"
+  },
+  {
+    "name": "Warp bearings, destination readiness and durable retry/resume",
+    "run": "python tests/browser-warp-transition.py"
+  },
+  {
+    "name": "Warp zoom raster reuse, live lighting and artwork",
+    "run": "python tests/browser-warp-rendering.py"
+  },
+  {
+    "name": "Aries Dev selection, nacelle charge and powered ship roster",
+    "run": "python tests/browser-warp-charge-ships.py"
+  },
+  {
+    "name": "Visible warp disappearance point, starburst and paused flash",
+    "run": "python tests/browser-warp-departure.py"
+  },
+  {
+    "name": "Shared NPC departures, simultaneous starbursts and preserved fleet",
+    "run": "python tests/browser-npc-warp.py"
+  },
+  {
+    "name": "Distance-based body navigation, cruise override and visible cancellation",
+    "run": "python tests/browser-cruise-navigation.py"
+  },
+  {
+    "name": "Active chunk boundaries, sleeping journeys, launched shots and full worker checkpoint reload",
+    "run": "python tests/browser-active-regions.py"
+  },
+  {
+    "name": "Interstellar fields, local travellers, partial mining and full-fleet Continue",
+    "run": "python tests/browser-travel-corridors.py"
+  },
+  {
+    "name": "Persistent interstellar casualties, uneven routes, distress rescue and saved identities",
+    "run": "python tests/browser-interstellar-distress.py"
+  },
+  {
+    "name": "Animated flight telemetry, actual system crossings and corridor ramming",
+    "run": "python tests/browser-flight-status.py"
+  },
+  {
+    "name": "Impact-reactive hull and shield console",
+    "run": "python tests/browser-ship-vitals.py"
+  },
+  {
+    "name": "Animated weapon and resource HUD",
+    "run": "python tests/browser-hud-feedback.py"
+  },
+  {
+    "name": "Physical system-boundary activation and bounded arrival preparation",
+    "run": "python tests/browser-system-entry.py"
+  },
+  {
+    "name": "Real activity jobs, fixed expedition departures and retained claims",
+    "run": "python tests/browser-player-activity.py"
+  },
+  {
+    "name": "Current ship appearance first, damage promotion and loading fallback",
+    "run": "python tests/browser-cold-ship-loading.py"
+  },
+  {
+    "name": "Visible mixed-hull working set survives optional artwork eviction",
+    "run": "python tests/browser-ship-working-set.py"
   },
   {
     "name": "Fractional Olympic settlement and retained hull-change drone capacity",
     "run": "python tests/browser-review-gameplay.py"
   },
   {
-    "name": "Fleet transport, capacity and ownership conservation, saved cargo and large paged roster",
-    "run": "python tests/browser-fleet-transfers.py"
+    "name": "Showcase control pages, window fit and repair fleet actions",
+    "run": "python tests/browser-showcase-workspace.py"
+  },
+  {
+    "name": "Full fleet dimensions, four damage frames and player/NPC lighting parity",
+    "run": "python tests/browser-ship-presentation.py"
   },
   {
     "name": "Conservative ship padding, whole-fleet native pixels and camera edges",
     "run": "python tests/browser-ship-padding.py"
   },
   {
-    "name": "Verify cold and cached New Game and Continue",
-    "run": "python tests/browser-startup-recovery.py --seconds 1 --label ci"
+    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-setup-preview.py",
+    "run": "python tests/browser-setup-preview.py"
   },
   {
-    "name": "Civilian live-shot awareness, survival policies and preserved jobs / tests/browser-faction-defence.py",
-    "run": "python tests/browser-faction-defence.py"
+    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-setup-animations.py",
+    "run": "python tests/browser-setup-animations.py"
+  },
+  {
+    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-setup-showcase.py",
+    "run": "python tests/browser-setup-showcase.py"
+  },
+  {
+    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-menu-transition.py",
+    "run": "python tests/browser-menu-transition.py"
   },
   {
     "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-menu-emblem.py",
@@ -296,303 +336,279 @@
     "run": "python tests/browser-unified-equipment.py"
   },
   {
-    "name": "Deuranium damage artwork, player refinery and Olympic mining to rescue",
-    "run": "python tests/browser-deuranium-mining.py"
+    "name": "Typed equipment, real hull purchases, six drone bays and mode-separated saves / tests/browser-starter-torpedoes.py",
+    "run": "python tests/browser-starter-torpedoes.py"
   },
   {
-    "name": "Setup showcase lighting, animation lifecycle and screen fit / tests/browser-setup-animations.py",
-    "run": "python tests/browser-setup-animations.py"
+    "name": "Destructible DOTs, live cargo theft, controller looting and saved belongings",
+    "run": "python tests/browser-dot-looting.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-blending.py",
-    "run": "python tests/browser-badlands-blending.py"
+    "name": "Neutral Dev targets, paged inventories, animated transfers, Take all and Continue",
+    "run": "python tests/browser-dev-looting.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands.py",
-    "run": "python tests/browser-badlands.py"
+    "name": "Constitution flight, weapons, damaged hulls and saved equipment",
+    "run": "python tests/browser-constitution-ships.py"
   },
   {
-    "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-orion-faction.py",
-    "run": "python tests/browser-orion-faction.py"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-engine-failure.py",
-    "run": "python tests/browser-engine-failure.py"
-  },
-  {
-    "name": "Beam attachments and shield/hull alignment in a real browser / tests/browser-player-destruction.py",
-    "run": "python tests/browser-player-destruction.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-fire-storm.py --serve",
-    "run": "python tests/browser-nebula-fire-storm.py --serve"
-  },
-  {
-    "name": "Earth Heavy Shipyard construction, fleet purchases and saved command transfer",
-    "run": "python tests/browser-ship-construction.py"
-  },
-  {
-    "name": "Inventory mouse and touch dragging / tests/browser-inventory-upgrade.py",
-    "run": "python tests/browser-inventory-upgrade.py"
-  },
-  {
-    "name": "Persistent interstellar casualties, uneven routes, distress rescue and saved identities",
-    "run": "python tests/browser-interstellar-distress.py"
-  },
-  {
-    "name": "Engine upgrades, generated icons and keyboard flight without an engine",
-    "run": "python tests/browser-engine-equipment.py"
+    "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-federation-ships.py",
+    "run": "python tests/browser-federation-ships.py"
   },
   {
     "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-federation-npcs.py",
     "run": "python tests/browser-federation-npcs.py"
   },
   {
-    "name": "Inventory Fleet tab, saved orders, command transfer and narrow layouts",
-    "run": "python tests/browser-inventory-fleet.py"
-  },
-  {
-    "name": "Hull-clear shield passage, angular impacts and actual player movement keys",
-    "run": "python tests/browser-impact-controls.py"
-  },
-  {
-    "name": "Offscreen mining preserves gameplay without drawing ore effects",
-    "run": "python tests/browser-ore-performance.py --label ci"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-shield-maintenance.py",
-    "run": "python tests/browser-shield-maintenance.py"
-  },
-  {
-    "name": "Physical collectable drift, keyboard ram and saved impact motion",
-    "run": "python tests/browser-collectable-physics.py"
-  },
-  {
-    "name": "Dev mixed starter fleet, safe firing lanes, eleven-ship combat and saved ownership",
-    "run": "python tests/browser-fleet-combat-safety.py"
-  },
-  {
-    "name": "Incremental artwork pixels and reusable painted lamp textures",
-    "run": "python tests/browser-incremental-art.py"
-  },
-  {
-    "name": "Physical system-boundary activation and bounded arrival preparation",
-    "run": "python tests/browser-system-entry.py"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-controller-map.py",
-    "run": "python tests/browser-controller-map.py"
-  },
-  {
-    "name": "Physical faction shipyards, saved docking and shared outfitting / tests/browser-mars-material-clarity.py",
-    "run": "python tests/browser-mars-material-clarity.py"
-  },
-  {
-    "name": "First shipyard rank fully visible without scrolling across laptops and phones",
-    "run": "python tests/browser-shipyard-first-rank.py"
-  },
-  {
-    "name": "Beam attachments and shield/hull alignment in a real browser / tests/browser-reincarnation.py",
-    "run": "python tests/browser-reincarnation.py"
-  },
-  {
-    "name": "Visible mixed-hull working set survives optional artwork eviction",
-    "run": "python tests/browser-ship-working-set.py"
-  },
-  {
-    "name": "Inventory mouse and touch dragging / tests/browser-inventory-drag.py",
-    "run": "python tests/browser-inventory-drag.py"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-thrusters.py",
-    "run": "python tests/browser-thrusters.py"
-  },
-  {
-    "name": "Animated flight telemetry, actual system crossings and corridor ramming",
-    "run": "python tests/browser-flight-status.py"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-dualsense-hid.py",
-    "run": "python tests/browser-dualsense-hid.py"
-  },
-  {
-    "name": "Real activity jobs, fixed expedition departures and retained claims",
-    "run": "python tests/browser-player-activity.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-plasma-vortices.py",
-    "run": "python tests/browser-plasma-vortices.py"
-  },
-  {
-    "name": "Fixed display-independent physics, interpolation and 5000-record verified reload",
-    "run": "python tests/browser-foundation.py"
-  },
-  {
-    "name": "Full construction visibility across desktop, phone and complete launch",
-    "run": "python tests/browser-construction-visibility.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-background-suns.py",
-    "run": "python tests/browser-background-suns.py"
-  },
-  {
-    "name": "Remote regional mining, local refinery and mineral engineering",
-    "run": "python tests/browser-regional-mining.py"
-  },
-  {
-    "name": "Typed equipment, real hull purchases, six drone bays and mode-separated saves / tests/browser-starter-torpedoes.py",
-    "run": "python tests/browser-starter-torpedoes.py"
-  },
-  {
-    "name": "Civilian exclusions and mining-only visits to empty systems",
-    "run": "python tests/browser-civilian-access.py"
+    "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-faction-fleets.py",
+    "run": "python tests/browser-faction-fleets.py"
   },
   {
     "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-ferengi-response.py",
     "run": "python tests/browser-ferengi-response.py"
   },
   {
-    "name": "Asteroid weapon hits, physical hull pushes, local contact glints and saved drift",
-    "run": "python tests/browser-asteroid-physics.py"
-  },
-  {
-    "name": "Animated weapon and resource HUD",
-    "run": "python tests/browser-hud-feedback.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-weather.py --serve",
-    "run": "python tests/browser-badlands-weather.py --serve"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-currents.py --serve",
-    "run": "python tests/browser-badlands-currents.py --serve"
-  },
-  {
-    "name": "Interstellar fields, local travellers, partial mining and full-fleet Continue",
-    "run": "python tests/browser-travel-corridors.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-sol-fog-colors.py",
-    "run": "python tests/browser-sol-fog-colors.py"
-  },
-  {
-    "name": "Newborn projectile tails stay ahead of the launch plane in GPU and Canvas",
-    "run": "python tests/browser-projectile-tail.py"
-  },
-  {
-    "name": "Regional civilian population, medical coverage and saved fleet migration",
-    "run": "python tests/browser-civilian-population.py"
-  },
-  {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-gamepad-controls.py",
-    "run": "python tests/browser-gamepad-controls.py"
-  },
-  {
-    "name": "Impact-reactive hull and shield console",
-    "run": "python tests/browser-ship-vitals.py"
-  },
-  {
-    "name": "Bounded optional artwork worker, original pixel algorithms and explicit readiness",
-    "run": "python tests/browser-optional-art-worker.py"
-  },
-  {
-    "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-faction-fleets.py",
-    "run": "python tests/browser-faction-fleets.py"
-  },
-  {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-presentation.py",
-    "run": "python tests/browser-nebula-presentation.py"
-  },
-  {
-    "name": "Reverse, exact stop, turnaround and contextual long-range targeting",
-    "run": "python tests/browser-flight-feel.py"
-  },
-  {
-    "name": "Rearward beam targeting, physical interception and rotating shield contacts",
-    "run": "python tests/browser-beam-targeting.py"
-  },
-  {
-    "name": "Reused lighting surfaces, animation cadence and turning damage states",
-    "run": "python tests/browser-ship-lighting.py"
+    "name": "Finished animated Federation roster, purchases, NPCs and saved hulls / tests/browser-orion-faction.py",
+    "run": "python tests/browser-orion-faction.py"
   },
   {
     "name": "Animated GPU lamps preserve original hull and damage pixels / tests/browser-ship-lamps.py",
     "run": "python tests/browser-ship-lamps.py"
   },
   {
-    "name": "Optional opening film, current shared effects and complete playback / tests/browser-opening-frame-pacing.py",
-    "run": "python tests/browser-opening-frame-pacing.py"
+    "name": "Animated GPU lamps preserve original hull and damage pixels / tests/browser-ship-lamps.py",
+    "run": "VEXED_LIGHTING_WORKER_FAILURE=1 python tests/browser-ship-lamps.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-star-comfort.py",
-    "run": "python tests/browser-star-comfort.py"
+    "name": "Inventory mouse and touch dragging / tests/browser-inventory-upgrade.py",
+    "run": "python tests/browser-inventory-upgrade.py"
   },
   {
-    "name": "Held fire, steering-preserving selection and fitted weapon feedback / tests/browser-controller-haptics.py",
-    "run": "python tests/browser-controller-haptics.py"
+    "name": "Inventory mouse and touch dragging / tests/browser-inventory-fit.py",
+    "run": "python tests/browser-inventory-fit.py"
   },
   {
-    "name": "Beam attachments and shield/hull alignment in a real browser / tests/browser-ship-contract.py",
-    "run": "python tests/browser-ship-contract.py"
+    "name": "Inventory mouse and touch dragging / tests/browser-inventory-drag.py",
+    "run": "python tests/browser-inventory-drag.py"
   },
   {
-    "name": "Active chunk boundaries, sleeping journeys, launched shots and full worker checkpoint reload",
-    "run": "python tests/browser-active-regions.py"
+    "name": "Earth bonus items, transporter reveal and saved collection",
+    "run": "python tests/browser-collectables.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-parallax-nebulae.py",
-    "run": "python tests/browser-parallax-nebulae.py"
+    "name": "Physical collectable drift, keyboard ram and saved impact motion",
+    "run": "python tests/browser-collectable-physics.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-flow-debt.py",
-    "run": "python tests/browser-nebula-flow-debt.py"
+    "name": "Engine upgrades, generated icons and keyboard flight without an engine",
+    "run": "python tests/browser-engine-equipment.py"
   },
   {
-    "name": "Shared NPC departures, simultaneous starbursts and preserved fleet",
-    "run": "python tests/browser-npc-warp.py"
-  },
-  {
-    "name": "Warp zoom raster reuse, live lighting and artwork",
-    "run": "python tests/browser-warp-rendering.py"
-  },
-  {
-    "name": "Player lighting, damage stages and warp pixel regressions",
-    "run": "python tests/browser-render-paths.py --visual-only --label ci"
-  },
-  {
-    "name": "Ship collisions, shared traffic avoidance and blocked-delivery reload",
-    "run": "python tests/browser-ship-traffic.py"
+    "name": "Manual repair drone deployment and midway reload",
+    "run": "python tests/browser-manual-repair.py"
   },
   {
     "name": "Player distress calls, Continue and real medical assistance",
     "run": "python tests/browser-distress-call.py"
   },
   {
-    "name": "Shared spatial scenes, complete catch-up and durable reload",
-    "run": "python tests/browser-spatial-performance.py"
+    "name": "Visible DOT launch, hull approach and bay recovery",
+    "run": "python tests/browser-drone-launch.py"
+  },
+  {
+    "name": "Asteroid weapon hits, physical hull pushes, local contact glints and saved drift",
+    "run": "python tests/browser-asteroid-physics.py"
+  },
+  {
+    "name": "Ship collisions, shared traffic avoidance and blocked-delivery reload",
+    "run": "python tests/browser-ship-traffic.py"
+  },
+  {
+    "name": "Hull-clear shield passage, angular impacts and actual player movement keys",
+    "run": "python tests/browser-impact-controls.py"
+  },
+  {
+    "name": "Persistent freighter life, observer inspection and distant delivery",
+    "run": "python tests/browser-npc-lives.py"
+  },
+  {
+    "name": "Verify cold and cached New Game and Continue",
+    "run": "python tests/browser-startup-recovery.py --seconds 1 --label ci"
+  },
+  {
+    "name": "Live Dot repair nozzles, saved simulation, hull restoration and destruction / tests/browser-ship-repairs.py",
+    "run": "python tests/browser-ship-repairs.py"
+  },
+  {
+    "name": "Live Dot repair nozzles, saved simulation, hull restoration and destruction / tests/browser-fleet-repairs.py",
+    "run": "python tests/browser-fleet-repairs.py"
+  },
+  {
+    "name": "Audited Earth traffic jam in local flight and Dev inspector",
+    "run": "python tests/browser-earth-jam.py"
+  },
+  {
+    "name": "Galaxy map dragging, zoom, ship search and following",
+    "run": "python tests/browser-galaxy-controls.py"
+  },
+  {
+    "name": "Remote regional mining, local refinery and mineral engineering",
+    "run": "python tests/browser-regional-mining.py"
+  },
+  {
+    "name": "Five mining laser tiers, orbital purchases, fitting, colored beams and saved ore",
+    "run": "python tests/browser-mining-tools.py"
+  },
+  {
+    "name": "Rare ore sprites, laser tier locks, discovery, collection, funded sales and reload",
+    "run": "python tests/browser-rare-ores.py"
+  },
+  {
+    "name": "Mining Transport purchase, no-bay switches, automatic ore and saved pending pickups",
+    "run": "python tests/browser-mining-transport.py"
+  },
+  {
+    "name": "Deuranium damage artwork, player refinery and Olympic mining to rescue",
+    "run": "python tests/browser-deuranium-mining.py"
+  },
+  {
+    "name": "Offscreen mining preserves gameplay without drawing ore effects",
+    "run": "python tests/browser-ore-performance.py --label ci"
+  },
+  {
+    "name": "Regional civilian population, medical coverage and saved fleet migration",
+    "run": "python tests/browser-civilian-population.py"
+  },
+  {
+    "name": "Civilian exclusions and mining-only visits to empty systems",
+    "run": "python tests/browser-civilian-access.py"
+  },
+  {
+    "name": "Player lighting, damage stages and warp pixel regressions",
+    "run": "python tests/browser-render-paths.py --visual-only --label ci"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-star-comfort.py",
+    "run": "python tests/browser-star-comfort.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-planet-lighting.py --label ci",
+    "run": "python tests/browser-planet-lighting.py --label ci"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-background-suns.py",
+    "run": "python tests/browser-background-suns.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-regional-starfield.py",
+    "run": "python tests/browser-regional-starfield.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-parallax-nebulae.py",
+    "run": "python tests/browser-parallax-nebulae.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands.py",
+    "run": "python tests/browser-badlands.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-approach.py",
+    "run": "python tests/browser-badlands-approach.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-blending.py",
+    "run": "python tests/browser-badlands-blending.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-presentation.py",
+    "run": "python tests/browser-nebula-presentation.py"
   },
   {
     "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-texture.py",
     "run": "python tests/browser-nebula-texture.py"
   },
   {
-    "name": "Retained canvas layout follows real viewport and footer changes",
-    "run": "python tests/browser-frame-reuse.py"
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-flow-debt.py",
+    "run": "python tests/browser-nebula-flow-debt.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-asteroids.py --serve",
-    "run": "python tests/browser-nebula-asteroids.py --serve"
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-fleet-fog.py --catalog-stages 0,1,2,3",
+    "run": "python tests/browser-fleet-fog.py --catalog-stages 0,1,2,3"
   },
   {
-    "name": "Published files revalidate after an ordinary reload",
-    "run": "python tests/browser-release-cache.py"
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-intrepid-fog.py",
+    "run": "python tests/browser-intrepid-fog.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-sol-fog-colors.py",
+    "run": "python tests/browser-sol-fog-colors.py"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-dev-nebula-storm.py",
+    "run": "python tests/browser-dev-nebula-storm.py"
   },
   {
     "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-lightning-composite.py",
     "run": "python tests/browser-lightning-composite.py"
   },
   {
-    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-regional-starfield.py",
-    "run": "python tests/browser-regional-starfield.py"
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-fire-storm.py --serve",
+    "run": "python tests/browser-nebula-fire-storm.py --serve"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tools/build-nebula-asteroids.py --check",
+    "run": "python tools/build-nebula-asteroids.py --check"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-nebula-asteroids.py --serve",
+    "run": "python tests/browser-nebula-asteroids.py --serve"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-currents.py --serve",
+    "run": "python tests/browser-badlands-currents.py --serve"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-badlands-weather.py --serve",
+    "run": "python tests/browser-badlands-weather.py --serve"
+  },
+  {
+    "name": "Planet limbs, smooth eclipses and stable system illumination / tests/browser-plasma-vortices.py",
+    "run": "python tests/browser-plasma-vortices.py"
+  },
+  {
+    "name": "Retained canvas layout follows real viewport and footer changes",
+    "run": "python tests/browser-frame-reuse.py"
+  },
+  {
+    "name": "Cold damage artwork, pause and map preparation boundaries",
+    "run": "python tests/browser-stability.py --label ci"
+  },
+  {
+    "name": "Prometheus section survival, original hardware and reconstruction / tests/browser-prometheus.py",
+    "run": "python tests/browser-prometheus.py"
+  },
+  {
+    "name": "Prometheus section survival, original hardware and reconstruction / tests/browser-prometheus-survival.py",
+    "run": "python tests/browser-prometheus-survival.py"
+  },
+  {
+    "name": "Prometheus moving separation and docking",
+    "run": "python tests/browser-prometheus-moving.py"
+  },
+  {
+    "name": "Prometheus live battle, physical contacts, self-fire immunity and surviving sections",
+    "run": "python tests/browser-prometheus-robustness.py"
+  },
+  {
+    "name": "Prometheus independent escort manoeuvres",
+    "run": "python tests/browser-prometheus-escorts.py"
+  },
+  {
+    "name": "Prometheus separation animation",
+    "run": "python tests/browser-prometheus-animation.py"
+  },
+  {
+    "name": "Published files revalidate after an ordinary reload",
+    "run": "python tests/browser-release-cache.py"
   }
 ]

@@ -16,7 +16,7 @@ try:
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('()=>{const traffic=nativeCivilianTraffic;window.nativeCivilianTraffic={...traffic,initialize(s,...args){window.__auditState=s;return traffic.initialize(s,...args);}};const frame=nativeSimulationFrame;window.__auditFrame={...frame,run(s,...args){window.__auditLiveState=s;return frame.run(s,...args);}};window.nativeSimulationFrame={...__auditFrame,run(){}};}')
-  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>window.__auditState?.civilianTraffic?.ships?.length===1200&&!nativeMenuTransition.snapshot().active',timeout=120000)
+  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>window.__auditState?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&!nativeMenuTransition.snapshot().active',timeout=120000)
   page.evaluate("""()=>{
    const s=window.__auditState;Object.assign(s,{devMode:false,captain:'Fleet audit',latinum:10000000,antimatter:1000000,system:1,localBody:3,localBodySystem:1,localSystemVersion:2,landed:false,localCruise:null,arrivalApproach:null,pendingTransit:null,shipyardDock:null});
    const yard=nativeShipConstruction.position(s),earth=nativeSystemCatalog.bodies(1).find(b=>b.id===3);s.x=yard.x-earth.x;s.y=yard.y-earth.y;
@@ -53,9 +53,7 @@ try:
    }
    if(!site)throw Error('No clear remote audit site');
    Object.assign(h,{system:3,x:site.x,y:site.y,hull:50,shields:50,heading:0,phase:'holding',cargo:null,ownerGovernmentId:16});nativeShipMotion.stop(h);nativeWeaponLoadout.refit(s,[1],{holder:h});
-   // This loot fixture uses an unaffiliated ship; faction defence has its own
-   // response suites and can legitimately disable this small raider first.
-   Object.assign(v,{system:3,x:site.x+220,y:site.y,hull:14,shields:0,vitalsVersion:2,phase:'flight',scriptedDemo:'fleet-autonomy-audit',ownerGovernmentId:0,credits:350,cargo:{good:0,tons:3,owner:v.id,toSystem:1,toPort:3}});nativeShipMotion.stop(v);
+   Object.assign(v,{system:3,x:site.x+220,y:site.y,hull:14,shields:0,vitalsVersion:2,phase:'flight',scriptedDemo:'fleet-autonomy-audit',ownerGovernmentId:nativeFactionDefence.government(s,3),credits:350,cargo:{good:0,tons:3,owner:v.id,toSystem:1,toPort:3}});nativeShipMotion.stop(v);
    nativeNpcLives.invalidateMembership(s);nativeShipSystems.invalidate(s);window.__remoteVictim=v.id;window.__remoteRaided=h.fleetStats?.raided||0;
    const r=nativeFleetMissions.assign(s,[h.id],'raid',3,()=>nativeSaveStorage.write(s));if(!r.ok)throw Error(r.error);
    return {system:s.system,raider:h.id,victim:v.id,victimHull:v.hull,victimCredits:v.credits,site,population:s.civilianTraffic.ships.length};

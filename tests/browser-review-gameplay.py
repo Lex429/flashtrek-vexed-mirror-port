@@ -28,7 +28,7 @@ try:
         page.add_init_script('''(()=>{const raf=requestAnimationFrame;window.__reviewRaf=raf;window.requestAnimationFrame=fn=>raf(t=>{
           if(fn.name==='draw'){window.__reviewDraw=fn;window.__reviewStamp=t;if(window.__reviewHold)return;}fn(t);
         });})();''')
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.locator('[data-menu="dev"]').click(timeout=120000)
         page.wait_for_function('()=>nativeNpcDev.getState() && window.__reviewDraw && nativeSolAsteroids.placements.length')
 

@@ -1,0 +1,20 @@
+#cargo-container-markers,#cargo-container-effects{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
+#cargo-container-markers[hidden],#cargo-container-effects[hidden]{display:none}
+.cargo-container-marker{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;width:154px;min-height:100px;padding:5px;background:transparent;border:0;border-radius:8px;box-shadow:none;pointer-events:auto;color:#e3f5f4;font:600 11px system-ui,sans-serif;text-shadow:0 1px 4px #000,0 0 5px #000;cursor:pointer}
+.cargo-container-marker img{display:block;width:60px;height:60px;object-fit:contain;transform:rotate(var(--cargo-roll,0rad));filter:drop-shadow(0 0 5px #67d9e955);pointer-events:none}
+.cargo-container-marker span{max-width:150px;margin-top:5px;text-align:center;line-height:1.25;pointer-events:none}
+.cargo-container-marker small{font:600 9px system-ui,sans-serif;letter-spacing:.055em;color:#8cbdc5;margin-top:3px;pointer-events:none}
+.cargo-container-marker:hover,.cargo-container-marker:focus-visible{background:transparent;border:0;outline:0;box-shadow:none}
+.cargo-container-marker:hover img,.cargo-container-marker:focus-visible img{filter:brightness(1.18) drop-shadow(0 0 8px #88e5f077)}
+.cargo-container-marker[data-in-range=false] small{color:#a4adb8}
+.cargo-container-marker[hidden],.cargo-container-transport[hidden]{display:none}
+.cargo-container-transport{position:absolute;display:block;width:256px;height:256px;transform:translate(-50%,-50%);pointer-events:none}
+#ship-inventory .inventory-transport-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:7px;min-width:0}
+#ship-inventory .inventory-transport-controls label{display:flex;flex-direction:column;align-items:flex-start;gap:3px;color:#a9c6ce;font-size:11px}
+#ship-inventory .inventory-transport-controls input{width:80px;max-width:100%;min-height:34px;padding:6px;background:#081b25;border:1px solid #49636c;border-radius:4px;color:#eefcff;font:12px system-ui,sans-serif}
+#ship-inventory .inventory-transport-controls button{min-height:34px;padding:7px 10px;font-size:11px}
+#ship-inventory [data-transport-out]{border-color:#5d9ea5;color:#cefcff;background:#173c46}
+#ship-inventory .inventory-transport-controls p{flex-basis:100%;margin:0;color:#9fbac4;font-size:11px}
+#ship-inventory .inventory-inspector.has-selection:has(.inventory-transport-controls){overflow-y:auto;scrollbar-width:thin;max-height:min(40vh,300px)}
+#ship-inventory[data-details=overlay] .inventory-inspector.has-selection:has(.inventory-transport-controls){max-height:none;justify-content:flex-start;overflow:auto}
+@media(min-width:1160px){#ship-inventory .inventory-transport-controls p{display:none}}

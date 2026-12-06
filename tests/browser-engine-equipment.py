@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import threading
 from playwright.sync_api import sync_playwright
+from shipyard_test_support import dock_equipment_fixture, leave_equipment_fixture
 
 ROOT=Path(__file__).resolve().parents[1]
 OUTPUT=ROOT/'test-results'/'engine-equipment'
@@ -38,19 +39,16 @@ try:
         }""")
         def slot(kind,index):
             return page.locator(f'#ship-inventory [data-equipment-kind="{kind}"][data-equipment-place="slot"][data-equipment-index="{index}"]')
-        page.locator('#tradeBtn').click()
-        page.locator('#system-hub [data-tab="services"]').click()
-        page.locator('[data-view-tab="shop"]').click()
-        page.locator('[data-shop-category="equipment"]').click()
-        page.locator('[data-shop-page="next"]').click()
+        dock_equipment_fixture(page,'__equipmentState')
+        page.locator('[data-yard-tab="tools"]').click()
         wallet=page.evaluate('__equipmentState.latinum')
         for model in ['upgraded-engine','advanced-engine']:
-            icon=page.locator(f'.encounter-equipment-icon[src$="{model}.png"]')
+            icon=page.locator(f'#shipyard-services .yard-offer img[src$="{model}.png"]')
             assert icon.count()==1 and icon.evaluate('async im=>{await im.decode();return im.naturalWidth>0;}')
-            page.locator(f'[data-buy-equipment="{model}"]').click()
+            page.locator(f'[data-yard-action="buy"][data-model="{model}"]').click()
         assert page.evaluate('__equipmentState.latinum')==wallet-7500
         page.screenshot(path=str(OUTPUT/'engine-shop.png'))
-        page.locator('.encounter-close').click()
+        leave_equipment_fixture(page,'__equipmentState')
         def open_inventory():
             page.keyboard.press('i')
             page.wait_for_selector('#ship-inventory canvas.ready',timeout=30000)
@@ -110,7 +108,7 @@ try:
             page.screenshot(path=str(OUTPUT/f'inventory-{width}.png'))
             assert not overflow,(width,height,overflow,page.locator('.inventory-loadout').evaluate('(n)=>({h:n.clientHeight,s:n.scrollHeight})'))
         assert not errors,errors
-        report={'passed':True,'actualKeyboardSpeeds':speeds,'portPurchases':True,'generatedArtworkLoaded':True,'dragSwapAndRemoval':True,'emptyBayReload':True,'mobileNoOverflow':True,'javascriptErrors':errors}
+        report={'passed':True,'actualKeyboardSpeeds':speeds,'orbitalPurchases':True,'generatedArtworkLoaded':True,'dragSwapAndRemoval':True,'emptyBayReload':True,'mobileNoOverflow':True,'javascriptErrors':errors}
         (OUTPUT/'report.json').write_text(json.dumps(report,indent=2))
         print(json.dumps(report))
         browser.close()

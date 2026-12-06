@@ -48,7 +48,7 @@ PHYSICAL=r'''async()=>{
  }};
  const canvas=document.createElement('canvas');canvas.id='physical-debris-proof';canvas.width=1200;canvas.height=700;
  canvas.style.cssText='position:fixed;left:0;top:0;z-index:2147483647;background:#020610';document.body.append(canvas);
- const ctx=canvas.getContext('2d',{willReadFrequently:true}),cases=[],evidence=document.createElement('canvas');evidence.id='original-art-debris-evidence';evidence.width=1200;evidence.height=1400;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true}),cases=[],evidence=document.createElement('canvas');evidence.id='original-art-debris-evidence';evidence.width=1200;evidence.height=1750;
  const eg=evidence.getContext('2d');eg.fillStyle='#020610';eg.fillRect(0,0,1200,1400);document.body.append(evidence);
  const kinematics=piece=>Object.fromEntries(['x','y','w','h','vx','vy','spin','angle','born','ttl','geometryStage','geometryPart'].filter(key=>piece[key]!==undefined).map(key=>[key,piece[key]]));
  function replay(type,destroyed,camera){
@@ -89,7 +89,7 @@ PHYSICAL=r'''async()=>{
        motionKick:target.motionKick,asteroidDamage:state.asteroidDamage},contact};
  }
  try{
-   for(const [type,destroyed]of [[35,false],[49,false],[58,true],[44,true],[446,false],[447,false],[448,true],[449,true]]){
+   for(const [type,destroyed]of [[35,false],[49,false],[58,true],[44,true],[446,false],[447,false],[448,true],[449,true],[450,false],[450,true]]){
      const coldAtStart=!nativeShipEffects.optionalReady(type,'civilian'),cold=replay(type,destroyed,'hidden');
      if(coldAtStart)check(cold.observed.every(piece=>!piece.texture),'Cold physical pieces borrowed unrelated/native artwork');
      const physicalBefore=cold.observed.map(kinematics),stateBefore=JSON.stringify(cold.state),metricsBefore=nativeShipEffects.metrics();
@@ -142,7 +142,7 @@ def main():
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
             page=browser.new_page(viewport={'width':1200,'height':700});page.set_default_timeout(300000)
             page.on('pageerror',lambda error:errors.append(str(error)))
-            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
             page.locator('[data-menu="dev"]').click(timeout=120000)
             page.wait_for_function('()=>nativeNpcDev.getState()&&nativeCombatShots.isReady()')
             page.evaluate('window.__debrisRaf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0')

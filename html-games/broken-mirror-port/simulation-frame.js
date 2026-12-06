@@ -60,6 +60,7 @@
     const continuous=from.system===to.system&&from.shipType===to.shipType&&travel<=Math.max(100,speed*fixedStep*4+16);
     entries.set(entity,{serial,at,previous:continuous?(previous?.serial===serial&&previous.at===at?previous.previous:from):to,current:to});
   }
+  function snapPose(state,entity){poses.get(state)?.delete(entity);}
   function renderPose(state,descriptor){
     if(!descriptor||rendered.has(descriptor)||!descriptor.entity)return descriptor;
     const entry=poses.get(state)?.get(descriptor.entity),amount=alpha(state);
@@ -130,5 +131,5 @@
     }
     return Object.freeze({request,cancel(){generation++;queued=null;},peek(state=getState()){return {...pendingWork(state),queued:!!queued&&queued.state===state};},dispose(){generation++;disposed=true;queued=null;channel?.port1.close();channel?.port2.close();}});
   }
-  window.nativeSimulationFrame=Object.freeze({begin,current,cache,take,count,step,end,snapshot,run,schedule,fixedStep,alpha,transitionReady,trackPose,renderPose,pendingWork,createService,createHostTime});
+  window.nativeSimulationFrame=Object.freeze({begin,current,cache,take,count,step,end,snapshot,run,schedule,fixedStep,alpha,transitionReady,trackPose,snapPose,renderPose,pendingWork,createService,createHostTime});
 })();

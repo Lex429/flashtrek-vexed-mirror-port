@@ -4,13 +4,14 @@
   const pilots=new WeakMap();
   const steering=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyX','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   function target(state){
-    const route=state?.localCruise;
-    return window.nativeNavigation.destination(state,{system:route?.system??state.system,body:route?.to??window.nativeSystemCatalog.currentId(state)});
+    const route=state?.localCruise||state?.arrivalApproach;
+    return window.nativeNavigation.destination(state,{system:route?.system??state.system,body:route?.to??window.nativeSystemCatalog.currentId(state),station:route?.station});
   }
   function start(state,selection){
     const destination=window.nativeNavigation.destination(state,selection);
     if(!destination.ok||!destination.canCruise)return {ok:false,error:destination.cruiseError||destination.error};
     state.localCruise={version:1,system:destination.system,from:window.nativeSystemCatalog.currentId(state),to:destination.bodyId,
+      ...(destination.stationId?{station:destination.stationId}:{}),
       startDistance:destination.distance,startedAt:window.nativeSimulation.seconds(state)};
     delete state.arrivalApproach;state.landed=false;pilots.delete(state);
     return {ok:true,destination};

@@ -40,7 +40,7 @@ try:
           Object.assign(s,{devMode:false,deuranium:0,dilithium:100,system,planet:VexedMirrorWorld.systems.find(w=>w.id===system).name,x:rock.x-100,y:rock.y,speed:0,angle:Math.PI/2,miningTool:true,localCruise:null,arrivalApproach:null});
           s.localPrestige[system]=125;
           delete s.localBodySystem;nativeSystemCatalog.initialize(s);
-          nativeShipEquipment.grant(s,'mining-laser',{location:'slot',slot:0});window.__regionalState=s;window.__regionalRock=rock;window.__regionalBefore=s.dilithium;
+          nativeShipEquipment.grant(s,'mining-laser-focused',{location:'slot',slot:0});window.__regionalState=s;window.__regionalRock=rock;window.__regionalBefore=s.dilithium;
           vexedSpace.enterSystem(system,true);
           const view=nativeView.measure(document.querySelector('#space'));
           return {x:view.w/2+100,y:view.h/2,w:view.w,h:view.h};
@@ -61,13 +61,13 @@ try:
         page.wait_for_function('()=>__regionalState.asteroidOreDrops[__regionalRock.slotId]===0')
         assert page.evaluate('__regionalState.dilithium===__regionalBefore+4')
         page.screenshot(path=str(OUTPUT/'klingon-mining.png'))
-        # Exercise the actual port market and engineering buttons outside Dev
-        # purchasing privileges, while retaining the captured active state.
-        before=page.evaluate('''()=>{
+        # Planetary markets retain funded ore trading and refining, while
+        # equipment and refit purchases use the separate orbital shipyard.
+        before=page.evaluate("""()=>{
           const s=__regionalState;Object.assign(s,{devMode:false,x:0,y:0,speed:0,localCruise:null,arrivalApproach:null,latinum:10000,minerals:{trellium:30,tritanium:30,gallicite:30,benamite:10}});
           const m=nativeNpcLives.market(s,s.system,0);window.__regionalMarket=m;
-          return {wallet:s.latinum,treasury:m.credits,ore:s.minerals.trellium,hull:nativeShipDefinitions.forEntity(s).hull};
-        }''')
+          return {wallet:s.latinum,treasury:m.credits,ore:s.minerals.trellium};
+        }""")
         page.locator('#tradeBtn').click()
         page.locator('[data-sell-mineral="trellium"]').click()
         result=page.evaluate('({wallet:__regionalState.latinum,treasury:__regionalMarket.credits,ore:__regionalState.minerals.trellium})')
@@ -75,36 +75,16 @@ try:
         assert result['wallet']+result['treasury']==before['wallet']+before['treasury']
         page.locator('[data-tab="services"]').click()
         page.locator('[data-view-tab="shop"]').click()
-        page.locator('[data-shop-category="mining"]').click()
-        page.locator('[data-upgrade-mineral="hull"]').click()
-        assert page.evaluate('__regionalState.mineralUpgrades[__regionalState.shipType].hull')==1
-        assert page.evaluate('nativeShipDefinitions.forEntity(__regionalState).hull')==round(before['hull']*1.1)
-        page.locator('[data-upgrade-mineral="hull"]').scroll_into_view_if_needed()
+        page.locator('[data-shop-category="ores"]').click()
+        assert page.locator('[data-upgrade-mineral],[data-buy-mining],[data-buy-equipment],[data-buy-weapon],[data-buy-ship]').count()==0
         page.screenshot(path=str(OUTPUT/'local-refinery.png'))
-        page.locator('[data-prospect]').click()
-        assert page.locator('#system-hub').is_hidden()
-        assert page.evaluate('!!__regionalState.arrivalApproach')
-        # The long Mining shop remains scrollable on a compact display, with
-        # the final upgrade and the prospecting control reachable by pointer.
-        page.evaluate('Object.assign(__regionalState,{x:0,y:0,speed:0,arrivalApproach:null})')
         page.set_viewport_size({'width':760,'height':600})
-        page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
-        page.locator('#tradeBtn').click()
-        page.locator('[data-tab="services"]').click()
-        page.wait_for_function('()=>nativePlanetEncounter.active&&!nativeSystemHub.active')
-        page.locator('[data-view-tab="shop"]').click()
-        if MINING_SYSTEM==53:
-            assert 'No ships are offered here.' in page.locator('#planet-encounter').inner_text()
-            page.locator('[data-shop-category="weapons"]').click()
-            assert 'No weapons are offered here.' in page.locator('#planet-encounter').inner_text()
-        page.locator('[data-shop-category="mining"]').click()
-        page.locator('[data-upgrade-mineral="drive"]').scroll_into_view_if_needed()
-        bounds=page.locator('[data-upgrade-mineral="drive"]').bounding_box()
+        page.locator('[data-sell-mineral="benamite"]').scroll_into_view_if_needed()
+        bounds=page.locator('[data-sell-mineral="benamite"]').bounding_box()
         assert bounds['y']>=0 and bounds['y']+bounds['height']<=600
         assert page.locator('.encounter-mining-scroll').evaluate('(e)=>e.scrollHeight>e.clientHeight')
-        page.screenshot(path=str(OUTPUT/'compact-mining-shop.png'))
-        page.locator('[data-prospect]').click()
-        assert page.locator('#planet-encounter').is_hidden()
+        page.screenshot(path=str(OUTPUT/'compact-ore-shop.png'))
+        page.locator('.encounter-close').click()
         # Geometry for every region is available without preparing distant
         # images; only the currently visible asteroid art is requested.
         report=page.evaluate('''()=>({systems:VexedMirrorWorld.systems.length,region:nativeRegionalMinerals.profile(__regionalState.system),geometry:nativeSolAsteroids.metrics(),minedId:__regionalRock.slotId,upgrades:__regionalState.mineralUpgrades})''')
@@ -115,6 +95,6 @@ try:
         assert not errors,errors
         (OUTPUT/'browser-report.json').write_text(json.dumps(report,indent=2))
         browser.close()
-        print('Remote mining, one-time ore collection, funded refinery, hull upgrade, and prospecting UI passed; no browser errors.')
+        print('Remote mining, one-time ore collection, funded refinery and commodity-only planet shops passed; no browser errors.')
 finally:
     if server: server.shutdown()

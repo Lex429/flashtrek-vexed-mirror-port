@@ -10,7 +10,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 report={'passed':False,'errors':[],'cases':[]};page=None
-observe="""()=>{const owner=nativeCombatShots;window.nativeCombatShots={...owner,restore(s,...args){window.__robust=s;return owner.restore(s,...args);}};}"""
+observe="""()=>{const owner=nativeCivilianTraffic;window.nativeCivilianTraffic={...owner,initialize(s,...args){window.__robust=s;return owner.initialize(s,...args);}};}"""
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
@@ -33,7 +33,7 @@ try:
    window.__robustAudit={shots:[],friendlyDamage:[],enemyHits:0};const shots=nativeCombatShots,damage=nativeShipDamage;
    window.nativeCombatShots={...shots,fireFor(options){const r=shots.fireFor(options);if(r.ok)__robustAudit.shots.push({source:r.event.sourceId,target:r.event.targetId,at:nativeSimulation.seconds(options.state)});return r;}};
    window.nativeShipDamage={...damage,apply(target,amount,impact,...args){const r=damage.apply(target,amount,impact,...args);if(r.amount>0&&impact?.sourceId!=null){if(nativePrometheus.friendly({id:impact.sourceId},target))__robustAudit.friendlyDamage.push({source:impact.sourceId,target:target.id,amount:r.amount});else __robustAudit.enemyHits++;}return r;}};
-   window.__resetRobust=async()=>{resumeNativeGame('normal',JSON.parse(JSON.stringify(__robustBase)));await nativePrometheus.preload(__robust);nativePrometheus.updateUi(__robust,true);};
+   window.__resetRobust=()=>{resumeNativeGame('normal',JSON.parse(JSON.stringify(__robustBase)));nativePrometheus.updateUi(__robust,true);};
    window.__seedWar=()=>{
     const s=__robust,at=nativeSimulation.seconds(s),crew=s.civilianTraffic.ships.filter(e=>e.hull>0&&e.role!=='medical'&&nativeShipDefinitions.get(e.shipType).capabilities.armed!==false&&nativeShipDefinitions.get(e.shipType).hull>=200).slice(0,10);
     if(crew.length!==10)throw Error('Need ten existing armed crews');
@@ -49,9 +49,8 @@ try:
    window.__ramSection=()=>{
     const s=__robust,e=s.prometheus.sections.find(e=>e.hull>0);if(!e)throw Error('No returning hull to collide');
     const d=nativeShipDefinitions.describe(s,e,{category:'prometheus'}),rammer=nativeNpcLives.find(s,__warIds[1]),other=nativeShipDefinitions.describe(s,rammer,{category:'civilian'});
-    const offset=Math.max(1,Math.min(d.hullRadii.rx,d.hullRadii.ry,other.hullRadii.rx,other.hullRadii.ry)*.25);
-    nativeShipSystems.applyContact(s,other,{x:e.x+offset,y:e.y,heading:Math.PI,angularVelocity:0,vx:-220,vy:0});rammer.previousX=rammer.x;rammer.previousY=rammer.y;
-    return {id:e.id,at:nativeSimulation.seconds(s)};
+    nativeShipMotion.stop(rammer);Object.assign(rammer,{system:s.system,x:e.x+(d.hullRadii.rx+other.hullRadii.rx)*.6,y:e.y,previousX:e.x+100,previousY:e.y,vx:-220,vy:0,speed:220,heading:Math.PI,phase:'cruise'});
+    nativeShipSystems.refreshShip(s,rammer,'civilian');return {id:e.id,at:nativeSimulation.seconds(s)};
    };
    window.__rockSection=()=>{
     const s=__robust,e=s.prometheus.sections.find(e=>e.hull>0),d=nativeShipDefinitions.describe(s,e,{category:'prometheus'}),rock=nativeSolAsteroids.forSystem(s.system)[0];
@@ -61,7 +60,7 @@ try:
   print('Live game ready; full population retained',flush=True)
   # All movement, combat, rocks and contacts below run in the ordinary host.
   page.evaluate('__resetRobust()');report['war']=page.evaluate('__seedWar()')
-  assert report['war']['population']==1200
+  assert report['war']['population']==840
   page.locator('#space').focus();page.keyboard.down('w');page.keyboard.down('d')
   wait_live('()=>__robust.speed>100',timeout=30000)
   page.locator('#multiVectorBtn').click();wait_live('()=>__robust.prometheus?.mode==="separating"')
@@ -78,7 +77,7 @@ try:
   wait_live('()=>__robust.prometheus?.mode==="joined"',timeout=180000)
   page.keyboard.up('w');page.keyboard.up('d')
   war=page.evaluate("""()=>({mode:__robust.prometheus.mode,lost:__robust.prometheus.lost,hull:__robust.hull,shots:__robustAudit.shots.length,enemyHits:__robustAudit.enemyHits,friendlyDamage:__robustAudit.friendlyDamage,population:__robust.civilianTraffic.ships.length})""")
-  assert war['hull']>0 and war['lost']==0 and not war['friendlyDamage'] and war['population']==1200,war
+  assert war['hull']>0 and war['lost']==0 and not war['friendlyDamage'] and war['population']==840,war
   report['cases'].append({'case':'moving battle, asteroid strike, ship contact and rejoin',**war})
   page.screenshot(path=str(OUT/'rejoined-after-war.png'));print(json.dumps(report['cases'][-1]),flush=True)
   # A distant return uses real elapsed host time, and reloads during the approach.
@@ -91,7 +90,7 @@ try:
   page.evaluate(observe);page.locator('[data-menu="continue"]').click()
   wait_live('()=>window.__robust?.prometheus?.mode==="joined"',timeout=180000)
   restored=page.evaluate('()=>({hull:__robust.hull,ids:Object.keys(__robust.shipEquipment.instances).sort(),population:__robust.civilianTraffic.ships.length})')
-  assert abs(restored['hull']-before['hull'])<1e-6 and restored['ids']==before['ids'] and restored['population']==1200,(before,restored)
+  assert abs(restored['hull']-before['hull'])<1e-6 and restored['ids']==before['ids'] and restored['population']==840,(before,restored)
   report['cases'].append({'case':'distant live approach and actual Continue reload',**restored})
   print('Distant approach and Continue passed',flush=True)
   # Survivor combinations use actual damage and normal RAF completion, never a
@@ -104,7 +103,7 @@ try:
    if len(survivors)>1:page.keyboard.press('v')
    wait_live('()=>__robust.prometheus?.mode==="joined"',timeout=120000)
    result=page.evaluate('()=>({parts:__robust.prometheus.assembly.parts.filter(p=>p.build>0).map(p=>p.type),buttonHidden:document.querySelector("#multiVectorBtn").hidden,hull:__robust.hull,population:__robust.civilianTraffic.ships.length})')
-   assert result['parts']==survivors and result['hull']>0 and result['population']==1200,(survivors,result)
+   assert result['parts']==survivors and result['hull']>0 and result['population']==840,(survivors,result)
    if len(survivors)==1:
     assert result['buttonHidden'],result
     assert not page.locator('#multiVectorBtn').is_visible(),result

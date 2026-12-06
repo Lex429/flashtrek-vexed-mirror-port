@@ -1,0 +1,100 @@
+{
+  "tool": "built-in image_gen",
+  "prompts": {
+    "galaxy-light": "Edit target: FIRST reference image, the light damage stage of a top-down Galaxy-class game sprite. Supporting reference: SECOND image is the matching intact UNMARKED Galaxy hull. Make one narrowly localized correction: erase the U.S.S. ENTERPRISE and NCC-1701-D lettering on the forward saucer, restoring seamless matching gray hull paneling and window detail from the unmarked reference. No name, registry, letters, logos or numbers anywhere. Preserve EVERYTHING ELSE in the first reference: exact ship silhouette, size, center, orientation, panel patterns, existing damage holes and torn hull edges, breaches, exposed framework, all lighting and existing damage severity. Do not add, remove or relocate damage. Severe stage stays entirely powered down with no glowing windows or nacelles. Keep the original 1280 by 1280 canvas and exact alpha transparency, including transparent holes. No perspective, no reframing, no scaling or rotation, no background, no cast shadow, no other objects. Output exactly one complete transparent RGBA sprite matching the first reference pixel alignment.",
+    "galaxy-heavy": "Edit target: FIRST reference image, the heavy damage stage of a top-down Galaxy-class game sprite. Supporting reference: SECOND image is the matching intact UNMARKED Galaxy hull. Make one narrowly localized correction: erase the U.S.S. ENTERPRISE and NCC-1701-D lettering on the forward saucer, restoring seamless matching gray hull paneling and window detail from the unmarked reference. No name, registry, letters, logos or numbers anywhere. Preserve EVERYTHING ELSE in the first reference: exact ship silhouette, size, center, orientation, panel patterns, existing damage holes and torn hull edges, breaches, exposed framework, all lighting and existing damage severity. Do not add, remove or relocate damage. Severe stage stays entirely powered down with no glowing windows or nacelles. Keep the original 1280 by 1280 canvas and exact alpha transparency, including transparent holes. No perspective, no reframing, no scaling or rotation, no background, no cast shadow, no other objects. Output exactly one complete transparent RGBA sprite matching the first reference pixel alignment.",
+    "galaxy-severe": "Edit the FIRST reference image ONLY. It is a 1280x1280 transparent severely damaged Galaxy-class sprite. Remove ALL remaining traces of ship-name lettering on the forward saucer, especially the entire dark U.S.S. ENTERPRISE-like text row roughly x=510..755,y=190..225. Also remove any registry lettering or numbers. Restore that entire name/registry area with plain continuous gray hull paneling and fine seams matching the SECOND reference (the unmarked intact hull). No alphabetic shapes, no stenciling, no numbers, no name, no registry; do not replace lettering with letter-shaped black window holes. Preserve every other pixel, every damage hole, all torn edges and all exposed framework. Keep all engines and windows powered off as in the target. Keep exact canvas, alignment, silhouette and transparent alpha including holes. This is a tiny localized text removal, NOT a new drawing or a geometry change. Output one complete 1280x1280 RGBA sprite.",
+    "galaxy-severe-first-pass": "Edit target: FIRST reference image, the severe damage stage of a top-down Galaxy-class game sprite. Supporting reference: SECOND image is the matching intact UNMARKED Galaxy hull. Make one narrowly localized correction: erase the U.S.S. ENTERPRISE and NCC-1701-D lettering on the forward saucer, restoring seamless matching gray hull paneling and window detail from the unmarked reference. No name, registry, letters, logos or numbers anywhere. Preserve EVERYTHING ELSE in the first reference: exact ship silhouette, size, center, orientation, panel patterns, existing damage holes and torn hull edges, breaches, exposed framework, all lighting and existing damage severity. Do not add, remove or relocate damage. Severe stage stays entirely powered down with no glowing windows or nacelles. Keep the original 1280 by 1280 canvas and exact alpha transparency, including transparent holes. No perspective, no reframing, no scaling or rotation, no background, no cast shadow, no other objects. Output exactly one complete transparent RGBA sprite matching the first reference pixel alignment."
+  },
+  "ship": {
+    "key": "galaxy",
+    "ids": [
+      35
+    ],
+    "source": "Galaxy Class Replacement.png",
+    "sourceSha256": "d522794ae71ce597395135258e5d813fb59d8c56a0cccce602ce6299ae62aacc",
+    "crop": [
+      92,
+      19,
+      1162,
+      1235
+    ],
+    "size": [
+      451,
+      512
+    ],
+    "lamps": 39,
+    "engines": 13,
+    "frames": [
+      {
+        "stage": "intact",
+        "size": [
+          451,
+          512
+        ],
+        "solidPixels": 155518,
+        "masterSha256": "d522794ae71ce597395135258e5d813fb59d8c56a0cccce602ce6299ae62aacc",
+        "frameSha256": "6f42440e93b3ced810ed63c4fbcf1dee4107bc01deacd07b68527b15e5a0e16a"
+      },
+      {
+        "stage": "light",
+        "size": [
+          451,
+          512
+        ],
+        "solidPixels": 156663,
+        "masterSha256": "189ecb7def3a1c54f2c2aa1c8d0f4c1eeca906be88487e4dc57f7b67555b9dba",
+        "frameSha256": "3e48680aa66df66e55c148230489ffaf8c2176aa883143edc48a3c63f729760a",
+        "removedPixels": 0
+      },
+      {
+        "stage": "heavy",
+        "size": [
+          451,
+          512
+        ],
+        "solidPixels": 157191,
+        "masterSha256": "eb55414f3d3b902e6038de83b419228dc257eb542a27cd15e52ca037f7d0c013",
+        "frameSha256": "11d581f0b825a8bcc6dc7a86eb2358434b05887fa17ba3168cf8bb8100ceef31",
+        "removedPixels": 2007
+      },
+      {
+        "stage": "severe",
+        "size": [
+          451,
+          512
+        ],
+        "solidPixels": 147952,
+        "masterSha256": "282a3277b87043512339141bf6e7a81f203a9df4e090bb10ec6eb66dc99e146d",
+        "frameSha256": "f044a9da2bd4a0c11d80c2083619315b9e405d9a671fdad761323a22d9862da7",
+        "removedPixels": 13049
+      }
+    ],
+    "lineage": [
+      {
+        "stage": "intact",
+        "master": "replacement-ships/galaxy/masters/intact.png",
+        "sha256": "d522794ae71ce597395135258e5d813fb59d8c56a0cccce602ce6299ae62aacc",
+        "inputSha256": null
+      },
+      {
+        "stage": "light",
+        "master": "replacement-ships/galaxy/masters/light.png",
+        "sha256": "189ecb7def3a1c54f2c2aa1c8d0f4c1eeca906be88487e4dc57f7b67555b9dba",
+        "inputSha256": "a6906f0d31570bfee3ea2402ada677a12509341fefdffa3e5273ce5dd74aff49"
+      },
+      {
+        "stage": "heavy",
+        "master": "replacement-ships/galaxy/masters/heavy.png",
+        "sha256": "eb55414f3d3b902e6038de83b419228dc257eb542a27cd15e52ca037f7d0c013",
+        "inputSha256": "dfe05f9e0df5450712a9405488ec0c15e9062fb49d777aed8f6836db56fd7707"
+      },
+      {
+        "stage": "severe",
+        "master": "replacement-ships/galaxy/masters/severe.png",
+        "sha256": "282a3277b87043512339141bf6e7a81f203a9df4e090bb10ec6eb66dc99e146d",
+        "inputSha256": "46056e9819e806d2175a38a15f426d48ebce106963db2aa985fcda61cc4f77fe"
+      }
+    ]
+  }
+}

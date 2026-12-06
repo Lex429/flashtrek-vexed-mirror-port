@@ -33,7 +33,7 @@ try:
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate('startNativeDevGame()')
-        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
         summary=page.evaluate('''()=>{
           window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
           const s=window.__fleetState=nativeNpcDev.getState(),check=(value,message)=>{if(!value)throw Error(message);};
@@ -44,10 +44,10 @@ try:
             check(ships.some(e=>e.role==='patrol'&&e.task?.requirements.fleetPatrol),'No working patrol: '+f.label);
             return {government:f.governmentId,name:f.label,types:f.types,seen,population:ships.length,bases:f.bases(s)};
           });
-          check(s.civilianTraffic.ships.filter(e=>e.shipType===58).length===100,'Medical coverage changed');
+          check(s.civilianTraffic.ships.filter(e=>e.shipType===58).length===70,'Medical coverage changed');
           check(!Object.values(nativeNpcLives.initialize(s).markets).some(m=>[32,33,34,51,52].includes(m.system)),'A prohibited civilian market was created');
           check(s.civilianTraffic.ships.filter(e=>e.shipType===44).every(e=>e.system===34&&e.role==='patrol'),'Borg patrols were relocated out of Vex');
-          return {population:s.civilianTraffic.ships.length,medical:100,fleets,bootstrap:nativeWorldBootstrap.diagnostics()};
+          return {population:s.civilianTraffic.ships.length,medical:nativeCivilianPopulation.medicalTotal,fleets,bootstrap:nativeWorldBootstrap.diagnostics()};
         }''')
         assert summary['bootstrap']['ready'] and not summary['bootstrap']['error'],summary['bootstrap']
         assert len(summary['fleets'])==13 and sum(len(f['types']) for f in summary['fleets'])==39
@@ -108,7 +108,7 @@ try:
         assert not failed,failed
         report={'passed':True,'summary':summary,'physicalContacts':contacts,'travel':travel,'errors':errors,'failedResponses':failed}
         (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf8')
-        print(json.dumps({'passed':True,'factions':len(summary['fleets']),'additionalHullTypes':35,'population':1200,'medical':100,'physicalContacts':len(contacts),'travel':travel}))
+        print(json.dumps({'passed':True,'factions':len(summary['fleets']),'additionalHullTypes':35,'population':840,'medical':70,'physicalContacts':len(contacts),'travel':travel}))
         browser.close()
 finally:
     server.shutdown()

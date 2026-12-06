@@ -25,7 +25,7 @@ try:
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         if not SEED.exists():
-            page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+            page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
             seed=page.evaluate('''()=>{const s=JSON.parse(JSON.stringify(nativeNpcDev.getState()));Object.assign(s,{devMode:false,system:1,localBody:3,x:2000,y:2000,angle:0,antimatter:1000,latinum:10000,landed:false,localCruise:null,arrivalApproach:null});nativeShipMotion.stop(s);nativeManualFlight.initializeRegion(s);return JSON.stringify(s);}''');SEED.write_text(seed,encoding='utf8')
         seed=SEED.read_text(encoding='utf8')
         page.evaluate('''seed=>{

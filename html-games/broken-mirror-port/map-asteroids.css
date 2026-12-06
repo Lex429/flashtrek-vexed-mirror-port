@@ -1,0 +1,58 @@
+/* A category rail and compact filters overlay the chart without resizing it. */
+#galaxy-map .map-body{min-height:0;min-width:0;position:relative;overflow:hidden}
+#galaxy-map .map-body>.map-viewport{position:absolute;inset:0;min-width:0;min-height:0}
+#galaxy-map .map-asteroids{position:absolute;inset:0;z-index:4;pointer-events:none}
+#galaxy-map .map-layer-rail,#galaxy-map .map-layer-panel{pointer-events:auto;background:#14191eef;border:1px solid #59636b70;border-radius:3px;box-shadow:0 3px 12px #0005}
+#galaxy-map .map-layer-rail{position:absolute;top:12px;left:12px;width:40px;display:flex;flex-direction:column;gap:3px;padding:3px}
+#galaxy-map .map-category-toggle{display:grid;place-items:center;width:32px;min-height:34px;padding:6px;border:0;border-radius:1px;background:transparent;color:#d2dce1}
+#galaxy-map .map-category-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#galaxy-map .map-category-toggle[aria-pressed="true"]{background:#91d4c81c;box-shadow:inset 2px 0 #9be4d0;color:#c5f1e1}
+#galaxy-map .map-layer-panel{position:absolute;left:60px;top:12px;width:174px;max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#424d52 #14191e}
+#galaxy-map .map-layer-panel-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#191f24;border-bottom:1px solid #58646e50}
+#galaxy-map .map-layer-panel-head h3{margin:0;font-size:12px;font-weight:600}
+#galaxy-map .map-layer-panel-head [data-survey-close]{width:24px;min-height:24px;padding:0;border:0;background:transparent;color:#b7c7cd;font-size:18px;font-weight:400;line-height:1}
+#galaxy-map .map-layer-panel-body{padding:10px}
+#galaxy-map .map-body>.map-viewport>.map-scale{left:62px}
+#galaxy-map .map-body>.map-viewport>.map-focus-caption{left:62px}
+#galaxy-map [hidden]{display:none!important}
+#galaxy-map .map-survey-scan>button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:32px;padding:7px 8px;font-size:11px;background:#a0d9c9;color:#10241e;border-color:#a0d9c9;border-radius:2px}
+#galaxy-map .map-survey-scan>button:hover{background:#bcebdc;border-color:#bcebdc}
+#galaxy-map .map-survey-scan>button>span{font-size:23px;line-height:12px}
+#galaxy-map .map-survey-range{font-size:9px;color:#99a4a9;margin:7px 0 13px;line-height:1.5;font-variant-numeric:tabular-nums}
+#galaxy-map .map-mineral-filters{border:0;padding:0;margin:0;min-width:0}
+#galaxy-map .map-mineral-filters legend{font-size:10px;font-weight:650;color:#d2d8d9;padding:0;margin-bottom:5px}
+#galaxy-map .map-mineral-filter{position:relative;display:flex;align-items:center;gap:7px;padding:6px 2px;min-height:28px;border-radius:2px;cursor:pointer;font-size:11px;color:#c6cdcf}
+#galaxy-map .map-mineral-filter:hover{background:#1b2225}
+#galaxy-map .map-mineral-filter input{position:absolute;left:2px;width:14px;height:14px;opacity:0;margin:0;cursor:pointer}
+#galaxy-map .map-mineral-check{width:13px;height:13px;border:1px solid #586369;border-radius:2px;flex-shrink:0}
+#galaxy-map .map-mineral-filter input:checked+.map-mineral-check{background:var(--mineral-color);border-color:var(--mineral-color);box-shadow:inset 0 0 0 3px #131b1b}
+#galaxy-map .map-mineral-filter input:focus-visible+.map-mineral-check{outline:2px solid #d8fff3;outline-offset:3px}
+#galaxy-map .map-mineral-filter small{margin-left:auto;font-size:10px;font-variant-numeric:tabular-nums;color:#8f9d9e}
+#galaxy-map .map-survey-knowledge{margin:8px 0 11px;font-size:9px;line-height:1.5;color:#829393}
+#galaxy-map .map-survey-status{margin:8px 0;font-size:9px;line-height:1.5;color:#92a19f}
+#galaxy-map .map-survey-radius{fill:#94dec603;stroke:#94dec63b;stroke-dasharray:5 7;stroke-width:1;pointer-events:none}
+#galaxy-map .map-survey-rock{cursor:pointer;outline:none}
+#galaxy-map .map-survey-hit{fill:transparent}
+#galaxy-map .map-survey-silhouette{pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
+#galaxy-map .map-survey-glyph{fill:#29343b;stroke:var(--mineral-color);stroke-width:1.3}
+#galaxy-map .map-survey-facet{fill:none;stroke:var(--mineral-color);stroke-opacity:.5;stroke-width:.8}
+#galaxy-map .map-survey-crater{fill:#101a20;stroke:var(--mineral-color);stroke-opacity:.6;stroke-width:.65}
+#galaxy-map .map-survey-rock:hover .map-survey-glyph,#galaxy-map .map-survey-rock:focus-visible .map-survey-glyph,#galaxy-map .map-survey-rock.selected .map-survey-glyph{fill:#415951;stroke:#e6fff7;stroke-width:1.6}
+#galaxy-map .map-survey-selected{fill:none;stroke:#b1efdb;stroke-width:1;stroke-dasharray:2 2;pointer-events:none}
+#galaxy-map .map-survey-cluster{cursor:pointer;outline:none}
+#galaxy-map .map-survey-cluster-badge{fill:#192b25;stroke:#679985;stroke-width:1}
+#galaxy-map .map-survey-cluster-leader{fill:none;stroke:#67998580;stroke-width:1;pointer-events:none}
+#galaxy-map .map-survey-cluster text{fill:#c9e9db;font:600 10px system-ui}
+#galaxy-map .map-survey-route{fill:none;stroke:#a8e1c7;stroke-opacity:.6;stroke-width:1;stroke-dasharray:3 5;pointer-events:none}
+#galaxy-map .survey-complete{animation:survey-confirm .65s ease-out}
+@keyframes survey-confirm{0%{box-shadow:0 0 0 0 #a0d9c980}100%{box-shadow:0 0 0 8px #a0d9c900}}
+@media(max-width:600px){
+ #galaxy-map .map-layer-rail{left:8px;top:8px}
+ #galaxy-map .map-layer-panel{left:56px;top:8px;max-height:calc(100% - 16px)}
+}
+@media(prefers-reduced-motion:reduce){#galaxy-map .survey-complete{animation:none}}
+#galaxy-map .map-survey-cluster:hover .map-survey-cluster-badge,#galaxy-map .map-survey-cluster:focus-visible .map-survey-cluster-badge,#galaxy-map .map-survey-cluster.selected .map-survey-cluster-badge{fill:#345a4e;stroke:#c4f9e4;stroke-width:1.6}
+#galaxy-map[data-point-destination="true"] .map-destination-heading{flex-wrap:nowrap}
+#galaxy-map[data-point-destination="true"] .map-destination-heading h3{min-width:0}
+#galaxy-map[data-point-destination="true"] .map-welcome{flex-shrink:0}
+#galaxy-map[data-point-destination="true"] .map-system-facts dd{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

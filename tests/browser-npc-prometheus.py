@@ -20,7 +20,7 @@ try:
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('()=>{const frame=nativeSimulationFrame;window.nativeSimulationFrame={...frame,run(){}};}')
   page.locator('[data-menu="dev"]').click()
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200&&!nativeMenuTransition.snapshot().active',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&!nativeMenuTransition.snapshot().active',timeout=120000)
   page.evaluate("""async()=>{
    const s=nativeNpcDev.getState();window.__npcMvam=s;
    Object.assign(s,{devMode:false,system:2,x:3500,y:-3500,previousX:3500,previousY:-3500,angle:-Math.PI/2,vx:0,vy:0,speed:0,landed:false,localCruise:null,arrivalApproach:null,pendingTransit:null,shipyardDock:null});
@@ -64,7 +64,7 @@ try:
    page.evaluate('__npcStep(500)')
   report['recall']=page.evaluate("""()=>{const e=__npcCarrier;if(e.prometheus.mode!=='joined')throw Error('Saved NPC group did not rejoin '+JSON.stringify(e.prometheus));return {mode:e.prometheus.mode,lost:e.prometheus.lost,population:__npcMvam.civilianTraffic.ships.length};}""")
 
-  assert report['combat']['population']==1200 and report['recall']['population']==1200
+  assert report['combat']['population']==840 and report['recall']['population']==840
   assert not report['errors'],report['errors']
   report['passed']=True;print(json.dumps(report),flush=True);browser.close()
 finally:

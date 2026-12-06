@@ -72,7 +72,7 @@
     const population=window.nativeCivilianPopulation,medicalVersion=population?2:1;
     if((r.medicalFleetVersion||0)<medicalVersion&&s.civilianTraffic?.ships){
       r.medicalFleetVersion=medicalVersion;
-      let id=Math.max(-1,...s.civilianTraffic.ships.map(e=>e.id))+1;
+      let id=population?.nextId?.(s)??Math.max(-1,...s.civilianTraffic.ships.map(e=>e.id))+1;
       const existing=s.civilianTraffic.ships.filter(medical),homes=population?[]:[1,4,14];
       if(population){
         let remaining=Math.max(0,population.medicalTotal-existing.length);
@@ -144,8 +144,7 @@
   function callFor(s,r){return s.shipRepairs.calls.find(c=>['queued','claimed','servicing'].includes(c.status)&&key(c.target)===key(r));}
   function distress(s,r,{playerRequested=false,notify=true}={}){
     const existing=callFor(s,r);if(existing)return existing;
-    const p=pose(s,r);if(!p)return null;
-    const c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
+    const p=pose(s,r),c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
     if(playerRequested)c.playerRequested=true;
     s.shipRepairs.calls.push(c);if(notify)announce(s,r,`Distress signal: disabled, ${status(s,resolve(s,r),r.category).reason||'repair assistance needed'}. Requesting medical assistance.`);
     return c;
@@ -195,7 +194,7 @@
         if(!alive(e)||e.phase==='disabled'||e.task?.kind!=='medical'||e.task?.status!=='active'){c.claim=null;c.status='queued';}
         else continue;
       }
-      const candidates=[...runtimes.get(s).medical.values()].map(item=>item.entity).filter(e=>alive(e)&&e.phase!=='disabled'&&!e.journey&&!e.disputeId&&!e.retaliationId&&!e.scriptedDemo&&e.task?.kind!=='medical'&&qty(e.repairDeuranium)>EPS&&bay(s,e,'civilian').slots.some(d=>d.phase==='stowed'&&d.hull>0));
+      const candidates=[...runtimes.get(s).medical.values()].map(item=>item.entity).filter(e=>alive(e)&&(c.system!==1||!window.nativeSolTraffic||window.nativeSolTraffic.allows(e.shipType))&&e.phase!=='disabled'&&!e.journey&&!e.disputeId&&!e.retaliationId&&!e.scriptedDemo&&e.task?.kind!=='medical'&&qty(e.repairDeuranium)>EPS&&bay(s,e,'civilian').slots.some(d=>d.phase==='stowed'&&d.hull>0));
       candidates.sort((a,b)=>{
         const distance=e=>{const p=window.nativeNpcLives.galaxyPosition(s,e),anchor=window.nativeManualFlight.anchor(c.system);return Math.hypot(p.x-anchor.x-c.x,p.y-anchor.y-c.y);};
         return distance(a)-distance(b)||a.id-b.id;
@@ -729,11 +728,7 @@
     const pending=new Map([...rt.tugs,...rt.disabled,...rt.dead]);
     if(repairMode(s)==='auto')pending.set('player:player',{category:'player',entity:s});
     for(const {category,entity:e} of pending.values()){
-      const reference=ref(category,e);
-      // Delayed work from an old roster must not operate on a removed crew or
-      // transfer its distress signal to a replacement with the same saved id.
-      if(resolve(s,reference)!==e){rt.dirty=true;continue;}
-      const b=bay(s,e,category);
+      const reference=ref(category,e),b=bay(s,e,category);
       if(!alive(e)){
         destroyed(s,e,category);
         continue;

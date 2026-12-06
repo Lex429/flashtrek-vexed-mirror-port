@@ -1,7 +1,7 @@
 /* Saved port occupancy. No artwork, job selection, cargo or payment mutations. */
 (() => {
   'use strict';
-  const BERTHS=4,QUEUE=12,GAP=40;
+  const BERTHS=4,QUEUE=12,GAP=40,HOLDING_LAYOUT=2,GOLDEN_ANGLE=Math.PI*(3-Math.sqrt(5));
   const limits=system=>window.nativeCivilianPopulation?.dockLimits(system)||{berths:BERTHS,queue:QUEUE};
   const coords={1:[-4100,1100],2:[-2300,-1500],3:[0,0],4:[1400,-250],5:[4800,1800],7:[11800,2700],8:[15300,-2700],9:[19000,3300],10:[23200,-4400]};
   const sizes={1:62,2:105,3:128,4:48,5:85,7:165,8:155,9:112,10:110};
@@ -147,14 +147,23 @@
     }
     points.push(...context.points);return points;
   }
+  function holdingSeed(system,port,id){
+    // Stable per-crew placement, independent of gameplay randomness.
+    let seed=2166136261;
+    for(const character of `${system}:${port}:${id}`)seed=Math.imul(seed^character.charCodeAt(0),16777619);
+    seed=Math.imul(seed^(seed>>>16),0x7feb352d);seed=Math.imul(seed^(seed>>>15),0x846ca68b);
+    return (seed^(seed>>>16))>>>0;
+  }
   function position(state,system,port,r,kind,id,relocation=false){
     if(!relocation&&window.nativeSimulationFrame?.take&&!window.nativeSimulationFrame.take(state,'dockAllocations',16))return null;
-    const c=center(system,port),spacing=2*r+GAP,context=allocationContext(state,system,id);
-    // A finite search, only when an owner needs a new space (never per frame).
+    const c=center(system,port),spacing=2*r+GAP,context=allocationContext(state,system,id),holding=kind!=='berth',seed=holdingSeed(system,port,id);
+    // Keep working berths on their existing approaches. Waiting ships use
+    // staggered angles/radii instead of identical planet-centered spokes.
+    // Search only when an owner needs a new space, never per frame.
     for(let i=0;i<4096;i++){
-      const ring=Math.floor(i/12),angle=(i%12)*Math.PI/6;
-      const distance=(kind==='berth'?420:800)+r+ring*spacing;
-      const p={x:c.x+Math.cos(angle)*distance,y:c.y+Math.sin(angle)*distance,radius:r};
+      const ring=Math.floor(i/12),angle=holding?seed/4294967296*Math.PI*2+i*GOLDEN_ANGLE:(i%12)*Math.PI/6;
+      const distance=(holding?800:420)+r+ring*spacing+(holding?(seed&65535)/65536*spacing*.75:0);
+      const p={x:c.x+Math.cos(angle)*distance,y:c.y+Math.sin(angle)*distance,radius:r,...(holding?{layoutVersion:HOLDING_LAYOUT}:{})};
       const clear=occupied(state,system,id,p,r,context).every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=r+q.radius+GAP);
       const outsideBodies=system!==1||Object.keys(coords).every(key=>{const b=center(1,Number(key));return Math.hypot(p.x-b.x,p.y-b.y)>r+(sizes[key]||128)/2+100;});
       if(clear&&outsideBodies&&clearRocks(state,system,p,r))return p;
@@ -174,14 +183,14 @@
       const slot=Array.from({length:capacity.berths},(_,i)=>i).find(i=>!taken.has(i));
       d.ships[id]={...p,owner:id,system,port,kind:'berth',slot,ticket:['queue','overflow'].includes(current?.kind)?current.ticket:++d.sequence};return d.ships[id];
     }
-    if(current?.kind==='queue')return current;
-    const p=current||position(state,system,port,radius(ship),'holding',id);if(!p)return null;
-    const kind=queue.length<capacity.queue?'queue':'overflow';
+    if(current?.kind==='queue'&&current.layoutVersion===HOLDING_LAYOUT)return current;
+    const p=current?.layoutVersion===HOLDING_LAYOUT?current:position(state,system,port,radius(ship),'holding',id);if(!p)return null;
+    const kind=current?.kind==='queue'||queue.length<capacity.queue?'queue':'overflow';
     d.ships[id]={...p,owner:id,system,port,kind,ticket:['queue','overflow'].includes(current?.kind)?current.ticket:++d.sequence};return d.ships[id];
   }
   function park(state,ship,system,port){
     runtime(state);const d=data(state),id=owner(ship),old=d.ships[id];
-    if(old?.kind==='parked'&&old.system===system&&old.port===port)return old;
+    if(old?.kind==='parked'&&old.system===system&&old.port===port&&old.layoutVersion===HOLDING_LAYOUT)return old;
     const p=position(state,system,port,radius(ship),'holding',id);if(!p)return null;
     // Keep the vacated berth exclusive until the ship reaches its holding point.
     const clearing=old?.kind==='berth'?{x:old.x,y:old.y,radius:old.radius,slot:old.slot}:old?.clearing;
@@ -214,5 +223,5 @@
     const rows=unwrap(d.ships)||{},ships=Object.fromEntries(Object.keys(rows).map(id=>{const row=unwrap(rows[id]);return [id,row&&typeof row==='object'?{...row,...(row.clearing?{clearing:{...unwrap(row.clearing)}}:{})}:row];}));
     return {...d,ships};
   }
-  window.nativePortDocking={request,release,park,parked,relocate,inspect,reconcile,invalidate,saveData,saveValue:unwrap,metrics:state=>({...runtime(state).stats}),center,tugPoint,berthLimit:BERTHS,queueLimit:QUEUE};
+  window.nativePortDocking={request,release,park,parked,relocate,inspect,reconcile,invalidate,saveData,saveValue:unwrap,metrics:state=>({...runtime(state).stats}),center,tugPoint,berthLimit:BERTHS,queueLimit:QUEUE,holdingLayoutVersion:HOLDING_LAYOUT};
 })();

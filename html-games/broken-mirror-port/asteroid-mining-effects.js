@@ -69,6 +69,7 @@
     return{pass,raw,ease,point:data.cut(pass,data.cuts.x0+(data.cuts.x1-data.cuts.x0)*progress)};
   }
   function appearance(m,now){
+    now=m.born+(now-m.born)*(window.nativeAsteroidCombat?.miningRate?.(m.tool)||1);
     const age=now-m.born,rock=m.rock;
     const damage=rock.oreType==='deuranium'?Math.max(Number(m.state?.asteroidDamage?.[rock.slotId])||0,rock.maxHull*.75*clamp(age/6000,0,1)):0;
     const im=window.nativeSolAsteroids.image(damage?window.nativeSolAsteroids.frame(rock,damage):rock.file);
@@ -88,12 +89,13 @@
     return {age,rock,im,effect,data,parts,unit,preview,size,heatAge,pressure,shieldScale,gather,scale,drain,rockFade};
   }
   function draw(ctx,m,{x,y,source,zoom,now,w=Infinity,h=Infinity}){
-    const age=now-m.born,rock=m.rock;
+    const age=(now-m.born)*(window.nativeAsteroidCombat?.miningRate?.(m.tool)||1),rock=m.rock;
     // Cut-piece motion here is presentation only. The mining/ore/physical
     // debris owners continue offscreen; invisible artwork need not be fetched.
     const visible=window.nativeEffectVisibility?.mining(x,y,source,rock.size,{w,h})??true;
     if(!visible)return;
     const a=appearance(m,now);if(!a)return;
+    now=m.born+age;
     const {im,effect,data,parts,unit,preview,size,heatAge,pressure,shieldScale,gather,scale,drain,rockFade}=a;
     for(let i=0;i<4;i++){
       const p=parts[i],offsetX=p.x*gather,offsetY=p.y*gather;
@@ -121,7 +123,7 @@
       const trailPass=(pass,length)=>{tg.beginPath();for(let i=0;i<=28*length;i++){const f=pass%2?1-i/28:i/28,q=data.cut(pass,data.cuts.x0+(data.cuts.x1-data.cuts.x0)*f);if(i)tg.lineTo((q.x+.5)*data.w,(q.y+.5)*data.h);else tg.moveTo((q.x+.5)*data.w,(q.y+.5)*data.h);}tg.strokeStyle='#ff9b42';tg.shadowColor='#ff681c';tg.shadowBlur=8*pixelScale;tg.lineWidth=4*pixelScale;tg.stroke();tg.strokeStyle='#fff2b0';tg.lineWidth=1*pixelScale;tg.stroke();};
       for(let pass=0;pass<s.pass;pass++)trailPass(pass,1);trailPass(s.pass,s.ease);tg.globalCompositeOperation='destination-in';tg.shadowBlur=0;tg.drawImage(im,0,0,data.w,data.h);
       ctx.save();ctx.translate(x,y);ctx.rotate(rock.angle);ctx.globalCompositeOperation='lighter';ctx.drawImage(trail,-size/2,-size/2,size,size);ctx.restore();
-      if(s.raw>0&&s.raw<1){const power=Math.sin(Math.PI*s.raw),beamUnit=Math.max(.8,unit);ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=power;ctx.lineCap='round';ctx.shadowColor='#36c9ff';ctx.shadowBlur=(8+8*power)*beamUnit;ctx.strokeStyle='rgba(51,184,255,.48)';ctx.lineWidth=(3.5+1.2*power)*beamUnit;ctx.beginPath();ctx.moveTo(source.x,source.y);ctx.lineTo(tipX,tipY);ctx.stroke();ctx.shadowBlur=(4+4*power)*beamUnit;ctx.strokeStyle='#d8faff';ctx.lineWidth=(1+.6*power)*beamUnit;ctx.stroke();ctx.fillStyle='#fff8dc';ctx.beginPath();ctx.arc(tipX,tipY,(2.5+power)*beamUnit,0,Math.PI*2);ctx.fill();ctx.restore();
+      if(s.raw>0&&s.raw<1){const power=Math.sin(Math.PI*s.raw),beamUnit=Math.max(.8,unit);ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=power;ctx.lineCap='round';ctx.shadowColor=m.tool?.beamColor||'#36c9ff';ctx.shadowBlur=(8+8*power)*beamUnit;ctx.strokeStyle=(m.tool?.beamColor||'#36c9ff')+'7a';ctx.lineWidth=(3.5+1.2*power)*beamUnit;ctx.beginPath();ctx.moveTo(source.x,source.y);ctx.lineTo(tipX,tipY);ctx.stroke();ctx.shadowBlur=(4+4*power)*beamUnit;ctx.strokeStyle=m.tool?.coreColor||'#d8faff';ctx.lineWidth=(1+.6*power)*beamUnit;ctx.stroke();ctx.fillStyle='#fff8dc';ctx.beginPath();ctx.arc(tipX,tipY,(2.5+power)*beamUnit,0,Math.PI*2);ctx.fill();ctx.restore();
         for(let j=0;j<3;j++){const a=now*.017+j*2.4,d=(3+j*2)*beamUnit;ctx.save();ctx.fillStyle=j?'#ffb35b':'#fff8ce';ctx.fillRect(tipX+Math.cos(a)*d,tipY+Math.sin(a)*d,1.4*beamUnit,1.4*beamUnit);ctx.restore();}
       }
     }

@@ -4,20 +4,29 @@ The active game and economic startup worker load `civilian-population.js`.
 It supplies targets to the existing traffic, repair, docking and economic owners;
 there is no additional fleet or separate movement/combat/lighting system.
 
-The current 69 eligible inhabited systems receive 1,200 civilian ships, including
-100 Olympic medical ships. Nine large hubs receive 50 ships each, 27 medium
-settlements receive 18 each, and 33 small settlements receive eight each. Medical
-coverage is included: Sol has eight ships, the other large hubs four each, and
-every remaining inhabited settlement one. Sol's nine company freight tugs remain
-a separate existing fleet. Empty and permanently excluded systems gain no bases.
-Sol's medical crews are spread across its existing ports, including Earth.
+The current 69 eligible inhabited systems share 840 NPC ships, including
+70 Olympic medical ships. This is a 30% reduction from the previous 1,200/100
+targets. Population weights still favor large hubs over medium and small
+settlements. Medical allocation reserves one crew per inhabited base. Sol has a
+fixed allocation of six ordinary residents, including one Olympic medical ship;
+the remaining population is distributed across the other inhabited systems.
+Sol's nine company freight tugs remain a separate existing fleet. Empty and
+permanently excluded systems gain no bases. See [Sol traffic](sol-traffic.md)
+for the common shipyard roster and migration of old crowded saves.
+Fresh interstellar casualty layouts scale with the smaller fleet (67 corridor
+sites and 112 Badlands sites); existing saved encounters retain their records.
 
 If the saved population eligibility differs, proportional integer allocation
 redistributes the same targets over eligible bases. Expansion preserves every
 existing ship, identity, owned item, balance, cargo, contract, journey and deadline.
-Each versioned migration adds only the shortfall; it never deletes excess crews
-or replaces destroyed ones. A large pre-existing/custom fleet can therefore exceed
-the normal fresh-game target. Repeated initialization/reload grants nothing again.
+The version-2 reduction moves excess unowned NPC crews into
+`civilianTraffic.retiredShips`. The life owner cancels their old agreements and
+releases reservations once, retaining their identities, money, cargo, supplies
+and equipment. Retired records do not enter simulation, targeting, rendering or
+radar. Player-owned ships and ongoing rescue partners are preserved; protected
+crews are rechecked after five simulation seconds if a reduction is still pending.
+`nextShipId` prevents construction or future population changes from reusing a
+retired identity. Repeated initialization/reload grants nothing again.
 
 New normal crews receive 1,200–2,000 credits, recorded once in
 `civilianTraffic.population.ledger.initialCapital`. New medical crews receive

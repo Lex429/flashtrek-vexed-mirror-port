@@ -53,8 +53,8 @@
   }
   const keyKind=key=>key?.startsWith('equipment:')?'equipment':key?.startsWith('freight:')||key?.startsWith('contract:')?'freight':'supplies';
   const item=(name,value,unit='',kind='supply',customIcon)=>{
-    const resource=String(name).toLowerCase(),icon=customIcon||(kind==='mineral'?window.nativeOutfittingView.minerals[resource]?.icon:null)||itemIcons[resource]||`assets/ui/${kind==='mineral'?'mineral':'freight'}.svg`;
-    return window.nativeOutfittingView.inventoryStack(kind==='mineral'?window.nativeOutfittingView.minerals[resource]?.name||name:name,value,{art:`<img src="${icon}" alt="">`,unit});
+    const resource=String(name).toLowerCase(),icon=customIcon||(kind==='mineral'?window.nativeOutfittingView.minerals[resource]?.icon||window.nativeRegionalMinerals?.ores[resource]?.icon:null)||itemIcons[resource]||`assets/ui/${kind==='mineral'?'mineral':'freight'}.svg`;
+    return window.nativeOutfittingView.inventoryStack(kind==='mineral'?window.nativeOutfittingView.minerals[resource]?.name||window.nativeRegionalMinerals?.ores[resource]?.name||name:name,value,{art:`<img src="${icon}" alt="">`,unit});
   };
   const locationFor=node=>window.nativeEquipmentPanel.location(node);
   function findLocation(at){return at?.type==='cell'?root.querySelector(`[data-inventory-cell="${at.index}"]`):root.querySelector(`[data-equipment-place="slot"][data-equipment-kind="${at?.category}"][data-equipment-index="${at?.index}"]`);}
@@ -90,7 +90,14 @@
     feedback(result?.ok?(to.type==='slot'?'equip':'unequip'):'reject',from,to,origin);
   }
   function inspector(state,ship,eq,tiles){
-    const detail=window.nativeEquipmentPanel.inspect(state,ship,eq,{selection:equipmentSelection,fitIndex,note:equipmentNote,tiles});fitIndex=detail.fitIndex;return detail.html;
+    const detail=window.nativeEquipmentPanel.inspect(state,ship,eq,{selection:equipmentSelection,fitIndex,note:equipmentNote,tiles});fitIndex=detail.fitIndex;
+    if(!equipmentSelection||equipmentSelection.type!=='cell')return detail.html;
+    const quote=window.nativeCargoContainers.quote(bridge.getState(),equipmentSelection.key);
+    const help=quote.ok?'Leave in a sealed storage container beside your ship. Recover within 350 units.':quote.error;
+    const button=`<button type="button" data-transport-out data-focus-key="transport-out" title="${safe(help)}" ${quote.ok?'':'disabled'}>Transport Out</button>`;
+    if(equipmentSelection.key.startsWith('equipment:'))return detail.html.replace('<button type="button" data-equipment-action="cancel">Cancel</button>',button+'<button type="button" data-equipment-action="cancel">Cancel</button>');
+    const controls=`<div class="inventory-transport-controls" aria-label="Cargo transporter">${quote.ok?`<label>Quantity<input type="number" data-transport-quantity data-focus-key="transport-quantity" aria-label="Quantity to transport out" min="0" max="${quote.amount}" step="any" value="${quote.amount}"></label><button type="button" data-transport-all>All</button>`:''}${button}<button type="button" data-equipment-action="cancel">Cancel</button><p>${safe(help)}</p></div>`;
+    return detail.html.replace('<button type="button" data-equipment-action="cancel">Cancel selection</button>',controls);
   }
   function preview(state,ship){window.nativeOutfittingView.preview(root,state,ship);}
   function collectableSlot({record,number,clueId,clueAvailable}){
@@ -190,6 +197,7 @@
           ${bayView.html}
           ${window.nativeOutfittingView.rig(subject,ship,eq,{renderSlot:slot,bayWindow:{page:bayPage,rows:bayRows},hullSystems})}
           <div class="inventory-drone-controls"><div class="inventory-repair-mode" role="group" aria-label="Repair drone mode">${['manual','auto'].map(mode=>`<button type="button" data-repair-mode="${mode}" data-focus-key="repair-mode-${mode}" aria-pressed="${repairMode===mode}">${mode==='manual'?'Manual':'Auto'}</button>`).join('')}</div><button type="button" data-deploy-repair-drones data-focus-key="deploy-drones" aria-describedby="inventory-deploy-status" ${repairMode==='manual'?'':'hidden'} ${deployment.ok?'':'disabled'}>Deploy Repair Drones</button><button type="button" data-request-distress data-focus-key="request-distress" aria-label="${safe(distress.label||'Distress Call')}: ${safe(distress.message)}" ${distress.ok||distress.pending?'':'hidden'} ${distress.ok?'':'disabled'}>${safe(distress.label||'Distress Call')}</button><span id="inventory-deploy-status">${safe(distress.pending?distress.message:deployment.error||(repairMode==='auto'?'Auto repair ready':`${deployment.available} DOT${deployment.available===1?'':'s'} ready`)+' · Uses deuranium')}</span></div>
+          ${window.nativeMiningTransport?.controls(state)||''}
           <div class="inventory-vitals"><div class="inventory-hull"><span>HULL</span><strong>${fmt(subject.hull)} / ${fmt(hullMax)}</strong><div class="inventory-meter"><i style="--fill:${hullMax?Math.max(0,Math.min(100,qty(subject.hull)/hullMax*100)):0}%"></i></div></div><div class="inventory-shield"><span>SHIELDS</span><strong>${fmt(subject.shields)} / ${fmt(shieldMax)}</strong><div class="inventory-meter"><i style="--fill:${shieldMax?Math.max(0,Math.min(100,qty(subject.shields)/shieldMax*100)):0}%"></i></div></div></div>
           ${equipmentNote?`<p class="inventory-hint" role="status">${safe(equipmentNote)}</p>`:''}
 
@@ -229,6 +237,13 @@
     root.querySelectorAll('[data-collectable-clue]').forEach(button=>button.onclick=()=>window.nativeCollectablesView?.showClue(button.dataset.collectableClue));
     root.querySelectorAll('.inventory-collectable-art img').forEach(image=>image.onerror=()=>{image.onerror=null;image.src='assets/ui/collectables.svg';});
     root.querySelector('[data-fit-slot]')?.addEventListener('change',event=>{fitIndex=Number(event.target.value);render();});
+    root.querySelector('[data-transport-all]')?.addEventListener('click',()=>{const input=root.querySelector('[data-transport-quantity]');input.value=input.max;});
+    root.querySelector('[data-transport-out]')?.addEventListener('click',()=>{
+      const input=root.querySelector('[data-transport-quantity]'),result=bridge.dropCargo?.(equipmentSelection?.key,input?Number(input.value):1);
+      equipmentNote=result?.message||result?.error||'Cargo transport unavailable.';
+      if(result?.ok)equipmentSelection=null;render();
+      if(result?.ok)root.querySelector('.inventory-close')?.focus({preventScroll:true});
+    });
     root.querySelector('[data-hull-system]').onclick=()=>{equipmentSelection=hullSelected?null:{type:'hull',key:'hull:thrusters'};equipmentNote='';render();};
     root.querySelectorAll('[data-equipment-action]').forEach(button=>button.onclick=()=>{
       if(button.dataset.equipmentAction==='cancel'){equipmentSelection=null;equipmentNote='';render();return;}
@@ -236,6 +251,7 @@
       if(button.dataset.equipmentAction==='equip')transfer(equipmentSelection,{type:'slot',category:equipmentSelection.category,index:fitIndex});
       else{let index=0;while(layout.cells[index])index++;transfer(equipmentSelection,{type:'cell',index});}
     });
+    root.querySelectorAll('[data-mining-transport]').forEach(button=>button.onclick=()=>{const result=bridge.setMiningTransport?.(button.dataset.miningTransport==='on');equipmentNote=result?.ok?'':result?.error||'Unable to change Mining Transport.';render();});
     root.querySelectorAll('[data-repair-mode]').forEach(button=>button.onclick=()=>{const result=bridge.setRepairMode?.(button.dataset.repairMode);equipmentNote=result?.ok?(result.saved===false?'Repair mode changed, but saving failed. Use Save to try again.':''):result?.error||'Unable to change repair mode.';render();});
     root.querySelector('[data-deploy-repair-drones]').onclick=()=>{const result=bridge.deployRepairDrones?.();if(result?.ok&&result.saved!==false){close();document.getElementById('space')?.focus({preventScroll:true});return;}equipmentNote=result?.saved===false?'Drones deployed, but saving failed. Use Save to try again.':result?.error||'Unable to deploy repair drones.';render();};
     root.querySelector('[data-request-distress]').onclick=()=>{const result=bridge.requestDistressCall?.();if(result?.ok){close();document.getElementById('space')?.focus({preventScroll:true});return;}equipmentNote=result?.error||'Unable to send distress call.';render();};
@@ -298,7 +314,7 @@
   };
   root.addEventListener('pointerup',event=>endTouch(event));root.addEventListener('pointercancel',event=>endTouch(event,true));
   root.addEventListener('wheel',event=>{event.preventDefault();},{passive:false});
-  root.addEventListener('keydown',event=>{if(event.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),select:not(:disabled)')].filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.target.matches('input,textarea,select')&&!['Escape','Tab'].includes(event.key))event.stopPropagation();});
+  root.addEventListener('keydown',event=>{if(event.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')].filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.target.matches('input,textarea,select')&&!['Escape','Tab'].includes(event.key))event.stopPropagation();});
   function open(options={}){if(!bridge?.getState?.()||!root.hidden)return;previousFocus=document.activeElement;equipmentSelection=null;equipmentNote='';inventoryPage=0;inventoryPageFloor=1;bayPage=0;deliveryPage=0;collectablePage=0;fleetShipId=null;rightPage=['fleet','collectables','deliveries'].includes(options?.page)?options.page:'inventory';view=rightPage==='inventory'?'loadout':'cargo';deliveryNote='';fleetNote='';filter='all';if(window.nativePrometheusLoadouts?.supported(bridge.getState())){window.nativePrometheusLoadouts.initialize(bridge.getState());prometheusTab=window.nativePrometheusLoadouts.currentKey(bridge.getState());}root.hidden=false;dispatchEvent(new CustomEvent('native-inventorychange',{detail:{active:true,at:performance.now()}}));render();root.querySelector('.inventory-close')?.focus({preventScroll:true});}
   function close(){if(root.hidden)return;window.nativeFleetInventoryView?.stop(root);fleetShipId=null;delete root.dataset.fleetInventory;root.hidden=true;dispatchEvent(new CustomEvent('native-inventorychange',{detail:{active:false,at:performance.now()}}));window.nativeOutfittingView.stopPreview(root);if(touchDrag)clearTimeout(touchDrag.timer);touchDrag=null;root.innerHTML='';equipmentSelection=null;previousFocus?.focus?.({preventScroll:true});}
   addEventListener('resize',()=>{if(!root.hidden)render();});

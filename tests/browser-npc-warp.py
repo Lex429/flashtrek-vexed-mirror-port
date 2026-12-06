@@ -13,7 +13,7 @@ try:
         page.add_init_script("""(()=>{const raf=requestAnimationFrame;window.requestAnimationFrame=fn=>{if(fn.name==='draw')window.__npcDraw=fn;return raf(t=>{if(fn.name==='draw'){if(window.__freezeNpcDraw)return;window.__npcStamp=t;}fn(t);});};})()""")
         page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-        page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+        page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
         setup=page.evaluate('''async()=>{
           window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();window.__freezeNpcDraw=true;
           const s=nativeNpcDev.getState(),ships=s.civilianTraffic.ships,types=[58,...new Set(ships.map(e=>e.shipType).filter(t=>t!==58))].slice(0,4),selected=new Set();window.__npcActors=types.map(type=>{const a=ships.find(e=>e.shipType===type&&!selected.has(e.id));if(!a)throw Error('Missing real fleet class '+type);selected.add(a.id);return a;});
@@ -44,7 +44,7 @@ try:
         paused=page.evaluate('''()=>{nativePause.open();const before=JSON.stringify(nativeNpcDev.getState());__npcBodies.length=__npcLights.length=0;__npcDraw(__npcStamp);if(JSON.stringify(nativeNpcDev.getState())!==before)throw Error('Paused painting mutated the fleet');return __npcLights;}''');assert paused==flash['flashes'],(paused,flash)
         page.locator('#pause-menu [data-resume]').click()
         later=page.evaluate('__npcFrame(1200)');assert not later['bodies'] and not later['flashes'],later
-        assert page.evaluate('nativeNpcDev.getState().civilianTraffic.ships.length')==setup['population']==1200
+        assert page.evaluate('nativeNpcDev.getState().civilianTraffic.ships.length')==setup['population']==840
         recovery=page.evaluate('''()=>{
           const s=nativeNpcDev.getState(),a=__npcActors[3],legs=a.legs;
           nativeNpcLives.interrupt(s,a,'Timed legacy travel regression');nativePortDocking.release(s,a);nativeShipMotion.stop(a);

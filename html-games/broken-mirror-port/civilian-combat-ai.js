@@ -58,6 +58,7 @@
     return score;
   }
   function decide(ship,target,dispute,{state,clock,hull,shields,rocks=[],bystanders=[],bodies=[],actor}){
+    target=window.nativeSporeDrive?.perceivedTarget(state,ship,target)||target;
     if(!ship.combatAI)begin(ship,ship.id===dispute.b?'thief':'claimant',clock);
     const ai=ship.combatAI;
     if(ai.version!==2){const old=ai;begin(ship,old.role||'defender',clock);ship.combatAI.lastHitAt=old.lastHitAt??-100;ship.combatAI.shots=old.shots||0;return decide(ship,target,dispute,{state,clock,hull,shields,rocks,bystanders,bodies,actor});}

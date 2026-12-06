@@ -1157,61 +1157,65 @@
     {
       "id": 35,
       "name": "Galaxy Class",
-      "origin": "Rebirth",
+      "origin": "User replacement artwork with generated damage stages",
       "frames": [
-        "ship-35-0.png",
-        "ship-35-1.png",
-        "ship-35-2.png",
-        "ship-35-3.png"
+        "replacement-ships/galaxy/intact.png",
+        "replacement-ships/galaxy/light.png",
+        "replacement-ships/galaxy/heavy.png",
+        "replacement-ships/galaxy/severe.png"
       ],
-      "original": "original-35.png",
+      "original": "replacement-ships/galaxy/intact.png",
       "bounds": [
-        -1221,
-        1159,
-        -1750,
-        1430
+        0,
+        451,
+        0,
+        512
       ],
       "mass": 700,
       "debrisKind": 1,
       "points": [
         {
           "kind": "beam",
-          "x": -0.27666666666666667,
-          "y": -0.22066666666666668
+          "x": -0.27605321507760533,
+          "y": -0.220703125
         },
         {
           "kind": "beam",
-          "x": 0.2676666666666667,
-          "y": -0.22400000000000003
+          "x": 0.26718403547671843,
+          "y": -0.224609375
         },
         {
           "kind": "beam",
-          "x": -0.23333333333333334,
-          "y": 0.38
+          "x": -0.23392461197339248,
+          "y": 0.380859375
         },
         {
           "kind": "beam",
-          "x": 0.22666666666666668,
-          "y": 0.38
+          "x": 0.2272727272727273,
+          "y": 0.380859375
         },
         {
           "kind": "torpedo",
-          "x": -0.010000000000000009,
-          "y": -0.49666666666666665
+          "x": -0.007760532150776045,
+          "y": -0.49609375
         },
         {
           "kind": "torpedo",
-          "x": -0.003333333333333355,
-          "y": 0.3966666666666666
+          "x": -0.003325942350332567,
+          "y": 0.396484375
         },
         {
           "kind": "beam",
-          "x": -0.010000000000000009,
-          "y": -0.38666666666666666
+          "x": -0.009977827050997756,
+          "y": -0.38671875
         }
       ],
       "size": 300,
-      "shieldColor": "blue"
+      "shieldColor": "blue",
+      "damageReady": true,
+      "damageFramesReady": true,
+      "artworkStatus": "animated",
+      "replacementSource": "Galaxy Class Replacement.png"
     },
     {
       "id": 36,
@@ -5867,6 +5871,64 @@
       "size": 200,
       "shieldColor": "blue",
       "replacementSource": "Three supplied Prometheus modules"
+    },
+    {
+      "id": 450,
+      "name": "Crossfield Class",
+      "origin": "User replacement artwork with generated damage stages",
+      "frames": [
+        "replacement-ships/crossfield/intact.png",
+        "replacement-ships/crossfield/light.png",
+        "replacement-ships/crossfield/heavy.png",
+        "replacement-ships/crossfield/severe.png"
+      ],
+      "original": "replacement-ships/crossfield/intact.png",
+      "bounds": [
+        0,
+        227,
+        0,
+        512
+      ],
+      "mass": 150,
+      "debrisKind": 1,
+      "points": [
+        {
+          "kind": "torpedo",
+          "x": 0.0066079295154185536,
+          "y": -0.3828125
+        },
+        {
+          "kind": "beam",
+          "x": -0.09911894273127753,
+          "y": -0.19921875
+        },
+        {
+          "kind": "beam",
+          "x": 0.12114537444933926,
+          "y": -0.19921875
+        },
+        {
+          "kind": "torpedo",
+          "x": 0.420704845814978,
+          "y": 0.416015625
+        },
+        {
+          "kind": "beam",
+          "x": -0.42070484581497797,
+          "y": 0.3125
+        },
+        {
+          "kind": "beam",
+          "x": 0.41629955947136565,
+          "y": 0.32421875
+        }
+      ],
+      "size": 120,
+      "shieldColor": "blue",
+      "damageReady": true,
+      "damageFramesReady": true,
+      "artworkStatus": "animated",
+      "replacementSource": "exec-ce3eabc5-144e-4482-81cc-9cf8a2648713.png"
     }
   ],
   "weapons": {

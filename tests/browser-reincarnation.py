@@ -26,7 +26,7 @@ try:
         page.goto(url)
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.locator('[data-menu="dev"]').click()
-        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
         page.evaluate('''()=>{
           window.__base=JSON.parse(JSON.stringify(nativeNpcDev.getState()));
           const activate=nativeCombatShots.restore;

@@ -199,11 +199,10 @@
         </div>
         <p class="encounter-notice" role="status">${escape(notice || (usable ? 'Choose a supply to purchase.' : 'No port services are available here.'))}</p>
       </div>`;
-    const shipWorld = view === 'shop' ? window.nativePlanetServices.previewWorld(state, place) : '';
     root.innerHTML = `<div class="encounter-panel" data-standing="${relation.toLowerCase()}" data-view="${view}">
       <button class="encounter-close" type="button" aria-label="Close planet communication"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 16 16M16 4 4 16"/></svg></button>
       <nav class="encounter-page-nav" aria-label="Planet pages">${[['planet','Planet'],['cargo','Cargo'],['shop','Shop'],['trade','Trade']].map(([id,label]) => `<button type="button" data-view-tab="${id}" aria-pressed="${view === id}">${label}</button>`).join('')}</nav>
-      ${shipWorld || `<div class="encounter-world"><img src="${planetImage(state, place)}" alt="${escape(place.name)}"><div class="encounter-world-name">${escape(place.name)}<small data-population-count data-population-value="${residents}">POPULATION · ${residents?residents.toLocaleString():'Uninhabited'}</small></div></div>`}
+      <div class="encounter-world"><img src="${planetImage(state, place)}" alt="${escape(place.name)}"><div class="encounter-world-name">${escape(place.name)}<small data-population-count data-population-value="${residents}">POPULATION · ${residents?residents.toLocaleString():'Uninhabited'}</small></div></div>
       ${controls}
     </div>`;
     root.querySelector('.encounter-close').onclick = () => close();
@@ -301,7 +300,6 @@
   function close(focus = true) {
     if (root.hidden) return;
     clearCargoPayment();
-    window.nativePlanetServices.stopPreview();
     root.hidden = true;
     root.innerHTML = '';
     clearInterval(timer);

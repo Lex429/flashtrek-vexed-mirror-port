@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import threading
 from playwright.sync_api import sync_playwright
+from shipyard_test_support import dock_equipment_fixture, leave_equipment_fixture
 
 ROOT=Path(__file__).resolve().parents[1]
 OUTPUT=ROOT/'test-results'/'unified-equipment'
@@ -37,42 +38,39 @@ try:
           window.nativeSimulation={...nativeSimulation,blocked:()=>true};
           window.nativeSimulationHost?.checkpoint();
         }""")
-        def purchase(ship_id):
-            page.locator('#tradeBtn').click()
-            page.locator('#system-hub [data-tab="shipyard"]').click()
-            for _ in range(12):
-                if page.locator(f'#system-hub [data-ship="{ship_id}"]').count(): break
-                page.locator('#system-hub [data-page="ships:next"]').click()
-            before=page.evaluate('__equipmentState.latinum')
-            price=page.evaluate('(id)=>nativeShipDefinitions.get(id).price',ship_id)
-            page.locator(f'#system-hub [data-ship="{ship_id}"]').click()
-            assert page.evaluate('__equipmentState.shipType')==ship_id
-            assert page.evaluate('__equipmentState.latinum')==before-price
-            page.locator('#system-hub .hub-close').click()
+        def fit_hull_fixture(ship_id):
+            # Hull construction has its own real shipyard browser suite. These
+            # cases exercise fitting on each hull, without obsolete planet sales.
+            result=page.evaluate('''id=>{
+              const s=__equipmentState,result=nativeShipEquipment.changeHull(s,id);
+              if(!result.ok)throw Error(result.error);nativeShipSystems.invalidate(s);
+              if(!nativeSaveStorage.write(s).ok)throw Error('Fixture save failed');
+              resumeNativeGame('normal');return s.shipType;
+            }''',ship_id)
+            assert result==ship_id
         def inventory():
             page.locator('#inventoryBtn').click()
             page.wait_for_selector('#ship-inventory canvas.ready',timeout=30000)
         def slot(kind,index):
             return page.locator(f'#ship-inventory [data-equipment-kind="{kind}"][data-equipment-place="slot"][data-equipment-index="{index}"]')
-        purchase(58)
+        fit_hull_fixture(58)
         inventory()
-        assert page.locator('[data-equipment-kind="repairDrone"][data-equipment-place="slot"]').count()==6
+        assert page.locator('#ship-inventory [data-equipment-kind="repairDrone"][data-equipment-place="slot"]').count()==6
         assert 'Empty' in slot('repairDrone',5).inner_text()
         page.locator('.inventory-close').click()
-        page.locator('#tradeBtn').click()
-        page.locator('#system-hub [data-tab="services"]').click()
-        page.locator('[data-view-tab="shop"]').click()
-        page.locator('[data-shop-category="equipment"]').click()
+        dock_equipment_fixture(page,'__equipmentState')
+        page.locator('[data-yard-tab="weapons"]').click()
         wallet=page.evaluate('__equipmentState.latinum')
         for _ in range(5):
-            page.locator('[data-buy-equipment="basic-dot"]').click()
-        page.locator('[data-buy-equipment="mining-laser"]').click()
+            page.locator('[data-yard-action="buy"][data-model="basic-dot"]').click()
+        page.locator('[data-yard-tab="tools"]').click()
+        page.locator('[data-yard-action="buy"][data-model="mining-laser"]').click()
         assert page.evaluate('__equipmentState.latinum')==wallet-5*1300-120
-        page.locator('.encounter-close').click()
+        leave_equipment_fixture(page,'__equipmentState')
         inventory()
         for index in range(1,6):
-            page.locator('[data-equipment-place="locker"][aria-label="Stored Basic Dot"]').last.drag_to(slot('repairDrone',index))
-        page.locator('[aria-label="Stored Mining laser"]').drag_to(slot('ability',0))
+            page.locator('#ship-inventory [data-equipment-place="locker"][aria-label="Stored Basic Dot"]').last.drag_to(slot('repairDrone',index))
+        page.locator('[aria-label="Stored Basic mining laser"]').drag_to(slot('ability',0))
         assert slot('repairDrone',5).locator('img[src$="dot-basic.png"]').count()==1
         assert not page.locator('#ship-inventory [data-buy-equipment],#ship-inventory [data-stow-equipment],#ship-inventory .inventory-stow').count()
         assert page.evaluate('__equipmentState.repairBay.slots.filter(d=>d.hull>0).length')==6
@@ -91,29 +89,25 @@ try:
         # Remote hull exchanges retain their existing fitting/cargo contract; Sol procurement
         # is covered by browser-ship-construction.py.
         page.evaluate("()=>{const s=__equipmentState;s.system=8;s.planet='Epsilon';nativeSaveStorage.write(s);resumeNativeGame('normal');}")
-        purchase(57)
+        fit_hull_fixture(57)
         inventory()
-        assert page.locator('[data-equipment-kind="repairDrone"][data-equipment-place="slot"]').count()==2
-        assert page.locator('[data-equipment-place="locker"][aria-label="Stored Basic Dot"]').count()==4
+        assert page.locator('#ship-inventory [data-equipment-kind="repairDrone"][data-equipment-place="slot"]').count()==2, page.evaluate('''()=>({type:__equipmentState.shipType,capacity:nativeShipDefinitions.forEntity(__equipmentState).slots.repairDrone,screen:document.querySelector('#ship-inventory').innerText})''')
+        assert page.locator('#ship-inventory [data-equipment-place="locker"][aria-label="Stored Basic Dot"]').count()==4
         assert '450 t' in page.locator('#ship-inventory .inventory-cargo .inventory-section-title').inner_text()
         page.screenshot(path=str(OUTPUT/'inventory-cargo.png'))
         page.locator('.inventory-close').click()
         page.evaluate("()=>{const s=__equipmentState;s.system=6;s.localBody=0;s.localPrestige[6]=100;nativeSaveStorage.write(s);resumeNativeGame('normal');}")
         page.evaluate("()=>{__equipmentState.solFreightHold={0:51};}")
-        page.locator('#tradeBtn').click()
-        page.locator('#system-hub [data-tab="shipyard"]').click()
         wallet=page.evaluate('__equipmentState.latinum')
-        page.locator('#system-hub [data-ship="7"]').click()
+        assert not page.evaluate('nativeShipEquipment.canChangeHull(__equipmentState,7).ok')
         assert page.evaluate('__equipmentState.shipType')==57
         assert page.evaluate('__equipmentState.latinum')==wallet
-        assert 'Cargo aboard' in page.locator('#system-hub footer').inner_text()
-        page.locator('#system-hub .hub-close').click()
         page.evaluate("()=>{__equipmentState.solFreightHold={};}")
-        purchase(7)
+        fit_hull_fixture(7)
         inventory()
-        assert page.locator('[data-equipment-kind="repairDrone"][data-equipment-place="slot"]').count()==1
+        assert page.locator('#ship-inventory [data-equipment-kind="repairDrone"][data-equipment-place="slot"]').count()==1
         assert '50 t' in page.locator('#ship-inventory .inventory-cargo .inventory-section-title').inner_text()
-        assert page.locator('[data-equipment-place="locker"][aria-label="Stored Basic Dot"]').count()==5
+        assert page.locator('#ship-inventory [data-equipment-place="locker"][aria-label="Stored Basic Dot"]').count()==5
         page.screenshot(path=str(OUTPUT/'inventory-small.png'))
         # Real HTML drag events remove every Danube component into an exact tile,
         # then restore the same instance to its real typed bay.
@@ -138,7 +132,7 @@ try:
         page.screenshot(path=str(OUTPUT/'inventory-danube-drag.png'))
         # An ability fits independently of weapons and retains its owned deadline.
         page.evaluate("()=>{const s=__equipmentState,r=nativeShipEquipment.grant(s,22);r.instance.readyAt=999;nativeShipInventory.refresh();}")
-        page.locator('[data-equipment-place="locker"][aria-label="Stored Cloaking Device"]').click()
+        page.locator('#ship-inventory [data-equipment-place="locker"][aria-label="Stored Cloaking Device"]').click()
         slot('ability',1).click()
         assert page.evaluate("()=>{const s=__equipmentState,eq=s.shipEquipment;return !s.weapons.includes(22)&&eq.instances[eq.slots.ability[1]].readyAt===999;}")
         page.locator('.inventory-close').click()
@@ -159,22 +153,13 @@ try:
         restored=page.evaluate('__equipmentState.shipEquipment')
         assert restored==saved
         assert page.evaluate("__equipmentState.inventoryLayout")==saved_layout
-        # Upgrade purchase reads the fitted engine, rather than a stale legacy hull field.
-        page.evaluate("""()=>{const s=__equipmentState;s.system=1;s.localBodySystem=1;nativeShipEquipment.changeHull(s,10);s.localBody=7;s.localNavTarget=7;vexedSolFlight.setTarget(7);s.tugEngineLevel=2;const eq=nativeShipEquipment.ensure(s);eq.instances[eq.slots.engineering[0]].upgrades.tugEngineLevel=0;}""")
-        page.locator('#tradeBtn').click()
-        page.locator('#system-hub [data-tab="shipyard"]').click()
-        upgrade=page.locator('#system-hub [data-upgrade-tug]')
-        assert not upgrade.is_disabled()
-        upgrade.click()
-        assert page.evaluate("()=>{const s=__equipmentState,eq=s.shipEquipment;return eq.instances[eq.slots.engineering[0]].upgrades.tugEngineLevel===1&&nativeShipDefinitions.forEntity(s).speedOrOtherStationValue===110;}")
-        page.locator('#system-hub .hub-close').click()
         # A quota error must reach the actual pause UI as a failure.
         page.evaluate("()=>{Storage.prototype.setItem=function(){throw Error('Test quota exhausted')};}")
         page.locator('#pauseBtn').click()
         page.locator('#pause-menu [data-save]').click()
         assert page.locator('[data-pause-title]').inner_text()=='Save failed'
         assert not errors,errors
-        report={'passed':True,'normalPurchases':[58,57,7],'sixWorkingDrones':repair,'abilityIdentityAndRecharge':True,'midwayReload':True,'saveFailureUI':True,'fittedEngineUpgrade':True,'dragAllDanubeEquipment':True,'inventoryPositionsSurviveReload':True,'portEquipmentPurchases':True,'screenshots':['inventory-olympic.png','inventory-cargo.png','inventory-small.png','inventory-danube-drag.png'],'javascriptErrors':errors}
+        report={'passed':True,'hullFittingFixtures':[58,57,7],'sixWorkingDrones':repair,'abilityIdentityAndRecharge':True,'midwayReload':True,'saveFailureUI':True,'dragAllDanubeEquipment':True,'inventoryPositionsSurviveReload':True,'orbitalEquipmentPurchases':True,'screenshots':['inventory-olympic.png','inventory-cargo.png','inventory-small.png','inventory-danube-drag.png'],'javascriptErrors':errors}
         (OUTPUT/'report.json').write_text(json.dumps(report,indent=2))
         print(json.dumps(report))
         browser.close()

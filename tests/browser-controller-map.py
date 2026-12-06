@@ -36,7 +36,7 @@ try:
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.locator('[data-menu="dev"]').click()
-        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200', timeout=120000)
+        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total', timeout=120000)
         page.wait_for_function('()=>!window.nativeMenuTransition?.snapshot().active&&!window.vexedWarp?.active&&!window.nativeOpeningCinematic?.active&&!window.nativeCollectablesView?.active&&!window.nativeShipInventory?.active&&!window.nativePause?.active&&!window.nativeShipyardServices?.busy',timeout=60000)
         baseline = page.evaluate("""()=>{
           const api=nativeSimulation;window.nativeSimulation={...api,blocked:()=>true};nativeSimulationHost.checkpoint();

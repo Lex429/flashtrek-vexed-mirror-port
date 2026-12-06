@@ -215,9 +215,7 @@ SCENARIO=r"""async () => {
    eq.locker=eq.locker.map(id=>ids.get(id));nativeShipEquipment.project(ship,eq);
    s.civilianTraffic.ships.push(ship);
  }
- // Apply the ordinary encounter migration to newly cloned crews before the
- // exact save/reload comparison, just as activation does for production saves.
- nativeNpcLives.initialize(s);nativeInterstellarDistress.initialize(s);nativeShipSystems.invalidate(s);
+ nativeNpcLives.initialize(s);nativeShipSystems.invalidate(s);
  const weapon=Object.values(s.shipEquipment.instances).find(item=>item.category==='weapon');weapon.readyAt=nativeSimulation.seconds(s)+17.125;
  s.shipSimulation.schedule.pendingSeconds=.735;
  const retain=state=>JSON.stringify({clock:state.shipSimulation,equipment:state.shipEquipment,cargo:state.solFreightHold,contracts:state.localContracts,
@@ -253,7 +251,7 @@ def main():
             channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
             page=browser.new_page(viewport={'width':1280,'height':850});page.on('pageerror',lambda error:errors.append(str(error)))
             page.add_init_script("{const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>callback.name==='draw'&&(!window.__nativeFrame||window.__nativeFrame===callback)?(window.__nativeFrame=callback,0):raf(callback);}")
-            page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+            page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
             page.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
             page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeSolAsteroids.placements.length && window.__testPlayerArtReady()',timeout=120000)
             gates=page.evaluate(GATE_SCENARIO)

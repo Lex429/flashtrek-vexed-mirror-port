@@ -63,8 +63,15 @@ Run the existing Node and browser tests before and after migrations. Add reusabl
 Independent work may be delegated, with explicit file ownership and shared API agreements. Do not edit a teammate's files without coordinating. Push only the reviewed, tested result when the user authorizes it.
 
 `faction-fleets.js` owns finished hull rosters and territorial duties; the existing
-traffic/life owners create and commission the same saved crews. Preserve 1,200
-total crews and 100 medical ships, paid work, identities and the legacy Federation
+traffic/life owners create and commission the same saved crews. The requested
+production target is 840 NPC crews, including 70 medical ships. Retire excess
+legacy crews through the life owner, retaining their belongings in saved records.
+Sol now has six common resident NPCs, including one medic, plus its nine company
+tugs. `sol-traffic.js` restricts ambient Sol hulls to purchasable facility-level
+1–3 designs, with no dreadnaughts or advanced/experimental ships. Keep background
+visitors out, preserve player-owned ships and route excess legacy crews out
+through the life owner with their possessions intact. See `docs/sol-traffic.md`.
+Preserve player-owned ships, paid work, identities and the legacy Federation
 ledger. Borg military residency at Vex grants no civilian market/mining access.
 Do not substitute unrelated ships for missing faction artwork. See
 `docs/faction-fleets.md`; run the faction fleet unit/browser checks with the

@@ -31,7 +31,7 @@ try:
   page.on('request',lambda r:photos.append(r.url) if '/assets/nebulae/' in r.url else None)
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   report={'regions':{},'errors':errors,'failed':failed}
   for name,x,y in [('azure',13,11),('tibor',-121,104),('bassen',-85,210),('badlands',-139.8,-30.7)]:
    page.evaluate(MOVE,{'x':x,'y':y})
@@ -39,7 +39,7 @@ try:
    page.wait_for_timeout(250)
    state=page.evaluate('()=>({sky:vexedSpace.nebulae,fog:nativeGalaxyFog.snapshot(),population:nativeNpcDev.getState().civilianTraffic.ships.length})')
    limit=16 if name=='badlands' else 3
-   assert state['fog']['active']>0 and state['fog']['retained']<=limit and state['population']==1200,state
+   assert state['fog']['active']>0 and state['fog']['retained']<=limit and state['population']==840,state
    assert any(c['material']['transport']=='worker' for c in state['fog']['cores']),state
    report['regions'][name]=state;page.screenshot(path=str(OUT/(name+'.png')))
   for system in [32,33,34]:

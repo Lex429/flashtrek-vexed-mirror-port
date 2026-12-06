@@ -2,13 +2,15 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {fixture}=require('./npc-economy-fixture.cjs');
 const code=fs.readFileSync('html-games/broken-mirror-port/dev-traffic.js','utf8');
 function policy(port='7790',search='',hostname='127.0.0.1'){const window={location:{hostname,port,search}};vm.runInNewContext(code,{window,URLSearchParams});return window.nativeDevTraffic;}
-test('local Dev defaults to two escorts; normal games and other sites retain full traffic',()=>{
- assert.equal(policy().active({devMode:true}),true);assert.equal(policy().limited({devMode:true}),true);assert.equal(policy().active({devMode:false}),false);
- assert.equal(policy().allowsCategory({devMode:true},'civilian'),true);assert.equal(policy().allowsCategory({devMode:true},'tug'),false);
- assert.equal(policy().excludes({devMode:true},{shipType:47},'civilian'),true);
+test('local Dev defaults to normal traffic; isolation requires an explicit URL option',()=>{
+ assert.equal(policy().active({devMode:true}),false);assert.equal(policy().limited({devMode:true}),false);assert.equal(policy().active({devMode:false}),false);
+ assert.equal(policy().allowsCategory({devMode:true},'civilian'),true);assert.equal(policy().allowsCategory({devMode:true},'tug'),true);
+ assert.equal(policy().excludes({devMode:true},{shipType:47},'civilian'),false);
  assert.equal(policy('7790','','example.com').active({devMode:true}),false);
- assert.equal(policy('7790','','localhost').limited({devMode:true}),true);
- assert.equal(policy('7790','','[::1]').limited({devMode:true}),true);
+ assert.equal(policy('7790','','localhost').active({devMode:true}),false);
+ assert.equal(policy('7790','','[::1]').active({devMode:true}),false);
+ assert.equal(policy('7790','?devTraffic=reduced').limited({devMode:true}),true);
+ assert.equal(policy('7790','?devTraffic=reduced').active({devMode:false}),false);
  assert.equal(policy('7791','?devTraffic=off').active({devMode:true}),false);assert.equal(policy('7790','?devTraffic=on').active({devMode:true}),false);
  const api=policy('7790','?devTraffic=off'),s={devMode:true,shipType:7};assert.equal(api.active(s),true);assert.equal(api.excludes(s,s,'player'),false);
  assert.equal(api.excludes(s,{shipType:47},'civilian'),true);assert.equal(api.excludes(s,{shipType:10},'tug'),true);
@@ -17,9 +19,23 @@ test('local Dev defaults to two escorts; normal games and other sites retain ful
  assert.equal(api.excludes(s,{id:'dot:civilian:1',carrier:{category:'civilian'}},'repair-drone'),true);
 });
 
+test('default Dev retains regular ships, physical queries and NPC weapons across save reload',async()=>{
+ const f=await fixture({full:true,economic:false}),w=f.window,s=f.state;
+ const before=w.nativeShipSystems.collectShips(s).map(d=>({id:d.id,category:d.category}));
+ assert.ok(before.some(d=>d.category==='civilian'));assert.ok(before.some(d=>d.category==='tug'));
+ w.location={hostname:'127.0.0.1',port:'7790',search:''};f.context.URLSearchParams=URLSearchParams;vm.runInContext(code,f.context);s.devMode=true;
+ const saved=JSON.stringify(s),api=w.nativeDevTraffic;
+ for(const state of [s,JSON.parse(saved)]){
+  assert.equal(JSON.stringify(w.nativeShipSystems.collectShips(state).map(d=>({id:d.id,category:d.category}))),JSON.stringify(before));
+  assert.ok(w.nativeCivilianTraffic.localShips(state).length>0);
+  assert.ok(w.nativeShipSystems.resolve(state,f.ship.id));assert.equal(api.allowsSource(state,f.ship.id),true);
+ }
+ assert.equal(JSON.stringify(s),saved);
+});
+
 test('reduced Dev keeps only two saved escorts and their drones eligible for shared simulation',async()=>{
  const f=await fixture({full:true,economic:false}),w=f.window,s=f.state;
- w.location={hostname:'127.0.0.1',port:'7790',search:''};f.context.URLSearchParams=URLSearchParams;vm.runInContext(code,f.context);s.devMode=true;
+ w.location={hostname:'127.0.0.1',port:'7790',search:'?devTraffic=reduced'};f.context.URLSearchParams=URLSearchParams;vm.runInContext(code,f.context);s.devMode=true;
  const ships=s.civilianTraffic.ships.filter(h=>h.system===1&&!['warp','arriving','destroyed'].includes(h.phase));assert.ok(ships.length>=3);
  s.devFleet={version:1,ships:ships.map(h=>h.id)};
  const before=JSON.stringify({ships:s.civilianTraffic.ships,tugs:s.solEconomy.freighters});

@@ -30,6 +30,14 @@ test('S and Down stop and stay stopped until a fresh press requests reverse',()=
   }
 });
 
+test('a tactical relocation cancels the queued turnaround without treating held Q as a second press',()=>{
+  const w=setup(),s=ship(),controls=w.nativePlayerCombatControls.flightControls(),held=key=>key==='KeyQ';
+  controls.command(s,held);assert.equal(controls.maneuvering,true);
+  controls.cancelManeuver();s.angle=Math.PI/2;
+  controls.command(s,held);assert.equal(controls.maneuvering,false);
+  controls.command(s,()=>false);controls.command(s,held);assert.equal(controls.maneuvering,true);
+});
+
 test('stop overrides thrust and cancels an active reverse press until release',()=>{
   const w=setup(),s=ship(),controls=w.nativePlayerCombatControls.flightControls(),active=new Set(['KeyS']);
   const advance=frames=>{for(let i=0;i<frames;i++)w.nativeShipMotion.step(s,controls.command(s,k=>active.has(k)),profile,1/60);};

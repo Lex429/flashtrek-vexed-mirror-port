@@ -27,10 +27,10 @@ test('the 35 additional faction hulls use finished original four-stage artwork a
  assert.equal(w.nativeFactionFleets.get(8),undefined,'Missing Andorian artwork cannot be replaced by unrelated hulls');
 });
 
-test('fresh games retain 1200 real crews and 100 medics with every additional hull owned and based in its own territory',async()=>{
+test('fresh games retain 840 real crews and 70 medics with every additional hull owned and based in its own territory',async()=>{
  const f=await fixture(options),w=f.window,s=f.state;
- assert.equal(s.civilianTraffic.ships.length,1200);assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
- assert.equal(new Set(s.civilianTraffic.ships.map(e=>e.id)).size,1200);
+ assert.equal(s.civilianTraffic.ships.length,840);assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
+ assert.equal(new Set(s.civilianTraffic.ships.map(e=>e.id)).size,840);
  for(const fleet of w.nativeFactionFleets.rosters.filter(fleet=>fleet.governmentId!==1)){
   const ships=rosterShips(f,fleet),seen=new Set(ships.map(e=>e.shipType));
   for(const type of fleet.types)assert.ok(seen.has(type),'Missing native NPC '+fleet.governmentId+'/'+type);
@@ -72,13 +72,13 @@ test('existing crews complete real refits, conserve money and equipment and phys
   f.step(.25);const borg=f.lives.find(s,borgId);if(borg.shipType===44&&borg.journey?.destination===34)transfer=true;
  }
  assert.deepEqual(copy(missing()),[],'Some old-save faction hulls never commissioned');assert.ok(transfer,'Borg commissioning must travel rather than teleport');
- assert.equal(f.lives.find(s,borgId).system,34);assert.equal(s.civilianTraffic.ships.length,1200);assert.deepEqual(s.civilianTraffic.ships.map(e=>e.id),ids);
+ assert.equal(f.lives.find(s,borgId).system,34);assert.equal(s.civilianTraffic.ships.length,840);assert.deepEqual(s.civilianTraffic.ships.map(e=>e.id),ids);
  for(const e of s.civilianTraffic.ships)for(const id of owned.get(e.id))assert.ok(e.shipEquipment.instances[id],'Lost owned equipment '+e.id+'/'+id);
  const end=f.lives.initialize(s).economicLedger;
  assert.ok(Math.abs(wallet(f)-cash-(end.initialMarketCredits-start.initialMarketCredits)-(end.householdSpending-start.householdSpending))<1e-4);
  const saved=copy(s),ledger=copy(s.civilianTraffic.life.factionFleets);f=await fixture({...options,saved});
  assert.deepEqual(copy(f.state.civilianTraffic.life.factionFleets),ledger,'Continue reissued a hull or reset commissioning');
- assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
  f.window.nativePause.active=true;const frozen=JSON.stringify(f.state);for(let i=0;i<10;i++)f.step(.25);assert.equal(JSON.stringify(f.state),frozen);
 });
 

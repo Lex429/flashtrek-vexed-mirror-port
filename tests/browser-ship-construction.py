@@ -85,7 +85,7 @@ try:
   page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('startNativeDevGame()')
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   def observe():
    page.evaluate('''()=>{
     const ensure=nativeShipEquipment.ensure;
@@ -145,8 +145,10 @@ try:
   assert page.evaluate('__buildTick(.1).commissioned')==0
   assert page.evaluate('()=>__buildState.civilianTraffic.ships.length')==initial['count']+2
   page.locator('#fleet-shipyard-button').click()
-  page.locator('[data-build-open-fleet]').click()
+  page.locator('[data-build-close]').click()
   assert page.locator('#ship-construction').is_hidden()
+  page.locator('#inventoryBtn').click()
+  page.locator('[data-right-page="fleet"]').click()
   assert page.locator('[data-fleet-select]').count()==2
   def fleet_stage(stage):
    control=page.locator(f'[data-fleet-stage="{stage}"]')
@@ -172,9 +174,9 @@ try:
   assert page.evaluate('()=>__buildState.shipType')==6
   assert page.evaluate('()=>__buildState.shipName')=='ISS Second Commission'
   page.screenshot(path=str(OUT/'fleet-purchased.png'))
-  # Sol port catalogs expose the destination and have no direct hull purchase action.
-  shop=page.evaluate('()=>nativePlanetServices.shop(__buildState,{id:3,name:"Earth",port:true},{},"",true)')
-  assert 'data-buy-ship' not in shop and 'Earth Heavy Shipyard' in shop
+  # Sol planet shops contain trade goods and ore, with no hull purchase action.
+  shop=page.evaluate('()=>nativePlanetServices.shop(__buildState,{id:3,name:"Earth",port:true},{price:()=>20},"",true)')
+  assert 'data-buy-ship' not in shop and 'data-shop-category="goods"' in shop and 'data-shop-category="ores"' in shop
   page.locator('.inventory-close').click()
   page.evaluate('()=>nativeSaveStorage.write(__buildState)')
   page.reload();page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)

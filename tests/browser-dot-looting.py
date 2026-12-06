@@ -113,9 +113,9 @@ try:
         page.wait_for_function('()=>window.__lootState&&document.body.classList.contains("playing")',timeout=120000)
         persisted=page.evaluate('''([victim,ids,item])=>{const s=__lootState,e=s.civilianTraffic.ships.find(e=>e.id===victim);return {goods:s.solFreightHold[5],item:s.shipEquipment.instances[item],sourceCargo:e.cargo,dots:ids.map(id=>({hull:e.shipEquipment.instances[id].hull,phase:e.shipEquipment.instances[id].phase})),crews:s.civilianTraffic.ships.length};}''',[fixture['id'],dots,stolen['id']])
         assert persisted['goods']==8 and persisted['item']['condition']==17.5 and persisted['sourceCargo'] is None,persisted
-        assert persisted['crews']==fixture['crews']==1200 and all(d['hull']==0 and d['phase']=='destroyed' for d in persisted['dots']),persisted
+        assert persisted['crews']==fixture['crews']==840 and all(d['hull']==0 and d['phase']=='destroyed' for d in persisted['dots']),persisted
         assert not report['errors'],report['errors']
-        report.update(passed=True,normalGame=True,liveRepairsDuringLoot=True,cargoTransferred=8,wornFittedEquipmentPreserved=True,failedSaveRollback=True,controllerLoot=True,actualDotClicksAndWeapons=True,destroyedDots=len(dots),repairsStopped=True,actualInventory=True,normalContinue=True,population=1200)
+        report.update(passed=True,normalGame=True,liveRepairsDuringLoot=True,cargoTransferred=8,wornFittedEquipmentPreserved=True,failedSaveRollback=True,controllerLoot=True,actualDotClicksAndWeapons=True,destroyedDots=len(dots),repairsStopped=True,actualInventory=True,normalContinue=True,population=840)
         print(json.dumps(report),flush=True);browser.close()
 finally:
     (OUT/'browser.json').write_text(json.dumps(report,indent=2),encoding='utf-8')

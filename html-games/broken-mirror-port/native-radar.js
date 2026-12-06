@@ -259,8 +259,10 @@
       paintBackdrop();counters.backdropBuilds++;
     }
     ctx.drawImage(backdrop,0,0,160,120);counters.frames++;
-    const cruiseBody = state.localCruise && window.vexedSolFlight?.forSystem(state).find(body => body.id === Number(state.localCruise.to));
-    const manual = !cruiseBody && window.nativeManualFlight?.guidance(state);
+    const stationRoute=state.localCruise?.station||state.arrivalApproach?.station;
+    const cruiseBody = !stationRoute && state.localCruise && window.vexedSolFlight?.forSystem(state).find(body => body.id === Number(state.localCruise.to));
+    const stationGoal=stationRoute&&window.nativePlayerCruise.target(state);
+    const manual = stationGoal?.ok?stationGoal:!cruiseBody && window.nativeManualFlight?.guidance(state);
     const player = state.system === 1 ? window.vexedSolFlight.shipPosition(state) : state;
     const galaxyPosition = window.nativeManualFlight.position(state);
     const coordinates = `X: ${coordinate(galaxyPosition.x)}  Y: ${coordinate(galaxyPosition.y)}`;

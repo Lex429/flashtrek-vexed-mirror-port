@@ -1,7 +1,8 @@
-"""Permanent thrusters: actual port/station purchases, fitting and Continue."""
+"""Permanent thrusters: actual orbital purchases, fitting and Continue."""
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from shipyard_test_support import dock_equipment_fixture, leave_equipment_fixture, buy_thruster_upgrade
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'test-results/thrusters';OUT.mkdir(parents=True,exist_ok=True)
@@ -17,7 +18,7 @@ try:
         page=browser.new_page(viewport={'width':1280,'height':800});page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-        page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+        page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
         page.evaluate('''()=>{
           window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
           const s=JSON.parse(JSON.stringify(nativeNpcDev.getState()));Object.assign(s,{devMode:false,shipType:7,system:1,localBody:3,x:0,y:0,angle:0,speed:0,vx:0,vy:0,hull:50,shields:50,latinum:100000,phase:'flight',landed:false,localCruise:null,arrivalApproach:null,minerals:{}});
@@ -25,25 +26,25 @@ try:
           const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(state){window.__thrusterState=state;return restore(state);};
           if(!nativeSaveStorage.write(s).ok)throw Error('Fixture save failed');resumeNativeGame('normal');
         }''')
-        page.locator('#tradeBtn').click();page.locator('#system-hub [data-tab="services"]').click();page.locator('[data-view-tab="shop"]').click();page.locator('[data-shop-category="services"]').click()
+        dock_equipment_fixture(page,'__thrusterState')
         offer=page.evaluate('({quote:nativeShipThrusters.quote(__thrusterState),credits:__thrusterState.latinum})')
-        page.locator('[data-upgrade-thrusters]').click()
+        buy_thruster_upgrade(page)
         port=page.evaluate('''()=>{const s=__thrusterState;return {level:nativeShipThrusters.level(s),credits:s.latinum,saved:nativeSaveStorage.read('normal').shipThrusters.level,emergency:nativeShipDefinitions.forEntity(s).thrusters.maxSpeed};}''')
         assert port['level']==port['saved']==1 and port['credits']==offer['credits']-offer['quote']['price'],port
         page.screenshot(path=str(OUT/'port-upgrade.png'))
         page.evaluate('()=>{window.__thrusterStorage=nativeSaveStorage;window.nativeSaveStorage={...nativeSaveStorage,write:()=>({ok:false,error:"Thruster storage denied"})};}')
-        page.locator('[data-upgrade-thrusters]').click()
+        buy_thruster_upgrade(page)
         rollback=page.evaluate('({level:nativeShipThrusters.level(__thrusterState),credits:__thrusterState.latinum})')
         assert rollback=={'level':1,'credits':port['credits']},rollback
-        assert 'storage denied' in page.locator('.encounter-service-notice').inner_text().lower()
-        page.evaluate('window.nativeSaveStorage=__thrusterStorage');page.locator('.encounter-close').click();page.locator('#inventoryBtn').click()
+        assert 'storage denied' in page.locator('#shipyard-services .yard-note').inner_text().lower()
+        page.evaluate('window.nativeSaveStorage=__thrusterStorage');leave_equipment_fixture(page,'__thrusterState');page.locator('#inventoryBtn').click()
         assert 'Built-in thrusters' in page.locator('.inventory-inspector').inner_text() and 'Mk 2' in page.locator('.inventory-inspector').inner_text()
         assert page.locator('[data-equipment-kind="thrusters"]').count()==0
         thruster=page.locator('[data-hull-system="thrusters"]');assert thruster.is_visible() and 'Mk 2' in thruster.inner_text()
         before_inspect=page.evaluate('JSON.stringify(__thrusterState)')
         thruster.focus();page.keyboard.press('Enter')
         details=page.locator('#inventory-thruster-details');assert details.is_visible()
-        for label in ['Emergency speed','Acceleration','Braking','Turn rate','Port Shop','Ship Upgrades']:
+        for label in ['Emergency speed','Acceleration','Braking','Turn rate','Orbital Shipyard','Ship Upgrades']:
             assert label.lower() in details.inner_text().lower(),label
         assert details.locator('[data-equipment-action="equip"],[data-equipment-action="unequip"],[data-repair-device]').count()==0
         assert page.evaluate('JSON.stringify(__thrusterState)')==before_inspect
@@ -80,15 +81,14 @@ try:
           s.shipyardDock={version:1,station:nativeMarsShipyard.definitionFor(s).id,system:1,phase:'docked',plan};nativeShipyardServices.select();
         }''')
         yard_offer=page.evaluate('nativeShipThrusters.quote(__thrusterState)')
-        page.locator('[data-tech-mode="list"]').click()
-        page.locator('[data-upgrade-card="thrusters"] .mars-shop-buy').click()
+        buy_thruster_upgrade(page)
         station=page.evaluate('({level:nativeShipThrusters.level(__thrusterState),credits:__thrusterState.latinum,saved:nativeSaveStorage.read("normal").shipThrusters.level})')
         assert station['level']==station['saved']==2 and station['credits']==port['credits']-yard_offer['price'],station
         assert page.locator('[data-hull-thrusters] [data-yard-action="remove"]').count()==0
         page.screenshot(path=str(OUT/'station-upgrade.png'))
-        page.locator('[data-upgrade-card="thrusters"] .mars-shop-buy').click();assert page.locator('[data-upgrade-card="thrusters"] .mars-shop-buy').is_disabled()
+        buy_thruster_upgrade(page);assert page.locator('[data-upgrade-card="thrusters"] .mars-shop-buy').is_disabled()
         assert page.evaluate('nativeShipThrusters.level(__thrusterState)')==3
         assert not errors,errors
-        report={'passed':True,'port':port,'saveFailureRollback':rollback,'unfittedEngine':unfitted,'reloadRetainsHullUpgrade':True,'station':station,'maximumLevel':3,'noEquipmentSlot':True,'noRemoveControl':True,'inventoryTile':{'readOnly':True,'keyboardDetails':True,'desktopAndMobile':True,'persistsAcrossBayPages':True},'errors':errors}
+        report={'passed':True,'firstShipyardPurchase':port,'saveFailureRollback':rollback,'unfittedEngine':unfitted,'reloadRetainsHullUpgrade':True,'station':station,'maximumLevel':3,'noEquipmentSlot':True,'noRemoveControl':True,'inventoryTile':{'readOnly':True,'keyboardDetails':True,'desktopAndMobile':True,'persistsAcrossBayPages':True},'errors':errors}
         (OUT/'browser.json').write_text(json.dumps(report,indent=2));print(json.dumps(report));browser.close()
 finally:server.shutdown()

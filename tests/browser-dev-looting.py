@@ -1,4 +1,4 @@
-"""Actual Dev menu: nearby disabled ships, live DOTs, looting and Continue."""
+"""Explicit looting fixture: disabled ships, live DOTs, inventory and Continue."""
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,11 +11,13 @@ try:
  with sync_playwright() as p:
   channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:report['errors'].append(str(e)))
+  page.add_init_script(path=str(ROOT/'html-games/broken-mirror-port/dev-loot-demo.js'))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.devLootDemo?.ships.length===3',timeout=30000)
+  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>!!nativeNpcDev.getState()',timeout=30000)
+  page.evaluate('nativeDevLootDemo.start(nativeNpcDev.getState())');page.wait_for_function('()=>nativeNpcDev.getState()?.devLootDemo?.ships.length===3',timeout=30000)
   initial=page.evaluate('''()=>{const s=nativeNpcDev.getState();return {population:s.civilianTraffic.ships.length,playerFood:s.solFreightHold[5]||0,ships:s.devLootDemo.ships.map(r=>{const e=nativeNpcLives.find(s,r.id);return {id:e.id,name:e.name,phase:e.phase,hull:e.hull,shields:e.shields,cargo:e.cargo?.tons,distance:Math.hypot(e.x-s.x,e.y-s.y),fitting:Object.keys(e.shipEquipment.instances)};})};}''')
-  assert initial['population']==1200 and len(initial['ships'])==3,initial
+  assert initial['population']==840 and len(initial['ships'])==3,initial
   assert all(e['phase']=='disabled' and e['shields']==0 and e['cargo']>0 for e in initial['ships']),initial
   assert initial['ships'][0]['distance']<=350,initial
   report['initial']=initial
@@ -56,9 +58,7 @@ try:
   report['layoutSizes']=[]
   for width,height in [(1366,768),(1280,720),(1024,600),(960,540),(800,600),(620,800),(1440,1000)]:
    page.set_viewport_size({'width':width,'height':height})
-   # Canvas preparation on a software renderer can delay the next layout
-   # frame. Wait for ResizeObserver pagination, then inspect every clip below.
-   page.wait_for_function('''()=>[...document.querySelectorAll('#ship-loot .inventory-weapons .inventory-slot:not([hidden]),#ship-loot .inventory-systems .inventory-slot:not([hidden])')].every(n=>{const r=n.getBoundingClientRect(),b=n.closest('.inventory-weapons,.inventory-systems').getBoundingClientRect();return r.height>0&&r.top>=b.top-1&&r.bottom<=b.bottom+1;})''',timeout=15000)
+   page.wait_for_timeout(350)
    clipping=page.evaluate('''()=>{
     const panel=document.querySelector('#ship-loot'),failures=[];
     for(const node of panel.querySelectorAll('.loot-page-nav,.loot-page-nav button,.loot-grid,.loot-grid .inventory-item,.inventory-bay-pages:not([hidden]),.inventory-rig .inventory-slot:not([hidden]),.inventory-drone-grid .inventory-slot:not([hidden])')){
@@ -143,8 +143,9 @@ try:
   page.evaluate('''()=>{const s=nativeNpcDev.getState();delete s.devLootDemo.neutralVersion;s.localPrestige[1]=-20;s.localPrestige[2]=25;for(const r of s.devLootDemo.ships){const e=nativeNpcLives.find(s,r.id);e.ownerGovernmentId=1;e.npcRole='faction';}s.factionDefence={version:2,revision:0,systems:{1:{government:1,aggressors:[{id:'player',until:9999}]},2:{government:2,aggressors:[{id:'player',until:9999}]}},orders:[]};const saved=nativeSaveStorage.write(s);if(!saved.ok)throw Error(saved.error);}''')
   page.reload();page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.locator('[data-menu="continue-dev"]').click();page.wait_for_function('()=>!!nativeNpcDev.getState()',timeout=30000)
+  page.evaluate('nativeDevLootDemo.start(nativeNpcDev.getState())')
   restored=page.evaluate('''()=>{const s=nativeNpcDev.getState();return {marker:s.devLootDemo,population:s.civilianTraffic.ships.length,cargo:nativeNpcLives.find(s,s.devLootDemo.ships[0].id).cargo?.tons||0,playerFood:s.solFreightHold[5]};}''')
-  assert restored['marker']==held['marker'] and restored['population']==1200 and restored['cargo']==held['remaining'],restored
+  assert restored['marker']==held['marker'] and restored['population']==840 and restored['cargo']==held['remaining'],restored
   assert restored['playerFood']==held['player']
   neutral=page.evaluate('''()=>{const s=nativeNpcDev.getState();return {owners:s.devLootDemo.ships.map(r=>nativeNpcLives.find(s,r.id).ownerGovernmentId),solStanding:s.localPrestige[1],otherStanding:s.localPrestige[2],solAggressors:s.factionDefence.systems[1].aggressors,otherAggressors:s.factionDefence.systems[2].aggressors};}''')
   assert neutral['owners']==[0,0,0] and neutral['solStanding']==100 and not neutral['solAggressors'] and neutral['otherStanding']==25 and neutral['otherAggressors'][0]['id']=='player',neutral

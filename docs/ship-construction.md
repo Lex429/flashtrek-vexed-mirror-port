@@ -6,12 +6,39 @@ and 1,800 units north of Earth. Fly within 1,400 units to place an order. Mars
 Orbital Shipyard remains the existing docking and outfitting service.
 
 All Sol hull sales now lead to Earth Heavy Shipyard. Its construction catalog uses
-the finished Federation roster, retaining hull prices, statistics and standard
+the selected production designs from the finished Federation roster, retaining hull prices, statistics and standard
 equipment. Card display, upgrade unlocks and purchase validation use the same
 catalog, including in Dev. Federation facility upgrades never unlock other
 factions' hulls. Existing paid foreign orders still complete once at their saved
 deadlines. Orders purchase additional vessels. Multiple vessels of the
 same class are supported, including the class the player already commands.
+
+Only the original Defiant design (34, orange core and blue engine strips) is
+sold. The similar newer Defiant artwork (442, 443 and 444) is excluded, including
+the unmarked duplicate. Named Stargazer, Enterprise NX-01, Voyager, Enterprise-D
+and Excelsior variants are also excluded. Only the main Intrepid design (36)
+is sold; the identical duplicate (438) is excluded. Tug Class II (10) replaces
+Oberth Tug (47) at rank two, with its existing price and 2,400 t capacity. It
+appears once, rather than unlocking again at rank six. Kirk's Enterprise remains
+Dev-only. These restrictions govern
+shop offers, construction quotes, orders and facility unlock reveals, even in
+Dev and with legacy blueprint grants. Original artwork, NPC/Dev availability,
+already owned vessels and previously paid orders remain intact.
+
+The buyable Galaxy Class (35) uses the unmarked **Galaxy Class Replacement.png**
+artwork. Its intact master is an exact copy of the supplied image. Matching light,
+heavy and severe damage frames, measured lamp masks and physical debris use the
+same hull. Price, equipment, handling and facility rank are unchanged; the named
+Enterprise-D remains excluded. Masters and generation prompts are recorded in
+`showcase-assets/replacement-ships/galaxy/` and the replacement generation manifest.
+
+Crossfield Class (450) is the unmarked science vessel based on the supplied
+Discovery reference. It unlocks in the science branch at rank four, using the
+Intrepid's existing price, hull, shields, cargo, equipment and propulsion balance.
+Its concentric saucer, swept hull and two long nacelles have aligned intact,
+light, heavy and severe frames with measured lamps and physical debris. It uses
+the ordinary flight and warp systems. Masters, source-reference attribution and
+the built-in imagegen prompts are in `showcase-assets/replacement-ships/crossfield/`.
 
 The shipbuilding page displays the original hull artwork in six station ranks
 with distinct **Cargo & transport**, **Combat fleet** and **Science & support**
@@ -51,8 +78,9 @@ Keyboard and the existing controller navigation activate the same controls.
 Selected hull artwork fits a fixed image area beside a wrapping name and price;
 the image cannot extend over the requirement or statistics below it.
 
-Upgrade the **facility** to unlock each successive role tier. Cargo capacity and
-the strongest combat hull/shield options improve at every rank. Support branches
+Upgrade the **facility** to unlock each successive role tier. Freight choices
+include early bulk capacity and later industrial or armored hulls. The strongest
+combat hull/shield options improve at every rank. Support branches
 preserve distinct medical and exploration jobs: the six-DOT Olympic does not
 become an obsolete version of an explorer. All ship statistics, prices, default
 equipment and mass-based construction times retain their original owners. New
@@ -61,11 +89,11 @@ and older saves without facility progress start at level 1.
 | Rank | Facility | Upgrade price | Cargo highlight | Combat highlight | Support highlight |
 | --- | --- | ---: | --- | --- | --- |
 | 1 | Orbital outpost | Included | 50 t runabout | Saber escort | Expedition shuttles |
-| 2 | Escort assembly | 10,000 L | 200 t local transport | Akuzi heavy escort | Nova / NX survey and exploration |
+| 2 | Escort assembly | 10,000 L | 2,400 t Tug Class II | Akuzi heavy escort | Nova / NX survey and exploration |
 | 3 | Fleet shipyard | 25,000 L | 500 t Kingston carrier | Ambassador / Vega cruisers | Olympic medical response |
 | 4 | Advanced construction | 60,000 L | 900 t Nebula freighter | Akira / Defiant / Prometheus | Intrepid exploration |
 | 5 | Capital drydock | 120,000 L | 2,000 t armored freight | Sovereign / Galaxy Dreadnaught | Galaxy exploration flagship |
-| 6 | Federation starbase | 300,000 L | 2,400 t bulk carrier | Dreadnaught capital ship | Earlier specialist designs remain available |
+| 6 | Federation starbase | 300,000 L | Earlier freight designs remain available | Dreadnaught capital ship | Earlier specialist designs remain available |
 
 The next upgrade shows its price and newly available classes. Upgrades are
 immediate, sequential purchases within 1,400 units of Earth Heavy Shipyard.
@@ -80,13 +108,57 @@ the same levels. Locked purchases are rejected by the production owner as well
 as disabled in the interface. Existing paid orders keep their deadlines and
 finish normally, including higher-tier hulls bought before facility progression.
 
-A successful verified upgrade triggers the station rank sequence once. The
-original station, shared construction work, power glow and expanding rings frame
-the new rank and the role-specific blueprints it unlocks. The preview before
-purchase lists the next rank's price and improvements. The sequence is skippable,
-returns to the new rank after about six seconds, and respects reduced motion.
-Closing the page cancels presentation only. Failed saves and Continue cannot
-replay a rank sequence or charge again. Rendering cannot purchase an upgrade.
+A successful verified upgrade triggers the station rank sequence once. The game's
+original skull-and-sword emblem and both Flash Trek / Vexed Mirror wordmarks form
+the rank insignia. `shipyard-ranks.js` owns six presentation palettes: gunmetal,
+ice blue, reactor cyan, void violet, crimson chrome and obsidian with a crimson
+core. SVG compositions retain the source PNG artwork, adding metal framing,
+chevrons, blade light and progressively stronger eye/core illumination. The
+wordmarks use their original lettering. Brand artwork is decoded before playback.
+Each palette also supplies the ship reveal's borders, highlights and controls.
+A fixed featured ship (the highest priced newly unlocked class) then appears
+above the complete manifest. Each ship's original silhouette blends into full
+color with a short plasma release. The complete presentation uses one
+4.6-second clock: paused Web Animations are sought from the host's actual RAF
+timestamps. Opacity and transforms carry motion; the station canvas is painted
+only on preparation or resize. Featured artwork never switches during the reveal.
+The stereo sound sequence is built from seven preserved recordings in
+`assets/game-sounds/source-material/`: heavy doors and hatches, cargo machinery,
+engine rumble, hull contact, a large blast and electrical arcing. Their original
+hashes and collection paths are recorded in `provenance.json`. The charge uses
+irregular machinery grains and pressure; the impact leads with dry steel contact;
+ship unlocks use five mechanical clamp edits; the ending is a heavy chamber seal.
+These cues have no oscillator-generated notes, pitch ladder or electronic chirps.
+Narrow upper-band whines are suppressed while bass and contact attacks remain.
+Each rank has its own charge, impact and seal treatment; higher ranks use slower,
+larger material and denser mechanical pressure. The 23 generated 48-kHz recordings
+carry their short room reflections inside the assets;
+playback adds no live convolution work. The four cue types use the shared sound
+mixer, mute setting and visibility gates. The blueprint bank cycles through its
+five contact edits without changing the ship IDs or number of unlock events.
+Closing or skipping stops sounds and cancels every presentation animation.
+`tools/build-shipyard-audio.py --check` validates source and oversampled peaks,
+stereo channels, faded tails, source hashes, sustained upper-band tones and every
+rank's complete eleven-ship mix before compression. Add `--preview` to export a
+full rank-six WAV/MP3 audition under ignored `test-results/shipyard-audio/`.
+The sequence stays on its completed reveal until
+**Explore new ships**, Skip, Escape or controller Back returns to the new rank's
+highlighted cards. Reduced motion reveals the complete manifest immediately,
+without animation or a burst of per-ship sounds. The preview before purchase
+lists the next rank's price and improvements. Failed saves and Continue cannot
+replay a rank sequence or charge again. Presentation cannot purchase an upgrade.
+
+`tests/browser-shipyard-unlocks.py` checks the six original-art emblem treatments,
+distinct palettes and pixels, shared clock, stable featured art, all rank/viewport
+layouts, preparation cancellation and reduced motion.
+`tests/browser-shipyard-audio.py` plays the complete eleven-ship sequence through
+the real mixer, checks both output channels and all contact variants, and verifies
+that mute and stopping the sequence silence its voices. It also checks that all
+six ranks select their own audio profiles.
+`tests/browser-shipyard-pacing.py --label before|after` records real browser RAF
+intervals, reveal update intervals, callback cost and long tasks using the same
+saved 1,200-crew fixture and viewport. It writes raw samples separately from the
+summary; these headless browser measurements do not qualify a physical display.
 
 Each order reserves a place in the single assembly cradle. Build time is
 `36 + 9 * massClass` simulation seconds. The listed latinum price includes the
@@ -237,7 +309,8 @@ claims, deadlines, escrow and exactly-once payments.
 Legacy owned orders join the command index during simulation initialization;
 existing captains do not need to reassign their saved fleet after updating.
 Existing follow/hold/travel orders remain compatible. Ship purchasing and the
-assembly queue remain at Earth Heavy Shipyard; **Open Fleet** opens this tab.
+assembly queue remain at Earth Heavy Shipyard. Open **Inventory > Fleet** to
+manage commissioned ships.
 Inventory arrangement, collectables and delivery pagination are retained.
 
 Follow retains a scheduled retry after a failed cooperative route search. A
@@ -319,3 +392,8 @@ pixels, mobile rank presentation, reduced motion, Federation-only build validati
 locked purchases, paid upgrades, double-click protection, failed-save rollback,
 controller selection, a newly unlocked purchase, Continue and layouts from
 375-pixel phones through desktop windows.
+
+`python tests/browser-crossfield.py` checks the Crossfield's real rank-four reveal,
+paid order, commission, command transfer, Inventory artwork and Continue. It also
+checks animated pixels at all four damage stages and reuses the shared real weapon
+launch/Canvas alignment check for every stage, supported weapon and heading.

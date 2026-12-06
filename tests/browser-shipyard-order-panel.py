@@ -21,7 +21,7 @@ try:
    const ensure=nativeShipEquipment.ensure;window.nativeShipEquipment={...nativeShipEquipment,ensure(s,h=s,d){if(s?.captain&&s===h)window.__panelState=s;return ensure(s,h,d);}};
    window.nativeSimulationFrame={...nativeSimulationFrame,run(){}};startNativeDevGame();
   }''')
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   page.evaluate('''()=>{
    const s=nativeNpcDev.getState();window.__panelState=s;
    Object.assign(s,{devMode:false,captain:'Order Panel Test',shipName:'ISS Original',shipType:7,system:1,localBody:3,localBodySystem:1,localSystemVersion:2,phase:'flight',landed:false,latinum:2000000,vx:0,vy:0,speed:0});

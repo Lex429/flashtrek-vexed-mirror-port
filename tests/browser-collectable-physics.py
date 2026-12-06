@@ -12,7 +12,7 @@ try:
   channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
-  url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off';page.goto(url);page.locator('[data-menu="dev"]').click(timeout=120000)
+  url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html';page.goto(url);page.locator('[data-menu="dev"]').click(timeout=120000)
   page.wait_for_function('()=>nativeNpcDev.getState()?.collectableMotion?.items&&nativeSolAsteroids.placements.length',timeout=120000)
   def capture_state():
    page.evaluate('''()=>{window.__relicState=null;const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(s){window.__relicState=s;return restore(s);};}''')

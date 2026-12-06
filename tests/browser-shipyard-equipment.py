@@ -75,11 +75,8 @@ try:
      while prev.count() and prev.is_enabled():prev.click()
    raise AssertionError('Missing equipment '+selector)
   for tab in ['upgrades','weapons','shields','materials','build']:
-   page.locator(f'[data-yard-tab="{tab}"]').click()
-   if tab=='upgrades':
-    assert page.locator('.mars-tech-summary').is_visible();page.locator('[data-tech-equipment]').click()
-   assert slot('#shipyard-services','weapon',0).is_visible();assert page.locator('#shipyard-services [data-hull-system]').is_visible();assert page.locator('[data-yard-action="toggle-layout"]').count()==0
-  page.locator('[data-yard-tab="build"]').click()
+   page.locator(f'[data-yard-tab="{tab}"]').click();assert slot('#shipyard-services','weapon',0).is_visible();assert page.locator('#shipyard-services [data-hull-system]').is_visible();assert page.locator('[data-yard-action="toggle-layout"]').count()==0
+  page.locator('[data-yard-tab="upgrades"]').click()
   page.evaluate('''()=>{const s=__gearState,eq=nativeShipEquipment.ensure(s);eq.instances[eq.slots.engineering[0]].condition=50;nativeShipSystems.invalidate(s);nativeShipyardServices.render();}''')
   parity=[]
   for kind,index in [('weapon',0),('engineering',0),('shield',0),('repairDrone',0),('hull',0)]:

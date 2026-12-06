@@ -52,7 +52,7 @@ test('actual player and NPC launches and Canvas packets use the selected hardwar
   const restored=plain(event);near(w.nativeWeaponRules.emitter(from,restored).x,expected.x,'restored muzzle');
   checked++;shots.reset();
  }
- assert.equal(checked,89*3*4*3*4);
+ assert.equal(checked,w.nativeShipDefinitions.registered().length*3*4*3*4);
 });
 test('invalid bank coordinates and empty banks are rejected, while legacy single-mount definitions remain usable',async()=>{
  const {w}=await fixture(),api=w.nativeShipDefinitions;

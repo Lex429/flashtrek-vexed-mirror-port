@@ -76,7 +76,7 @@ try:
         errors=[];failed=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:failed.append(f'{r.status} {r.url}') if r.status>=400 else None)
-        page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto(base+'/html-games/broken-mirror-port/index.html')
         page.locator('[data-menu="dev"]').click(timeout=30000)
         page.wait_for_function('()=>window.nativeNpcDev?.getState() && nativeSolAsteroids.placements.length')
         report={}
@@ -160,9 +160,8 @@ try:
         assert result['raw']==before['raw']-2 and result['stock']==before['stock']+1 and result['ore']==before['ore']
         assert result['wallet']+result['treasury']==before['wallet']+before['treasury']
         page.locator('[data-refine-deuranium]').scroll_into_view_if_needed();page.screenshot(path=str(OUT/'actual-refinery-controls.png'))
-        page.locator('[data-prospect-ore="deuranium"]').click()
-        assert page.evaluate('nativeAsteroidCombat.target.oreType')=='deuranium'
-        report['player']={'realMouseMining':True,'savedMidCut':True,'pausedDamage':True,'collectedExactlyOnce':True,'refinery':result,'typedProspecting':True}
+        assert page.locator('[data-prospect-ore]').count()==0
+        report['player']={'realMouseMining':True,'savedMidCut':True,'pausedDamage':True,'collectedExactlyOnce':True,'refinery':result,'planetProspectingRemoved':True}
         report['medical']=page.evaluate(r'''async()=>{
           const check=(v,m)=>{if(!v)throw Error(m);},s=JSON.parse(JSON.stringify(__deuraniumState));
           const medic=s.civilianTraffic.ships.find(e=>e.shipType===58),target=s.civilianTraffic.ships.find(e=>e.shipType!==58&&e.hull>0&&nativeShipDefinitions.forEntity(s,e,{category:'civilian'}).hull===100);

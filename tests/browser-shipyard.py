@@ -63,7 +63,7 @@ try:
         page.wait_for_function('()=>nativeShipyardServices.docked && nativeShipyardServices.active',timeout=90000)
         pose=page.evaluate('''()=>{const s=window.__shipyardState,p=vexedSolFlight.shipPosition(s),d=s.shipyardDock;return {error:Math.hypot(p.x-d.plan.x,p.y-d.plan.y),berth:d.plan.berth,lights:nativeShipyardServices.appearance(s).lights};}''')
         assert pose['error']<.7 and pose['lights'] is False,pose
-        assert page.locator('[data-yard-tab]').count()==5
+        assert page.locator('[data-yard-tab]').count()==6
         page.wait_for_function('()=>document.querySelector("#shipyard-services [data-ship-preview]")?.classList.contains("ready")')
         page.locator('[data-tech-mode="list"]').click()
         assert page.locator('.mars-upgrade-choice').count()==9

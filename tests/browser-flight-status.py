@@ -29,7 +29,7 @@ def main():
             page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
             page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
             page.locator('[data-menu="dev"]').click(timeout=60000)
-            page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200&&nativeCombatShots.isReady()&&nativeFlightStatus.snapshot().region',timeout=120000)
+            page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()&&nativeFlightStatus.snapshot().region',timeout=120000)
             page.evaluate('''()=>{
               window.__flightBase=JSON.stringify(nativeNpcDev.getState());window.__flightBlocked=nativeSimulation.blocked;
               window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
@@ -245,7 +245,7 @@ def main():
               const s=nativeNpcDev.getState(),snapshot=nativeAsteroidMotion.snapshot(),rock=nativeSolAsteroids.find(__flightRamId,2);
               return {x:rock.x,saved:s.asteroidMotion.rocks[__flightRamId],contacts:snapshot.contacts.filter(c=>c.rockId===__flightRamId),selfContacts:snapshot.rockContacts.filter(c=>c.a===c.b),population:s.civilianTraffic.ships.length};
             }''')
-            assert ram['contacts'] and not ram['selfContacts'] and ram['population']==1200,ram
+            assert ram['contacts'] and not ram['selfContacts'] and ram['population']==840,ram
             assert ram['x']>=report['ram']['startX']-1,ram
             report['ram'].update(ram);page.screenshot(path=str(OUT/'ram-after.png'))
             page.keyboard.press('Escape');page.wait_for_function('()=>nativePause.active&&document.querySelector("#flight-status").dataset.paused==="true"')

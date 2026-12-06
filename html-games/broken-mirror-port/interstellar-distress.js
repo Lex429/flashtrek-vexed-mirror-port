@@ -1,7 +1,7 @@
 /* Persistent initial casualties, using existing crews and the shared repair owners. */
 (() => {
  'use strict';
- const version=1,limit=96,badlandsLimit=160;
+ const version=1,populationScale=(window.nativeCivilianPopulation?.total||1200)/1200,limit=Math.round(96*populationScale),badlandsLimit=Math.round(160*populationScale);
  const available=new WeakMap();
  const random=seed=>{let n=seed>>>0;return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};};
  const rank=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return (n^(n>>>16))>>>0;};
@@ -22,7 +22,7 @@
    for(let slot=0;slot<count&&points.length<limit;slot++){
     const along=(slot===0?0:slot===1?330:-330)+(r()-.5)*70,across=side+(r()-.5)*140;
     const point={key:lane.id+':'+slot,lane:lane.id,from:lane.from,to:lane.to,system:site.owner,x:site.x+dx*along-dy*across,y:site.y+dy*along+dx*across,heading:Math.atan2(dy,dx)+(r()-.5)*2,reason:['supplies','drones','both'][points.length%3]};
-    if(clear(point)&&points.every(p=>Math.hypot(p.x-point.x,p.y-point.y)>220))points.push(point);
+    if(!(point.system===1&&window.nativeSolTraffic)&&clear(point)&&points.every(p=>Math.hypot(p.x-point.x,p.y-point.y)>220))points.push(point);
    }
    if(points.length===limit)break;
   }
@@ -46,20 +46,22 @@
    const heading=Math.atan2(origin.y-home.p.y,origin.x-home.p.x),entry=region.arrival(heading);
    if(gates.some(p=>Math.hypot(p.x-entry.x,p.y-entry.y)<1600))continue;
    gates.push(entry);const cluster=gates.length;
-   add(entry.x*.988,entry.y*.988,4,'entry-'+cluster);
-   add(entry.x*.84,entry.y*.84,4,'inward-'+cluster);
+   const count=Math.max(1,Math.round(4*populationScale));
+   add(entry.x*.988,entry.y*.988,count,'entry-'+cluster);
+   add(entry.x*.84,entry.y*.84,count,'inward-'+cluster);
    if(gates.length>=16)break;
   }
   // Additional pockets make the interior denser without filling every viewport.
   for(let cluster=0;points.length<badlandsLimit&&cluster<64;cluster++){
    const angle=cluster*2.3999632297+.45,radius=.12+Math.sqrt(r())*.66;
-   add(Math.cos(angle)*rx*radius,Math.sin(angle)*ry*radius,8,'core-'+cluster);
+   add(Math.cos(angle)*rx*radius,Math.sin(angle)*ry*radius,Math.max(1,Math.round(8*populationScale)),'core-'+cluster);
   }
   return points;
  }
  function eligible(s,e){
   // Retain the original named roster and its demonstrations/legacy ledgers.
   if(!(e.populationVersion>=1))return false;
+  if(window.nativeSolTraffic?.resident(e))return false;
   if(!['mining','trading','freight'].includes(e.role)||!(e.hull>0)||e.phase==='disabled'||e.phase==='destroyed'||e.playerOwned||e.regionalResident||e.scriptedDemo||e.interstellarDistress||e.factionAssignment||e.federationAssignment)return false;
   const waiting=e.task?.kind==='idle'&&e.task.phase==='idle';
   // A free crew can still be moving to its holding position. The life owner's
@@ -113,6 +115,7 @@
   let added=0;
   for(const point of saved.points){
    if(used.has(point.key)||point.blocked)continue;
+   if(point.system===1&&window.nativeSolTraffic){point.blocked=true;continue;}
    const viewer=window.nativeManualFlight.position(s);if(Math.hypot(point.x-viewer.x,point.y-viewer.y)<2500)continue;
    let best=-1,priority=-1,distance=Infinity;
    for(let i=0;i<candidates.length;i++){

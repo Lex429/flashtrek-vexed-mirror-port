@@ -35,7 +35,7 @@ try:
     assert page.locator('[data-clue-system]').inner_text()=='' and page.locator('[data-clue-place]').inner_text()==''
     assert f'Find {model["remaining"]} more' in page.locator('.collectable-clue-locked').inner_text()
   url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html';page.goto(url);page.locator('[data-menu="dev"]').click(timeout=120000)
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   page.wait_for_function('()=>!nativeMenuTransition.snapshot().active')
   def capture_state():
    page.evaluate('()=>{window.__relicState=null;const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(s){window.__relicState=s;return restore(s);};}')

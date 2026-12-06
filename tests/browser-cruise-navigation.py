@@ -12,7 +12,7 @@ try:
         channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda error:errors.append(str(error)));page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.locator('[data-menu="dev"]').click(timeout=90000)
-        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200&&nativeCombatShots.isReady()',timeout=120000)
+        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)
         baseline=page.evaluate('''()=>{
           const original=nativeSimulation;window.__simulation=original;window.nativeSimulation={...original,blocked:()=>true};nativeSimulationHost.checkpoint();
           const s=JSON.parse(JSON.stringify(nativeNpcDev.getState()));Object.assign(s,{devMode:false,system:1,localBody:3,localBodySystem:1,localSystemVersion:nativeSystemCatalog.version,x:600,y:-800,angle:0,antimatter:1000,latinum:10000,localCruise:null,arrivalApproach:null,landed:false});nativeShipMotion.stop(s);nativeManualFlight.initializeRegion(s);
@@ -66,11 +66,53 @@ try:
         page.locator('#mapBtn').click();select_body(choice['system'],choice['body'])
         assert page.locator('[data-action="cruise"]').is_hidden();assert page.locator('[data-action="warp"]').is_enabled()
         assert choice['name'] in page.locator('.map-destination-info h3').inner_text()
+        # The quote must explain the real launch threshold as well as the debit.
+        fuel_quote=page.evaluate('''choice=>{
+          window.__fuelSimulation=nativeSimulation;window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
+          // Use an interstellar departure far enough away for a nonzero debit.
+          const flight=nativeManualFlight,origin=flight.position(__s),stats=nativeShipDefinitions.forEntity(__s);
+          const reach=(Number(stats.antimatterUseOrPopulationEffect)*6+2)*(Number(stats.warpSpeedMultiplier)||1)*flight.unitsPerChartPoint*5+nativeNavigation.destination(__s,choice).distance;
+          for(let i=0;i<16;i++){
+            const angle=i*Math.PI/8,point={x:origin.x+Math.cos(angle)*reach,y:origin.y+Math.sin(angle)*reach};
+            if(flight.regionAtPoint(__s,point,__s.system).system!==null)continue;
+            __s.x+=point.x-origin.x;__s.y+=point.y-origin.y;nativeShipMotion.stop(__s);flight.initializeRegion(__s);break;
+          }
+          const q=nativeNavigation.call('state',choice).selected;window.__fuelBeforePreview=__s.antimatter;
+          __s.antimatter=Math.max(0,q.fuelRequired-3);nativeGalaxyMap.refresh();
+          return {...nativeNavigation.call('state',choice).selected,available:__s.antimatter};
+        }''',choice)
+        assert fuel_quote['fuel']>0 and fuel_quote['fuelShortfall']>0,fuel_quote
+        assert page.locator('.map-warp-fuel').is_visible()
+        assert page.locator('[data-warp-fuel="cost"]').inner_text()==f"{fuel_quote['fuel']} t"
+        assert page.locator('[data-warp-fuel="available"]').inner_text()==f"{fuel_quote['available']} t"
+        assert page.locator('[data-warp-fuel="balance"]').inner_text()==f"Need {fuel_quote['fuelShortfall']} t more"
+        assert page.locator('[data-action="warp"]').is_disabled()
+        denied=page.evaluate('''choice=>{const before=JSON.stringify(__s),r=nativeNavigation.call('course',choice);return {ok:r.ok,error:r.error,unchanged:before===JSON.stringify(__s)};}''',choice)
+        assert not denied['ok'] and denied['unchanged'] and str(fuel_quote['fuelShortfall']) in denied['error'],denied
+        for width,height in [(390,844),(700,420)]:
+            page.set_viewport_size({'width':width,'height':height})
+            quote_box=page.locator('.map-warp-fuel').bounding_box();button=page.locator('[data-action="warp"]').bounding_box()
+            assert quote_box and quote_box['x']>=0 and quote_box['x']+quote_box['width']<=width and quote_box['y']+quote_box['height']<=height,quote_box
+            assert button and button['x']>=0 and button['x']+button['width']<=width and button['y']+button['height']<=height,button
+            assert page.evaluate('document.querySelector("#galaxy-map").scrollWidth<=innerWidth')
+            page.screenshot(path=str(OUT/f'warp-fuel-shortfall-{width}.png'))
+        page.set_viewport_size({'width':1280,'height':850})
+        page.evaluate('required=>{__s.antimatter=required;nativeGalaxyMap.refresh();}',fuel_quote['fuelRequired'])
+        assert page.locator('[data-action="warp"]').is_enabled()
+        assert page.locator('[data-warp-fuel="balance"]').inner_text()==f"After warp: {fuel_quote['fuelRequired']-fuel_quote['fuel']} t"
+        assert page.locator('.map-warp-fuel').get_attribute('data-shortfall')=='false'
+        page.evaluate('()=>{__s.antimatter=__fuelBeforePreview;nativeGalaxyMap.refresh();}')
+        quote_before_warp=page.evaluate('choice=>nativeNavigation.call("state",choice).selected',choice)
+        assert page.locator('[data-warp-fuel="available"]').inner_text()=='1,000 t'
+        page.screenshot(path=str(OUT/'warp-fuel-ready.png'))
+        page.evaluate('()=>{window.nativeSimulation=__fuelSimulation;nativeSimulationHost.checkpoint();}')
         action('warp');page.wait_for_function('()=>vexedWarp.assetsReady||vexedWarp.phase==="error"',timeout=90000)
         assert page.evaluate('vexedWarp.assetsReady'),page.evaluate('vexedWarp.snapshot()')
         target=page.evaluate('''()=>{const r=vexedWarp.report,body=nativeSystemCatalog.bodies(__s.system).find(b=>b.id===r.destinationBodyId),goal=vexedSolFlight.bodyPosition(body),ship=vexedSolFlight.shipPosition(__s);return {report:r,body:__s.localBody,distance:Math.hypot(goal.x-ship.x,goal.y-ship.y),home:nativeSystemCatalog.homeId(__s.system)};}''')
         assert target['report']['destinationBodyId']==choice['body'] and target['body']==choice['body'],target
         assert target['distance']<1500 and target['body']!=target['home'],target
+        assert target['report']['fuelUsed']==quote_before_warp['fuel'] and target['report']['fuelRemaining']==1000-quote_before_warp['fuel'],target['report']
+        report['fuelPreview']={'cost':quote_before_warp['fuel'],'have':1000,'minimum':fuel_quote['fuelRequired'],'missing':fuel_quote['fuelShortfall'],'refuelRefresh':True,'matchedActualDebit':True,'responsiveLayouts':2}
         page.screenshot(path=str(OUT/'selected-star-warp.png'));page.locator('.warp-continue').click();page.wait_for_function('()=>!vexedWarp.active||vexedWarp.phase==="error"',timeout=45000)
         assert page.evaluate('vexedWarp.phase')=='idle';page.wait_for_selector('#cruise-controls:not([hidden])');page.keyboard.press('c')
         assert page.evaluate('!__s.arrivalApproach')

@@ -98,7 +98,7 @@ def main():
             page.add_init_script("""(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>{if(callback.name==='draw')window.__lifeDraw=callback;return raf(timestamp=>{if(callback.name==='draw'){if(window.__freezeLifeFrames)return;window.__lifeFrameTime=timestamp;}return callback(timestamp);});};})()""")
             page.on('pageerror',lambda error:errors.append(str(error)))
             page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)
-            page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
+            page.goto(base+'/html-games/broken-mirror-port/index.html')
             page.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
             page.evaluate('startNativeDevGame()')
             page.evaluate("nativeShipEffects.prepare(47,'civilian')")

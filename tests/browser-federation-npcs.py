@@ -17,7 +17,7 @@ try:
   legacy.route('**/federation-fleet.js*',lambda route:route.fulfill(content_type='text/javascript',body=old_fleet))
   old=legacy.new_page();old.on('pageerror',lambda e:errors.append(str(e)));old.goto(base)
   old.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-  old.evaluate('startNativeDevGame()');old.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  old.evaluate('startNativeDevGame()');old.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   saved=old.evaluate('''()=>{window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();return JSON.stringify(nativeNpcDev.getState());}''')
   original=json.loads(saved);old_types=sorted(set(e['shipType'] for e in original['civilianTraffic']['ships'] if e.get('ownerGovernmentId')==1 and e.get('federationDutyVersion')))
   (OUT/'legacy-save.json').write_text(saved,encoding='utf8')
@@ -38,7 +38,7 @@ try:
    for(const before of original.civilianTraffic.ships){const after=nativeNpcLives.find(s,before.id);for(const key of fields)if(JSON.stringify(before[key])!==JSON.stringify(after[key]))throw Error('Migration changed an existing job/holder: '+before.id+'/'+key+' '+JSON.stringify({before:before[key],after:after[key],role:before.role,system:before.system}));}
    return {oldTypes:[...new Set(s.civilianTraffic.ships.map(e=>e.shipType))],queued:nativeNpcLives.initialize(s).federationFleet.pending.length,population:s.civilianTraffic.ships.length};
   }''',saved)
-  assert migrated['population']==1200 and migrated['queued']>0,migrated
+  assert migrated['population']==840 and migrated['queued']>0,migrated
   # Let the real saved jobs finish in analytical time. This is a functional
   # calendar exercise, not a display/FPS measurement or a new encounter fleet.
   progressed=page.evaluate('''()=>{
@@ -54,7 +54,7 @@ try:
     patrols:s.civilianTraffic.ships.filter(e=>e.role==='patrol'&&e.task?.requirements.fleetPatrol).length,
     queue:nativeNpcLives.initialize(s).federationFleet.pending.length};
   }''')
-  assert progressed['population']==1200 and progressed['medical']==100 and progressed['commissioned']>=5 and progressed['patrols']>0,progressed
+  assert progressed['population']==840 and progressed['medical']==70 and progressed['commissioned']>=5 and progressed['patrols']>0,progressed
   assert all(t in progressed['types'] for t in page.evaluate('nativeFederationFleet.types')),progressed
   (OUT/'fleet-save.json').write_text(page.evaluate('JSON.stringify(__fleetState)'),encoding='utf8')
   print(json.dumps({'oldSaveMigrated':True,**progressed}),flush=True)

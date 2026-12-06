@@ -5,7 +5,7 @@ const options={repairs:true,regional:true,access:true,population:true,corridors:
 const money=f=>Object.values(f.lives.initialize(f.state).markets).reduce((n,m)=>n+m.credits,0)+f.state.civilianTraffic.ships.reduce((n,e)=>n+e.credits,0);
 const supplies=f=>Object.values(f.state.solEconomy.ports).reduce((n,a)=>n+a[7],0)+Object.values(f.lives.initialize(f.state).markets).filter(m=>m.system!==1).reduce((n,m)=>n+m.stock[7],0)+[...f.state.civilianTraffic.ships,...f.state.solEconomy.freighters].reduce((n,e)=>n+(e.repairDeuranium||0)+(e.cargo?.good===7?e.cargo.tons:0)+(e.good===7?e.tons:0),0);
 function valid(f){
- assert.equal(f.state.civilianTraffic.ships.length,1200);assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ assert.equal(f.state.civilianTraffic.ships.length,840);assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
  for(const m of Object.values(f.lives.initialize(f.state).markets)){assert.ok(m.fundsReserved>=-1e-6&&m.fundsReserved<=m.credits+1e-6);for(let g=0;g<9;g++)assert.ok(m.reserved[g]>=-1e-6&&m.reserved[g]<=m.stock[g]+1e-6);}
  assert.equal(new Set(f.state.minedAsteroids).size,f.state.minedAsteroids.length);
 }

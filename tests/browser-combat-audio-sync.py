@@ -50,7 +50,7 @@ with sync_playwright() as p:
     page.add_init_script(CAPTURE)
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)
-    page.goto(BASE + '/html-games/broken-mirror-port/index.html?devFleet=off')
+    page.goto(BASE + '/html-games/broken-mirror-port/index.html')
     page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
     page.locator('#menu-sound-toggle').click();page.locator('#menu-sound-toggle').click()
     try:

@@ -2,10 +2,10 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const source=file=>fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8');
 function fixture(){
  let time=1000,blocked=false,images=0,reads=0;const canvases=[],draws=[],filters=[],procedural=[];
- const context=()=>new Proxy({canvas:{width:800,height:600},getTransform:()=>({a:1,b:0,c:0,d:1}),drawImage(...a){draws.push(a);},arc(){procedural.push('arc');},createRadialGradient(){procedural.push('gradient');return {addColorStop(){}};},createLinearGradient:()=>({addColorStop(){}}),getImageData(){reads++;return {data:new Uint8ClampedArray(24*24*4).fill(255)};}},{get:(t,k)=>k in t?t[k]:()=>{},set(t,k,v){if(k==='filter')filters.push(v);t[k]=v;return true;}});
+ const context=()=>new Proxy({canvas:{width:800,height:600},getTransform:()=>({a:1,b:0,c:0,d:1}),drawImage(...a){draws.push(a);},fillRect(){procedural.push('sparkle');},arc(){procedural.push('arc');},createRadialGradient(){procedural.push('gradient');return {addColorStop(){}};},createLinearGradient:()=>({addColorStop(){}}),getImageData(){reads++;return {data:new Uint8ClampedArray(24*24*4).fill(255)};}},{get:(t,k)=>k in t?t[k]:()=>{},set(t,k,v){if(k==='filter')filters.push(v);t[k]=v;return true;}});
  const document={createElement(){const c={width:0,height:0,getContext:context};canvases.push(c);return c;}};
  const art={src:'ore.png',complete:true,naturalWidth:2048,naturalHeight:2048};
- const rocks=new Map(),window={nativeSimulation:{now:()=>time,blocked:()=>blocked},nativeCombatShots:{reset(){},weaponVisual(){}},nativeSolAsteroids:{find:(id,system)=>{const r=rocks.get(Number(id));return system===undefined||r?.system===system?r:null;},image:()=>{images++;return art;}}};
+ const rocks=new Map(),window={nativeSimulation:{now:()=>time,blocked:()=>blocked},nativeCombatShots:{reset(){},weaponVisual(){}},nativeSolAsteroids:{get placements(){return [...rocks.values()].filter(r=>r.system===1);},forSystem:system=>[...rocks.values()].filter(r=>r.system===system),find:(id,system)=>{const r=rocks.get(Number(id));return system===undefined||r?.system===system?r:null;},image:()=>{images++;return art;}}};
  for(const file of ['effect-visibility.js','ore-sprite-cache.js','asteroid-combat.js'])vm.runInNewContext(source(file),{window,document,console});
  const state={system:1,asteroidOreDrops:{},minedAsteroids:[]},ctx=context();
  const rock=(id,x,y,system=1)=>{const r={slotId:id,x,y,system,size:40,oreImage:'ore.png'};rocks.set(id,r);state.minedAsteroids.push(id);state.asteroidOreDrops[id]=15;return r;};
@@ -38,4 +38,24 @@ test('ore sprite cache stays bounded under artwork, zoom and collection-glow chu
  const f=fixture(),cache=f.window.nativeOreSpriteCache;
  for(let i=0;i<500;i++)cache.draw(f.ctx,{...f.art,src:i+'.png'},{x:0,y:0,size:10+i%180,glow:i%20,treated:i%2===0});
  const s=cache.snapshot();assert.ok(s.counters.evictions>0);assert.ok(s.entries<=s.limits.entries);assert.ok(s.bytes<=s.limits.bytes);cache.reset();assert.equal(cache.snapshot().bytes,0);
+});
+
+test('container artwork uses the real ore transporter without ore lookups or cargo mutations',()=>{
+ const f=fixture(),before=JSON.stringify(f.state),entry={art:f.art,size:60,heading:.7,position:{x:0,y:0},born:1000,index:1};
+ const view={ship:{x:0,y:0},cx:400,cy:300,now:2100,zoom:1,w:800,h:600};
+ f.window.nativeAsteroidCombat.drawTransport(f.ctx,entry,view);
+ assert.ok(f.draws.length>0);assert.ok(f.procedural.includes('sparkle'),'alpha-sampled light points use the ore renderer');
+ assert.deepEqual(f.metrics(),{images:0,reads:1});assert.equal(JSON.stringify(f.state),before);
+ const draws=f.draws.length,reads=f.metrics().reads;
+ f.window.nativeAsteroidCombat.drawTransport(f.ctx,{...entry,position:{x:9000,y:9000}},view);
+ assert.equal(f.draws.length,draws);assert.equal(f.metrics().reads,reads);
+});
+
+test('outbound container materialization reverses the same shimmer and respects the ore transport lifetime',()=>{
+ const f=fixture(),entry={art:f.art,size:60,position:{x:0,y:0},born:1000,index:0,materialize:true,delay:0};
+ const view={ship:{x:0,y:0},cx:400,cy:300,now:1000,zoom:1,w:800,h:600};
+ f.window.nativeAsteroidCombat.drawTransport(f.ctx,entry,view);assert.equal(f.draws.length,0);
+ f.window.nativeAsteroidCombat.drawTransport(f.ctx,entry,{...view,now:1800});assert.ok(f.draws.length>0);assert.ok(f.procedural.includes('sparkle'));
+ f.draws.length=0;f.window.nativeAsteroidCombat.drawTransport(f.ctx,{...entry,materialize:false,delay:650},{...view,now:3000});
+ assert.equal(f.draws.length,0,'an expired recovery cannot reappear');
 });

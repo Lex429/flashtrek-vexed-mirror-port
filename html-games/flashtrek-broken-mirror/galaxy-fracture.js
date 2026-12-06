@@ -3,6 +3,8 @@
 (() => {
   'use strict';
   const profile=window.starterShips.get(35);
+  // Replacement artwork already supplies measured, aligned fracture sites.
+  if(window.newShipAnimationProfiles?.[35])return;
   const sites=[['bridge reactor housing',201,159],['neck and collar',201,271],
     ['port forward saucer',78,105],['forward saucer plating',169,77],
     ['starboard forward saucer',308,110],['starboard aft saucer',313,198],

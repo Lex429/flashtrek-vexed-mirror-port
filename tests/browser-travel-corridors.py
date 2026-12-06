@@ -23,7 +23,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def ready(page):
     page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
     page.locator('[data-menu="dev"]').click()
-    page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=90000)
+    page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=90000)
 
 def functional(page,base):
     page.goto(base+'/html-games/broken-mirror-port/index.html');ready(page)
@@ -32,7 +32,7 @@ def functional(page,base):
       const check=(v,m)=>{if(!v)throw Error(m);},copy=v=>JSON.parse(JSON.stringify(v));
       const s=window.__routeProof=copy(nativeNpcDev.getState()),paths=nativeTravelCorridors,route=paths.lanes().find(l=>l.from===1&&l.to===2);
       nativeNpcLives.initialize(s);const population=s.civilianTraffic.ships.length,medical=s.civilianTraffic.ships.filter(e=>e.shipType===58).length;
-      check(population===1200&&medical===100,'Full production fleet was not retained');check(route.sites.length>=6,'Sol–Orion corridor is empty');
+      check(population===nativeCivilianPopulation.total&&medical===nativeCivilianPopulation.medicalTotal,'Full production fleet was not retained');check(route.sites.length>=6,'Sol–Orion corridor is empty');
       const fields=route.sites.map(site=>{const box={minX:site.x-600,minY:site.y-600,maxX:site.x+600,maxY:site.y+600};const scene=nativeShipSystems.query(s,{system:1,...box,categories:['asteroid']});check(scene.rocks.some(r=>r.entity.corridor),'Field missing from canonical collision/targeting scene');return {site:site.id,x:site.x,y:site.y,rocks:scene.rocks.filter(r=>r.entity.corridor).length};});
       const traveller=s.civilianTraffic.ships.find(e=>{if(!e.journey||!e.cargo||e.hull<=0||e.journey.arrivalAt-nativeSimulation.seconds(s)<3)return false;const p=nativeNpcLives.galaxyPosition(s,e),a=nativeManualFlight.anchor(e.system);return Math.hypot(p.x-a.x,p.y-a.y)>5000&&Math.hypot(e.journey.galaxyTo.x-p.x,e.journey.galaxyTo.y-p.y)>2000;});check(traveller,'No real working traveller in the prepared fleet');
       const before=nativeNpcLives.galaxyPosition(s,traveller),origin=nativeManualFlight.anchor(traveller.system),cargo=JSON.stringify(traveller.cargo),task=traveller.task.id,escrow=JSON.stringify(s.civilianTraffic.life.reservations[task]);
@@ -64,7 +64,7 @@ def functional(page,base):
     page.reload();page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
     page.locator('[data-menu="continue-dev"]').click();page.wait_for_function('()=>!!nativeNpcDev.getState()?.routeBrowserProof')
     page.evaluate('nativePause.open()')
-    result['reload']=page.evaluate('''()=>{const s=nativeNpcDev.getState(),p=s.routeBrowserProof,e=nativeNpcLives.find(s,p.miner);if(s.civilianTraffic.ships.length!==1200||s.civilianTraffic.ships.filter(e=>e.shipType===58).length!==100)throw Error('Continue changed population');if(e.task.id!==p.task||e.phase!=='mining'||e.miningStartedAt!==p.miningStartedAt||e.nextActionAt!==p.nextActionAt)throw Error('Continue changed a partial corridor mining job');return {population:1200,medical:100,partialMiningRetained:true};}''')
+    result['reload']=page.evaluate('''()=>{const s=nativeNpcDev.getState(),p=s.routeBrowserProof,e=nativeNpcLives.find(s,p.miner);if(s.civilianTraffic.ships.length!==nativeCivilianPopulation.total||s.civilianTraffic.ships.filter(e=>e.shipType===58).length!==70)throw Error('Continue changed population');if(e.task.id!==p.task||e.phase!=='mining'||e.miningStartedAt!==p.miningStartedAt||e.nextActionAt!==p.nextActionAt)throw Error('Continue changed a partial corridor mining job');return {population:nativeCivilianPopulation.total,medical:nativeCivilianPopulation.medicalTotal,partialMiningRetained:true};}''')
     page.evaluate('nativePause.close()');page.wait_for_timeout(1500)
     page.locator('#space').screenshot(path=str(OUTPUT/'corridor-mining.png'))
     result['painted']=page.evaluate('''()=>{const s=nativeNpcDev.getState(),e=nativeNpcLives.find(s,s.routeBrowserProof.miner),r=nativeSolAsteroids.find(s.routeBrowserProof.rock,s.system);return {miner:e.id,phase:e.phase,rock:r.slotId,artLoaded:!!nativeSolAsteroids.peekImage(r.file),effects:nativeShipEffects.metrics(),corridorGeometry:nativeSolAsteroids.metrics()};}''')

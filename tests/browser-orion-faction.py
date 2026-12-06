@@ -2,6 +2,7 @@
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from shipyard_test_support import dock_equipment_fixture, leave_equipment_fixture, buy_thruster_upgrade
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'test-results/orion/browser'
@@ -19,7 +20,7 @@ try:
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
-  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200')
+  page.evaluate('startNativeDevGame()');page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total')
   artwork=page.evaluate('''async()=>{
     const rows=[];
     for(const type of nativeOrionShips.ids){
@@ -50,11 +51,8 @@ try:
   for ship_type in [449,446,447,448]:
    setup=page.evaluate('''({saved,type})=>{
     if(!nativeSaveStorage.write(JSON.parse(saved)).ok)throw Error('Fixture save failed');resumeNativeGame('dev');const s=nativeNpcDev.getState();
-    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===45&&e.shipType===type&&e.hull>0&&!e.interstellarDistress);
+    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===45&&e.shipType===type&&e.system===2&&!e.journey&&e.hull>0&&nativeFactionDefence.region(s,e)===2);
     if(!e)throw Error('Orion has no local '+type+' hull');
-    nativeNpcLives.interrupt(s,e,'Controlled Orion response fixture');nativePortDocking.release(s,e);
-    for(const key of ['localLeg','journey','dockingMove','dockIntent','navigationRequest'])delete e[key];
-    Object.assign(e,{system:2,factionDutySystem:2,x:1300,y:1200,phase:'holding',nextActionAt:1e9});nativeShipMotion.stop(e);nativeNpcLives.refreshLocation(s,e);nativeShipSystems.refreshShip(s,e,'civilian');
     const guards=s.civilianTraffic.ships.filter(e=>e.ownerGovernmentId===45&&e.role==='patrol'&&e.system===2&&!e.journey&&e.hull>0);
     if(guards.length<nativeFactionFleets.defenderTarget(s,2))throw Error('All Orion patrols left their home system');
     nativeNpcDev.visit(e.id);const target=nativeShipSystems.resolve(s,e.id);nativeShipMotion.stop(s);
@@ -81,7 +79,7 @@ try:
    }''',{'id':setup['id'],'type':ship_type,'event':fired})
    page.evaluate('__tick(60)');cases.append({**setup,**result})
    print(json.dumps(cases[-1]),flush=True)
-  # Exercise the actual normal-mode purchase buttons and Inventory renderer.
+  # Exercise authored hull fitting, orbital upgrades and the Inventory renderer.
   page.evaluate('''saved=>{
     const api=nativeCombatShots;window.nativeCombatShots={...api,restore(state,...args){window.__normalState=state;return api.restore(state,...args);}};
     const equipment=nativeShipEquipment;window.nativeShipEquipment={...equipment,ensure(state,holder=state,...args){if(state?.captain&&holder===state)window.__normalState=state;return equipment.ensure(state,holder,...args);}};
@@ -92,13 +90,16 @@ try:
   }''',initial)
   purchases=[]
   for ship_type in [446,447,448,449]:
-   page.locator('#tradeBtn').click();page.locator('#system-hub [data-tab="shipyard"]').click()
-   button=page.locator(f'#system-hub [data-ship="{ship_type}"]')
-   assert button.is_enabled(),f'Orion hull {ship_type} is not purchasable at Orion'
-   before=page.evaluate('__normalState.latinum');price=page.evaluate('id=>nativeShipDefinitions.get(id).price',ship_type)
-   button.click();assert page.evaluate('__normalState.shipType')==ship_type,page.locator('#system-hub').inner_text()
-   assert page.evaluate('__normalState.latinum')==before-price
-   page.locator('#system-hub .hub-close').click();page.locator('#inventoryBtn').click()
+   before=page.evaluate('__normalState.latinum')
+   # Procurement is covered by the construction suite. This fixture checks
+   # the authored Orion hulls, their actual fitting, flight and saved ownership.
+   page.evaluate("""id=>{
+     const s=__normalState,result=nativeShipEquipment.changeHull(s,id);if(!result.ok)throw Error(result.error);
+     if(!nativeSaveStorage.write(s).ok)throw Error('Hull fixture save failed');resumeNativeGame('normal');
+   }""",ship_type)
+   assert page.evaluate('__normalState.shipType')==ship_type
+   assert page.evaluate('__normalState.latinum')==before
+   page.locator('#inventoryBtn').click()
    page.wait_for_selector('#ship-inventory canvas.ready',timeout=60000)
    assert page.locator('#ship-inventory [data-equipment-kind="engineering"][data-equipment-place="slot"]').count()==1
    assert page.locator('#ship-inventory [data-equipment-kind="shield"][data-equipment-place="slot"]').count()==1
@@ -109,14 +110,13 @@ try:
    after_flight=page.evaluate('''()=>{window.nativeSimulation={...__sim,blocked:()=>true};nativeSimulationHost.checkpoint();return {x:__normalState.x,y:__normalState.y};}''')
    moved=((after_flight['x']-before_flight['x'])**2+(after_flight['y']-before_flight['y'])**2)**.5
    assert moved>.1,f'Purchased Orion hull {ship_type} does not fly with the real controls'
-   purchases.append({'type':ship_type,'priceCharged':price,'inventoryReady':True,'realKeyMovement':moved})
-  page.locator('#tradeBtn').click();page.locator('#system-hub [data-tab="services"]').click()
-  page.locator('[data-view-tab="shop"]').click();page.locator('[data-shop-category="services"]').click()
+   purchases.append({'type':ship_type,'hullFixture':True,'inventoryReady':True,'realKeyMovement':moved})
+  dock_equipment_fixture(page,'__normalState')
   thruster_quote=page.evaluate('nativeShipThrusters.quote(__normalState)');wallet=page.evaluate('__normalState.latinum')
-  page.locator('[data-upgrade-thrusters]').click()
+  buy_thruster_upgrade(page)
   assert page.evaluate('nativeShipThrusters.level(__normalState)')==1
   assert page.evaluate('__normalState.latinum')==wallet-thruster_quote['price']
-  page.locator('.encounter-close').click()
+  leave_equipment_fixture(page,'__normalState')
   page.evaluate('''()=>{
     const s=__normalState,owned=JSON.stringify(s.shipEquipment),thrusters=JSON.stringify(s.shipThrusters);
     if(!nativeSaveStorage.write(s).ok)throw Error('Normal Orion save failed');resumeNativeGame('normal');
@@ -129,10 +129,10 @@ try:
     window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();resumeNativeGame('normal');
     const s=__normalState;
     if(s.shipType!==expected.type||JSON.stringify(s.shipEquipment)!==expected.equipment||JSON.stringify(s.shipThrusters)!==expected.thrusters)throw Error('A real page reload lost the Orion hull, owned fitting or thruster upgrade');
-    if(s.civilianTraffic.ships.length!==1200||s.civilianTraffic.ships.filter(e=>e.shipType===58).length!==100)throw Error('Reload changed the population');
+    if(s.civilianTraffic.ships.length!==nativeCivilianPopulation.total||s.civilianTraffic.ships.filter(e=>e.shipType===58).length!==70)throw Error('Reload changed the population');
   }''',expected)
   assert not errors,errors
-  report={'passed':True,'artwork':artwork,'cases':cases,'purchases':purchases,'thrusterUpgrade':{'level':1,'priceCharged':thruster_quote['price']},'normalContinue':True,'pageReload':True,'errors':errors,'scope':'Functional fixed-step game simulation and actual weapon collision owner; no display FPS qualification.'}
+  report={'passed':True,'artwork':artwork,'cases':cases,'hullFitting':purchases,'thrusterUpgrade':{'level':1,'priceCharged':thruster_quote['price']},'normalContinue':True,'pageReload':True,'errors':errors,'scope':'Functional fixed-step game simulation and actual weapon collision owner; no display FPS qualification.'}
   (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps({'passed':True,'orionTypes':[r['type'] for r in cases],'realWeaponContacts':sum(r['realPatrolContacts'] for r in cases)}))
   browser.close()
 finally:server.shutdown();server.server_close()

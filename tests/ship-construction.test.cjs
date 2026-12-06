@@ -11,7 +11,8 @@ async function setup(saved){
 
 test('Federation construction only offers its own hulls and rejects foreign builds at every facility level, including in Dev',async()=>{
  const {state:s,owner:o,window:w}=await setup(),federation=new Set(w.nativeFederationShips.ids);
- const expected=w.VexedMirrorWorld.ships.filter(h=>federation.has(h.id)&&!h.devOnly).map(h=>h.id);
+ const excluded=new Set([47,426,433,435,438,439,440,441,442,443,444]);
+ const expected=w.VexedMirrorWorld.ships.filter(h=>federation.has(h.id)&&!h.devOnly&&!excluded.has(h.id)).map(h=>h.id);
  assert.deepEqual(plain(o.catalog(s).map(h=>h.id)),plain(expected));
  for(let level=1;level<=6;level++){
   for(const dev of [false,true]){
@@ -26,6 +27,27 @@ test('Federation construction only offers its own hulls and rejects foreign buil
  assert.ok(o.quote(s,58).unlocked,'Federation medical hulls remain available despite their separate NPC role');
 });
 
+test('excluded hulls cannot be ordered or unlocked at any rank, in Dev or through legacy blueprint grants',async()=>{
+ const {state:s,owner:o}=await setup(),excluded=[47,426,433,435,438,439,440,441,442,443,444];
+ for(let level=1;level<=6;level++){
+  assert.ok(o.facilityUpgrade(s).unlocks.every(h=>!excluded.includes(h.id)));
+  for(const dev of [false,true]){
+   s.devMode=dev;const before=JSON.stringify(s);
+   for(const shipType of excluded){
+    assert.equal(o.blueprint(shipType),null);assert.equal(o.quote(s,shipType).ok,false);
+    assert.equal(o.order(s,{shipType},()=>{throw Error('Rejected designs must not save');}).ok,false);
+   }
+   assert.equal(JSON.stringify(s),before);
+  }
+  s.devMode=false;if(level<6)assert.ok(o.upgradeFacility(s,{level:level+1},()=>({ok:true})).ok);
+ }
+ for(const id of [10,34,36])assert.equal(o.quote(s,id).unlocked,true);
+ s.shipConstruction.facility.legacyBlueprints=[34,...excluded];const before=JSON.stringify(s);
+ assert.deepEqual(plain(o.facility(s).legacyBlueprints),[34]);
+ for(const shipType of excluded)assert.equal(o.order(s,{shipType},()=>({ok:true})).ok,false);
+ assert.equal(JSON.stringify(s),before);
+});
+
 test('ship purchases follow the facility level, including in Dev, without spending money on locked orders',async()=>{
  const {state:s,owner:o}=await setup();
  assert.equal(o.facility(s).level,1);const before=JSON.stringify(s);
@@ -37,6 +59,21 @@ test('ship purchases follow the facility level, including in Dev, without spendi
  assert.equal(o.facility(s).level,1);
  const money=s.latinum;assert.equal(o.upgradeFacility(s,{level:2},()=>({ok:true})).ok,true);assert.equal(s.latinum,money);assert.equal(o.facility(s).level,2);
  assert.equal(o.order(s,{shipType:5},()=>({ok:true})).order.price,0,'Dev purchases use the same unlocked rows without charging');
+});
+
+test('Tug II replaces Oberth at rank two, charges its own price and unlocks only once; only the main Intrepid is sold',async()=>{
+ const {state:s,owner:o}=await setup();
+ assert.deepEqual(plain(o.catalog(s).filter(h=>h.name==='Intrepid Class').map(h=>h.id)),[36]);
+ assert.equal(o.quote(s,10).unlocked,false);assert.equal(o.requiredLevel(10),2);
+ assert.ok(o.facilityUpgrade(s).unlocks.some(h=>h.id===10));assert.equal(o.quote(s,47).ok,false);
+ assert.ok(o.upgradeFacility(s,{level:2},()=>({ok:true})).ok);
+ const q=o.quote(s,10),money=s.latinum;assert.equal(q.price,14800);assert.equal(q.hull.cargo,2400);
+ const purchase=o.order(s,{shipType:10},()=>({ok:true}));assert.equal(purchase.ok,true);assert.equal(purchase.order.shipType,10);assert.equal(s.latinum,money-14800);
+ for(let level=3;level<=6;level++){
+  assert.ok(o.facilityUpgrade(s).unlocks.every(h=>![10,47,438].includes(h.id)));
+  assert.ok(o.upgradeFacility(s,{level},()=>({ok:true})).ok);
+ }
+ assert.equal(o.catalog(s).filter(h=>h.id===10).length,1);assert.equal(o.quote(s,36).unlocked,true);
 });
 
 test('facility upgrades are sequential, charged once, verified and persistent independently of the flagship',async()=>{
@@ -54,21 +91,21 @@ test('facility upgrades are sequential, charged once, verified and persistent in
  s.shipType=6;f=await setup(plain(s));assert.equal(f.owner.facility(f.state).level,6);assert.equal(f.state.shipConstruction.facility.history.length,5);
 });
 
-test('role paths cover the complete Federation roster, give stronger cargo and combat choices at each rank, and never require owning the preceding hull',async()=>{
- const {state:s,owner:o}=await setup(),ships=o.catalog(s);let cargo=0,defence=0;
+test('role paths cover the selected roster, give stronger combat choices at each rank, and never require owning the preceding hull',async()=>{
+ const {state:s,owner:o}=await setup(),ships=o.catalog(s);let defence=0;
  for(let rank=1;rank<=6;rank++){
   const cargoShips=ships.filter(h=>o.blueprint(h).branch==='cargo'&&o.requiredLevel(h)===rank),combat=ships.filter(h=>o.blueprint(h).branch==='combat'&&o.requiredLevel(h)===rank);
-  const carrying=Math.max(...cargoShips.map(h=>h.cargo)),fighting=Math.max(...combat.map(h=>h.hull+h.shields));assert.ok(carrying>cargo);assert.ok(fighting>defence);cargo=carrying;defence=fighting;
+  assert.equal(cargoShips.length>0,rank<6);const fighting=Math.max(...combat.map(h=>h.hull+h.shields));assert.ok(fighting>defence);defence=fighting;
  }
  for(const h of ships){const p=o.blueprint(h);assert.ok(o.branches.some(b=>b.id===p.branch));if(p.parent){assert.equal(o.blueprint(p.parent).branch,p.branch);assert.ok(o.requiredLevel(p.parent)<p.level);const change=o.comparison(h);assert.ok(change.deltas.some(d=>d.value>0));}}
- assert.equal(o.blueprint(58).role,'Medical response');assert.equal(o.blueprint(10).level,6);assert.equal(o.blueprint(34).level,4);assert.equal(o.blueprint(36).level,4);
+ assert.equal(o.blueprint(58).role,'Medical response');assert.equal(o.blueprint(10).level,2);assert.equal(o.blueprint(34).level,4);assert.equal(o.blueprint(36).level,4);
  s.devMode=true;for(let level=2;level<=6;level++)assert.ok(o.upgradeFacility(s,{level},()=>({ok:true})).ok);assert.equal(o.fleet(s).length,0);assert.ok(o.order(s,{shipType:10},()=>({ok:true})).ok);
 });
 
 test('legacy facility ranks preserve their already unlocked blueprints through pure inspection, upgrades and Continue',async()=>{
  let {state:s,owner:o}=await setup();s.shipConstruction={version:1,nextId:1,orders:[],revenue:0,refunded:0,facility:{version:1,level:3,spent:35000,history:[]}};
  const before=JSON.stringify(s);assert.ok(o.quote(s,10).unlocked);assert.ok(o.quote(s,36).unlocked);assert.ok(o.quote(s,37).unlocked);assert.equal(JSON.stringify(s),before);
- assert.ok(o.upgradeFacility(s,{level:4},()=>({ok:true})).ok);assert.equal(s.shipConstruction.facility.version,2);assert.ok(o.quote(s,10).unlocked);const resumed=await setup(plain(s));assert.ok(resumed.owner.quote(resumed.state,10).unlocked);assert.equal(resumed.owner.requiredLevel(10),6);
+ assert.ok(o.upgradeFacility(s,{level:4},()=>({ok:true})).ok);assert.equal(s.shipConstruction.facility.version,2);assert.ok(o.quote(s,10).unlocked);const resumed=await setup(plain(s));assert.ok(resumed.owner.quote(resumed.state,10).unlocked);assert.equal(resumed.owner.requiredLevel(10),2);
 });
 
 test('failed, remote, unaffordable and invalid facility upgrades leave the entire saved state unchanged',async()=>{
@@ -95,9 +132,19 @@ test('a paid foreign hull ordered before the Federation restriction still commis
  assert.equal(o.fleet(s)[0].shipType,17);assert.equal(s.latinum,money);assert.equal(o.advance(s,2,()=>({ok:true})).commissioned,0);
  assert.equal(o.order(s,{shipType:17},()=>({ok:true})).ok,false);
 });
+
+test('existing named ships and previously paid duplicate Defiants survive Continue and commission exactly once',async()=>{
+ const f=await setup(),s=f.state;s.shipType=439;
+ s.shipConstruction={version:1,nextId:2,revenue:94500,refunded:0,orders:[{id:1,shipType:443,name:'Previously paid Defiant',status:'ordered',orderedAt:0,startAt:0,finishAt:1,duration:1,price:94500,station:f.owner.station.id,system:1}]};
+ const {state:resumed,owner:o,window:w}=await setup(plain(s)),money=resumed.latinum;
+ assert.equal(resumed.shipType,439);assert.equal(o.quote(resumed,439).ok,false);
+ w.nativeSimulation.advance(resumed,2);assert.equal(o.advance(resumed,2,()=>({ok:true})).commissioned,1);
+ assert.equal(o.fleet(resumed)[0].shipType,443);assert.equal(resumed.shipType,439);assert.equal(resumed.latinum,money);
+ assert.equal(o.advance(resumed,2,()=>({ok:true})).commissioned,0);assert.equal(o.order(resumed,{shipType:443},()=>({ok:true})).ok,false);
+});
 test('every purchasable hull has a pure staged construction plan and distinct anatomy',async()=>{
  const f=await setup(),core=f.window.shipConstruction,ships=f.owner.catalog(f.state);
- assert.ok(ships.length>=40);
+ assert.equal(ships.length,34);
  for(const ship of ships){const plan=core.profile(ship),before=JSON.stringify(plan);
   assert.ok(plan.seconds>36);assert.equal(plan.parts.length,5);
   for(const progress of [0,.1,.4,.65,.9,.97,1]){const s=core.sample(plan,plan.seconds*progress);assert.ok(Math.abs(s.progress-progress)<1e-12);assert.ok(s.parts.every(p=>p>=0&&p<=1));}

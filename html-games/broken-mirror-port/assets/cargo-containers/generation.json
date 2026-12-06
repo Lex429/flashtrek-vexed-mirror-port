@@ -1,0 +1,13 @@
+{
+  "tool": "Built-in image_gen",
+  "generated": "2026-12-06",
+  "assets": [
+    "equipment-container.png",
+    "resource-container.png"
+  ],
+  "background": "Transparent RGBA; original generated pixels retained.",
+  "prompts": [
+    "Use case: stylized-concept. Asset type: transparent top-down 2D space game sprite. Generate ONE sealed science-fiction storage container for floating equipment, centered and isolated, occupying 78% of a square canvas. A rugged compact rectangular cargo pod with dark gunmetal titanium panels, reinforced beveled corners, a cyan illuminated latch and two tiny cyan status lamps, subtle scratches, visually legible silhouette at 48 pixels. Near top-down orthographic view with a little visible side depth, long axis vertical. Detailed painted 3D render matching an early Flash space trading game with updated realistic materials. Cool overhead lighting; modest highlights, dark but readable edges. This is a cargo crate, no spaceship, no engines, no exhaust, no loose objects. Genuine transparent background, no floor, no stars, no text, no letters, no logo, no watermark, no cast shadow outside the object. All contents concealed inside the closed container.",
+    "Use case: stylized-concept. Asset type: transparent top-down 2D space game sprite. Generate ONE sealed science-fiction storage container for bulk resources, centered and isolated, occupying 78% of a square canvas. A sturdy short hexagonal-ended industrial cargo canister with gunmetal titanium panels, reinforced ribs and amber safety bands, a small amber illuminated latch and tiny status lamps, subtle scratches, visually legible silhouette at 48 pixels. Near top-down orthographic view with a little visible side depth, long axis vertical. Detailed painted 3D render matching an early Flash space trading game with updated realistic materials. Cool overhead lighting; modest highlights, dark but readable edges. This is a storage canister, no spaceship, no engines, no exhaust, no loose objects. Genuine transparent background, no floor, no stars, no text, no letters, no logo, no watermark, no cast shadow outside the object. All contents concealed inside the closed container."
+  ]
+}

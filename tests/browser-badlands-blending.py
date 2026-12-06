@@ -24,7 +24,7 @@ try:
    if(!(colors[0][0]>colors[0][2]*1.5&&Math.max(colors[3][1],colors[3][2])>colors[3][0]*1.15))throw Error('The approach is still orange: '+JSON.stringify(colors));
    for(const r of rows)api.release(r.field);api.release(full);return {maximum,rawMaximum,alphaMaximum,average:total/(640*480*4*2),colors};
   }''')
-  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200&&nativeCombatShots.isReady()',timeout=120000)
+  page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)
   page.evaluate('''()=>{const s=nativeNpcDev.getState();nativeGalaxyFog.dispose();nativeShipMotion.stop(s);Object.assign(s,{system:73,x:66600,y:600,angle:Math.PI,localBody:0,localBodySystem:73,localNavTarget:0,manualTargetSystem:0,localCruise:null,arrivalApproach:null,landed:false});s.shipSimulation.seconds=160;nativeManualFlight.initializeRegion(s);nativeShipSystems.invalidate(s);nativeSimulationHost.reset(performance.now());}''')
   page.wait_for_function('()=>nativeGalaxyFog.materials().some(m=>m.field.ready)',timeout=60000);page.wait_for_timeout(300);page.screenshot(path=str(OUT/'colored-approach.png'))
   report['flight']=[];page.locator('#space').focus();page.keyboard.down('w')

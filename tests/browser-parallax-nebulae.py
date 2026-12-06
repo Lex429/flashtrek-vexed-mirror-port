@@ -50,7 +50,7 @@ try:
         page.goto(base + '/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>window.nativeParallaxNebulae&&nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate('startNativeDevGame()')
-        page.wait_for_function('()=>vexedSpace.nebulae&&nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200', timeout=120000)
+        page.wait_for_function('()=>vexedSpace.nebulae&&nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total', timeout=120000)
         page.screenshot(path=str(OUT / 'live-sol.png'))
         page.evaluate('''()=>{
           const s=nativeNpcDev.getState();nativeShipMotion.stop(s);

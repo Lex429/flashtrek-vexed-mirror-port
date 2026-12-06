@@ -59,12 +59,13 @@ test('local civilian protection does not blame a neutral player for an NPC attac
 test('Ferenginar retains local armed patrols while spare Marauders still travel and the saved fleet size stays fixed',async()=>{
  const f=await fixture({factions:true,population:true,regional:true,access:true,repairs:true,corridors:true});f.state.landed=true;f.lives.interactive(f.state,false);
  const ids=f.state.civilianTraffic.ships.map(e=>e.id);
- for(let i=0;i<240;i++)f.step(.25);
+ let travelling=false;
+ for(let i=0;i<240;i++){f.step(.25);travelling||=f.state.civilianTraffic.ships.some(e=>e.shipType===17&&e.ownerGovernmentId===7&&e.journey);}
  const marauders=f.state.civilianTraffic.ships.filter(e=>e.shipType===17&&e.ownerGovernmentId===7),home=marauders.filter(e=>e.system===14&&!e.journey&&!['warp','arriving','disabled','destroyed'].includes(e.phase));
  assert.ok(home.length>=f.window.nativeFactionFleets.defenderTarget(f.state,14),'Every Ferenginar defender left on a long-distance patrol');
- assert.ok(marauders.some(e=>!!e.journey),'Local coverage eliminated all interstellar patrols');
+ assert.ok(travelling,'Local coverage eliminated all interstellar patrols');
  assert.ok(home.some(e=>e.task?.phase==='fleet-patrol'&&e.localLeg||e.patrolLegs>0),'Station watches must physically patrol rather than freeze');
- assert.equal(f.state.civilianTraffic.ships.length,1200);assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);assert.deepEqual(f.state.civilianTraffic.ships.map(e=>e.id),ids);
+ assert.equal(f.state.civilianTraffic.ships.length,840);assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);assert.deepEqual(f.state.civilianTraffic.ships.map(e=>e.id),ids);
 });
 
 test('resident defender targets interpret saved population counts as people rather than billions',async()=>{

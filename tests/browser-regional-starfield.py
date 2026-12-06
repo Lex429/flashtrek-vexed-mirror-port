@@ -40,7 +40,7 @@ try:
         page.goto(base + '/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>window.nativeRegionalStarfield&&nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate('startNativeDevGame()')
-        page.wait_for_function('()=>vexedSpace.starfield?.visible>0&&nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200', timeout=120000)
+        page.wait_for_function('()=>vexedSpace.starfield?.visible>0&&nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total', timeout=120000)
         live = page.evaluate('()=>({system:nativeNpcDev.getState().system,sky:vexedSpace.starfield})')
         assert live['system'] == 1 and live['sky']['name'] == 'Sol neighbourhood', live
         page.screenshot(path=str(OUT / 'live-earth.png'))

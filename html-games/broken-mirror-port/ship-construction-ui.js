@@ -15,7 +15,7 @@
   const reduceMotion=matchMedia('(prefers-reduced-motion:reduce)');
   const dockIcon='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 4v23h20V4M6 10h7m6 0h7M6 19h7m6 0h7M16 5v19m-4-5 4 5 4-5"/></svg>';
   const lockIcon='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
-  let bridge=null,entry=null,selected=7,token=0,raf=0,priorFocus=null,lastUpdate=-1,search='',activeBranch='all',artworkCatalog=null,lastPaint=-1,upgradeScene=null,recentUntil=0,message='',extraView=null,extraFocus=null;
+  let bridge=null,entry=null,selected=7,token=0,raf=0,priorFocus=null,lastUpdate=-1,search='',activeBranch='all',artworkCatalog=null,upgradeScene=null,recentUntil=0,message='',extraView=null,extraFocus=null;
   const recent=new Set(),queueNodes=new Map(),worldEntries=new Map(),worldPending=new Set();let yardRequested=false;
   const branchFor=h=>owner.branches.find(b=>b.id===owner.blueprint(h)?.branch);
   function artwork(h){const frame=Array.isArray(h.artwork?.frames)?h.artwork.frames[0]:artworkCatalog?.ships?.find(s=>s.id===h.id)?.frames?.[0];return frame?'../flashtrek-broken-mirror/showcase-assets/'+frame:'';}
@@ -41,19 +41,22 @@
   function back(){if(extraView)closeExtra();else if(upgradeScene)finishUpgrade();else if(root.querySelector('[data-build-back]')?.getClientRects().length)backToShips();else close();}
   function scrollTier(level){const tier=root.querySelector(`[data-build-tier="${level}"]`),tree=root.querySelector('[data-build-tree]');if(tier&&tree)tree.scrollTop+=tier.getBoundingClientRect().top-tree.getBoundingClientRect().top-4;}
   function finishUpgrade(reveal=true){
-    if(!upgradeScene)return;const {to,focus,ids}=upgradeScene;upgradeScene=null;root.querySelector('.build-rank-cinematic').hidden=true;delete root.dataset.cinematic;
+    if(!upgradeScene)return;const {to,focus,ids,sequence,resize}=upgradeScene;resize.disconnect();sequence.close();upgradeScene=null;root.querySelector('.build-rank-cinematic').hidden=true;delete root.dataset.cinematic;
     for(const el of root.querySelectorAll('.build-page-header,.build-facility,.build-tech-workspace'))el.inert=false;
-    if(reveal){search='';activeBranch='all';root.querySelector('[data-build-search]').value='';update(true);scrollTier(to);}const restore=focus?.disabled?root.querySelector('[data-build-ship=\"'+ids[0]+'\"]'):focus;restore?.focus({preventScroll:true});
+    if(reveal){search='';activeBranch='all';root.dataset.orderView='catalog';recentUntil=performance.now()+18000;root.querySelector('[data-build-search]').value='';update(true);scrollTier(to);}const restore=focus?.disabled?root.querySelector('[data-build-ship=\"'+ids[0]+'\"]'):focus;restore?.focus({preventScroll:true});
   }
   function close(){closeExtra(false);finishUpgrade(false);root.hidden=true;cancelAnimationFrame(raf);raf=0;token++;entry=null;priorFocus?.focus?.({preventScroll:true});}
   function beginUpgrade(result){
     const scene=root.querySelector('.build-rank-cinematic'),rank=owner.facilities[result.upgrade.to-1];recent.clear();for(const id of result.unlocks||[])recent.add(id);recentUntil=performance.now()+18000;
-    upgradeScene={from:result.upgrade.from,to:rank.level,ids:[...recent],elapsed:0,last:performance.now(),focus:document.activeElement};
-    const sceneToken=++token;view.prepare(shipEntry(selected)).then(next=>{if(sceneToken===token&&upgradeScene)entry=next;}).catch(()=>{});
-    text(scene.querySelector('[data-rank-title]'),rank.name);text(scene.querySelector('[data-rank-number]'),String(rank.level).padStart(2,'0'));
-    scene.querySelector('[data-rank-unlocks]').innerHTML=owner.branches.map(b=>{const ships=owner.catalog(bridge.getState()).filter(h=>recent.has(h.id)&&owner.blueprint(h).branch===b.id);return ships.length?`<section style="--branch-color:${b.color}"><small>${safe(b.name)}</small><strong>${ships.length} new blueprint${ships.length===1?'':'s'}</strong><span>${ships.map(h=>safe(h.name)).join(' / ')}</span></section>`:'';}).join('')||'<p>Your earlier blueprint unlocks are retained.</p>';
+    const ships=owner.branches.flatMap(b=>owner.catalog(bridge.getState()).filter(h=>recent.has(h.id)&&owner.blueprint(h).branch===b.id).map(h=>({id:h.id,name:h.name,price:h.price,role:owner.blueprint(h).role,branch:b.name,color:b.color,artwork:artwork(h)})));
     for(const el of root.querySelectorAll('.build-page-header,.build-facility,.build-tech-workspace'))el.inert=true;
-    scene.hidden=false;root.dataset.cinematic='true';root.scrollTop=0;scene.querySelector('[data-rank-skip]').focus({preventScroll:true});window.nativeGameSounds?.ui('confirm');lastPaint=-1;
+    const focus=document.activeElement;scene.hidden=false;root.dataset.cinematic='true';root.scrollTop=0;
+    const prepare=loadArtwork().then(()=>{for(const h of ships)h.artwork=artwork(window.nativeShipDefinitions.get(h.id));});
+    const sequence=window.nativeShipyardUnlocks.start({root:scene,from:result.upgrade.from,rank,ships,reducedMotion:reduceMotion.matches,prepare});
+    const resize=new ResizeObserver(()=>{if(upgradeScene?.sequence===sequence){upgradeScene.backdropWidth=scene.clientWidth;upgradeScene.backdropHeight=scene.clientHeight;upgradeScene.backdropDirty=true;}});
+    upgradeScene={from:result.upgrade.from,to:rank.level,ids:ships.map(h=>h.id),elapsed:0,last:performance.now(),focus,sequence,resize,backdropWidth:scene.clientWidth,backdropHeight:scene.clientHeight,backdropDirty:true};
+    resize.observe(scene);view.loadYard().then(()=>{if(upgradeScene?.sequence===sequence)upgradeScene.backdropDirty=true;}).catch(()=>{});
+    scene.querySelector('[data-rank-skip]').focus({preventScroll:true});
   }
   function treeMarkup(ships,state){
     return owner.facilities.map(tier=>`<section class="build-tier" data-build-tier="${tier.level}" aria-label="Facility level ${tier.level}: ${safe(tier.name)}"><div class="build-tier-rail"><span><b>${tier.level}</b></span></div><div class="build-tier-body"><div class="build-tier-heading"><div><h2>Rank ${tier.level} <span>${safe(tier.name)}</span></h2><p>${safe(tier.description)}</p></div><span data-tier-status></span></div><div class="build-role-columns">${owner.branches.map(b=>{
@@ -64,14 +67,14 @@
   function open(){
     const state=bridge?.getState();if(!state)return false;priorFocus=document.activeElement;bridge.clearInput();window.nativeShipyardServices?.close();window.nativeSystemHub?.close(false);window.nativePlanetEncounter?.close(false);window.nativeShipInventory?.close();
     const ships=owner.catalog(state);if(!ships.some(h=>h.id===selected))selected=ships[0]?.id;queueNodes.clear();search='';activeBranch='all';message='';extraView=null;root.dataset.orderView='catalog';
-    root.innerHTML=`<header class="build-page-header"><div><p class="build-eyebrow">STARFLEET / SOL SECTOR</p><h1>Earth Heavy Shipyard</h1></div><div class="build-header-actions"><span class="build-wallet"><small>LATINUM</small><strong data-build-balance></strong></span><button type="button" data-build-open-fleet>Open Fleet</button><button type="button" data-build-close aria-label="Close shipyard">&times;</button></div></header>
+    root.innerHTML=`<header class="build-page-header"><div><p class="build-eyebrow">STARFLEET / SOL SECTOR</p><h1>Earth Heavy Shipyard</h1></div><div class="build-header-actions"><span class="build-wallet"><small>LATINUM</small><strong data-build-balance></strong></span><button type="button" data-build-close aria-label="Close shipyard">&times;</button></div></header>
       <section class="build-facility" aria-label="Upgrade the shipbuilding facility"><div class="build-facility-current"><span class="build-facility-icon">${dockIcon}</span><div><small>YOUR STATION / FEDERATION</small><strong data-facility-current></strong><span>Build the station. Expand your fleet.</span></div></div><nav class="build-facility-path" aria-label="Facility upgrade path">${owner.facilities.map(t=>`<button type="button" data-facility-level="${t.level}" aria-label="View facility level ${t.level}: ${safe(t.name)}"><span>${t.level}</span><small>${safe(t.name)}</small></button>`).join('')}</nav><div class="build-upgrade-action"><button type="button" data-build-upgrade></button></div><details class="build-upgrade-details"><summary role="button" tabindex="0" data-facility-note></summary><div class="build-next-unlocks" data-next-unlocks></div></details></section>
       <div class="build-tech-workspace"><section class="build-catalog" aria-label="Federation ship progression"><div class="build-catalog-tools"><div><h2>Your next command.</h2><p>Three disciplines. Six station ranks. A fleet with purpose.</p></div><label class="build-search"><span class="build-sr-only">Search ship classes</span><input type="search" data-build-search placeholder="Find a ship or role" aria-label="Search ship classes"></label></div><nav class="build-branch-tabs" aria-label="Ship role"><button type="button" data-branch-filter="all" aria-pressed="true">All ships</button>${owner.branches.map(b=>`<button type="button" data-branch-filter="${b.id}" aria-pressed="false" style="--branch-color:${b.color}">${safe(b.name)}</button>`).join('')}</nav><div class="build-tree" data-build-tree>${treeMarkup(ships,state)}<p class="build-tree-empty" hidden>No matching ship classes.</p></div></section>
       <aside class="build-detail" aria-label="Selected ship and construction"><button type="button" class="build-back" data-build-back>&larr; Back to ships</button><section class="build-order"><div class="build-selected-heading"><span class="build-selected-art"><img data-build-art="${selected}" alt=""></span><div><p class="build-eyebrow" data-build-tier-label></p><h2 data-build-ship-name></h2><strong class="build-selected-price" data-build-price></strong></div><button type="button" class="build-design-button" data-build-dialog="design" aria-label="Design path and comparisons" title="Design path & comparisons">i</button></div><p class="build-requirement" data-build-requirement></p><div class="build-specs" data-build-specs></div><div class="build-order-actions"><label>Vessel name<input data-build-name maxlength="60" placeholder="Optional vessel name"></label><button type="button" class="build-primary" data-build-order>Order ship</button><p role="status" data-build-notice></p></div></section>
       <section class="build-queue-summary" aria-label="Active construction"><div class="build-queue-summary-heading"><h2>Construction</h2><button type="button" data-build-dialog="queue">Open queue <span data-build-queue-count>0</span></button></div><strong data-build-summary-name>No active construction</strong><div class="build-queue-summary-state"><span data-build-summary-phase></span><small data-build-summary-time></small></div><progress max="1" data-build-summary-progress aria-label="Active construction progress" hidden></progress><span data-build-queued-count></span></section></aside></div>
       <section class="build-extra-modal" role="dialog" aria-modal="true" aria-labelledby="build-extra-title" hidden><div class="build-extra-panel"><header><h2 id="build-extra-title" data-build-extra-title></h2><button type="button" data-build-extra-close aria-label="Close information window">&times;</button></header><div class="build-extra-content"><section class="build-extra-design"><h3 data-build-extra-ship></h3><p class="build-selected-role" data-selected-role></p><section class="build-lineage"><h3>DESIGN PATH</h3><div data-build-lineage></div><p>Station rank unlocks these blueprints.</p></section><section class="build-comparison" data-build-comparison></section><p data-build-location></p></section><section class="build-extra-queue" aria-label="All construction orders"><div data-build-queue></div></section></div><p role="status" data-build-popup-notice></p></div></section>
-      <section class="build-rank-cinematic" hidden aria-label="Station rank upgraded"><canvas width="1200" height="720" data-rank-canvas></canvas><div class="build-rank-heading"><p class="build-eyebrow">STARFLEET CONSTRUCTION AUTHORITY</p><div class="build-rank-badge" data-rank-number></div><p class="build-rank-phase" role="status" data-rank-phase></p><h2 data-rank-title></h2></div><div class="build-rank-reveal"><div data-rank-unlocks></div><button type="button" data-rank-skip>Skip sequence</button></div></section>`;
-    root.hidden=false;lastUpdate=-1;lastPaint=-1;update(true);loadArtwork();view.loadYard().catch(e=>notice(e.message));root.querySelector('[data-build-close]').focus();cancelAnimationFrame(raf);raf=requestAnimationFrame(paint);return true;
+      <section class="build-rank-cinematic" hidden aria-label="Station rank upgraded"><canvas width="1200" height="720" data-rank-canvas aria-hidden="true"></canvas><div data-rank-content></div></section>`;
+    root.hidden=false;lastUpdate=-1;update(true);loadArtwork();view.loadYard().catch(e=>notice(e.message));root.querySelector('[data-build-close]').focus();cancelAnimationFrame(raf);raf=requestAnimationFrame(paint);return true;
   }
   function update(force=false){
     const state=bridge?.getState();button.hidden=!state||!document.body.classList.contains('playing');if(root.hidden||!state)return;
@@ -126,16 +129,22 @@
     }}
   }
   function paint(timestamp){
-    if(root.hidden)return;update();
-    if(!document.hidden&&(lastPaint<0||timestamp-lastPaint>=32)){
-      lastPaint=timestamp;
-      if(upgradeScene){
-        const scene=upgradeScene;scene.elapsed+=Math.min(.1,Math.max(0,(timestamp-scene.last)/1000));scene.last=timestamp;const p=reduceMotion.matches?1:Math.min(1,scene.elapsed/3.8),canvas=root.querySelector('[data-rank-canvas]'),box=canvas.parentElement,scale=Math.min(devicePixelRatio||1,1.25,1200/box.clientWidth,1000/box.clientHeight),w=Math.max(1,Math.round(box.clientWidth*scale)),h=Math.max(1,Math.round(box.clientHeight*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-        presentation.upgrade(canvas.getContext('2d'),entry,{width:canvas.width,height:canvas.height,time:scene.elapsed,progress:p,level:scene.to});text(root.querySelector('[data-rank-phase]'),p<.32?'ASSEMBLY SYSTEMS ENGAGING':p<.68?'EXPANDING PRODUCTION CAPACITY':'NEW STATION RANK ONLINE');text(root.querySelector('[data-rank-skip]'),p<1?'Skip sequence':'Explore new blueprints');root.querySelector('.build-rank-cinematic').classList.toggle('is-revealed',p>.68);if(scene.elapsed>6.2)finishUpgrade();
+    if(root.hidden)return;
+    if(upgradeScene){
+      const scene=upgradeScene;
+      if(!document.hidden){
+        const seconds=Math.max(0,(timestamp-scene.last)/1000);scene.last=timestamp;scene.elapsed=scene.sequence.advance(seconds,reduceMotion.matches);
+        if(scene.backdropDirty){
+          const canvas=root.querySelector('[data-rank-canvas]'),scale=Math.min(devicePixelRatio||1,1.25,1200/Math.max(1,scene.backdropWidth),1000/Math.max(1,scene.backdropHeight));
+          canvas.width=Math.max(1,Math.round(scene.backdropWidth*scale));canvas.height=Math.max(1,Math.round(scene.backdropHeight*scale));
+          presentation.upgrade(canvas.getContext('2d'),null,{width:canvas.width,height:canvas.height,time:0,progress:1,level:scene.to});scene.backdropDirty=false;
+        }
       }
-    }
-    if(document.hidden&&upgradeScene)upgradeScene.last=timestamp;raf=requestAnimationFrame(paint);
+      else scene.last=timestamp;
+    }else update();
+    raf=requestAnimationFrame(paint);
   }
+  document.addEventListener('visibilitychange',()=>{if(upgradeScene)upgradeScene.last=performance.now();});
   function placement(state,frame){
     const p=owner.position(state);if(!p||!frame.ship)return null;const zoom=frame.zoom||1,size=owner.station.size*zoom;
     const x=frame.cx+(p.x-frame.ship.x)*zoom,y=frame.cy+(p.y-frame.ship.y)*zoom;
@@ -168,7 +177,6 @@
     if(target.hasAttribute('data-build-dialog')){openExtra(target.dataset.buildDialog);return;}
     if(target.hasAttribute('data-build-back')){backToShips();return;}
     if(target.hasAttribute('data-build-close')){close();return;}
-    if(target.hasAttribute('data-build-open-fleet')){close();window.nativeShipInventory?.open({page:'fleet'});return;}
     if(target.hasAttribute('data-branch-filter')){activeBranch=target.dataset.branchFilter;update(true);return;}
     if(target.hasAttribute('data-facility-level')){activeBranch='all';if(search){search='';root.querySelector('[data-build-search]').value='';}update(true);scrollTier(Number(target.dataset.facilityLevel));return;}
     if(target.hasAttribute('data-build-ship')||target.hasAttribute('data-build-related')){
@@ -188,5 +196,5 @@
     if(e.key==='Tab'){const scope=extraView?root.querySelector('.build-extra-modal'):root,items=[...scope.querySelectorAll('button:not(:disabled),input,summary')].filter(n=>n.getClientRects().length&&!n.closest('[hidden],[inert]')),first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
   });
   button.onclick=open;new MutationObserver(()=>{button.hidden=!document.body.classList.contains('playing');}).observe(document.body,{attributes:true,attributeFilter:['class']});
-  window.nativeShipConstructionUI=Object.freeze({attach:api=>bridge=api,open,close,back,update,paint:paintWorld,hit,get active(){return !root.hidden;},snapshot:()=>({selected,branch:activeBranch,orderView:root.dataset.orderView,dialog:extraView,rankSequence:upgradeScene?{from:upgradeScene.from,to:upgradeScene.to,elapsed:upgradeScene.elapsed}:null})});
+  window.nativeShipConstructionUI=Object.freeze({attach:api=>bridge=api,open,close,back,update,paint:paintWorld,hit,get active(){return !root.hidden;},snapshot:()=>({selected,branch:activeBranch,orderView:root.dataset.orderView,dialog:extraView,rankSequence:upgradeScene?{from:upgradeScene.from,to:upgradeScene.to,...upgradeScene.sequence.snapshot()}:null})});
 })();

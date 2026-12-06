@@ -35,6 +35,15 @@ arrival at the assigned berth. Parking clears the old berth after physical
 movement; departure/cancellation/destruction release occupancy. Allocation is
 limited to sixteen space searches per host animation frame.
 
+Holding layout version 2 gives each crew a stable angle and staggered distance,
+removing the fixed spoke/X formation around Earth and other planets. Working
+berths keep their existing approach lanes and FIFO priority. Old idle holding
+positions are moved by the ordinary route owner on Continue; saved hulls are not
+teleported and their cargo, equipment and work deadlines remain intact. An
+operational idle ship missing its saved action timer receives a recovery action.
+Player fleet orders, disabled casualties and paid repair deadlines are preserved.
+Docked ships may still stop while handling cargo or waiting for legitimate work.
+
 `tests/generate-earth-jam.cjs` runs the original c41559c owners for 108,000 normal
 1/60-second steps. It produces the tracked `tests/fixtures/earth-jam-c415.json`:
 159 civilians, nine tugs and the player; 36 unpaid civilians at Earth; exactly 12

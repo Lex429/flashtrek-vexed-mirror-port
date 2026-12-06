@@ -64,7 +64,7 @@ try:
             page.wait_for_function('id=>nativeNpcDev.getState().shipType===id&&nativeDevFog.material()?.pose.shipType===id&&nativeDevFog.material()?.mask&&nativeDevFog.snapshot().renderer.mode==="shared-material"&&nativeDevFog.snapshot().renderer.backend==="webgl2"', arg=ship_type, timeout=120000)
 
         equip(438)
-        assert page.evaluate('nativeNpcDev.getState().civilianTraffic.ships.length') == 1200
+        assert page.evaluate('nativeNpcDev.getState().civilianTraffic.ships.length') == 840
         # Keep the entire fleet, with a clear route inside Sol for this specific
         # coasting/refill check. Overlapping hulls have their own fleet fixture.
         page.evaluate('''()=>{const s=nativeNpcDev.getState(),p=vexedSolFlight.shipPosition(s);nativeShipMotion.stop(s);

@@ -194,7 +194,7 @@ test('all combat-hit strengths destroy rocks, preserve combat ore rules and cann
     const rock=rocks[index];rock.guaranteedOre=true;rock.maxHull=1000;
     const target=w.nativeShipSystems.resolve(s,'rock:'+rock.slotId);
     const hit=w.nativeShipSystems.applyHit(s,{target,point:{x:rock.x,y:rock.y}},{damage:amount,kind:'beam'},{id:'player',system:43});
-    assert.equal(hit.destroyed,true);assert.equal(s.asteroidOreDrops[rock.slotId],1);
+    assert.equal(hit.destroyed,true);assert.equal(s.asteroidOreDrops?.[rock.slotId],w.nativeRegionalMinerals.requirement(rock.oreType).tier===1?1:undefined);
     assert.equal(w.nativeAsteroidCombat.weaponHit(s,rock.slotId,amount).ok,false);
     assert.equal(w.nativeAsteroidCombat.completeMining(s,rock.slotId).ok,false);
   }

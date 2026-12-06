@@ -31,7 +31,7 @@ The original hull artwork, damage plates, statistics and prices are preserved.
 
 ## Population and work
 
-Fresh games use the existing 1,200 saved crews, including the existing 100
+Fresh games use 840 saved NPC crews, including 70
 Olympic medical ships. Ordinary territory retains civilian traffic alongside its
 native roster. Roster weighting follows the existing Federation mass-class rule.
 Patrols are explicit faction crews; Ferengi Shuttles retain mining duties,

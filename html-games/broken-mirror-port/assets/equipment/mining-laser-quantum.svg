@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Quantum mining laser, tier 5">
+ <defs><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#647d96"/><stop offset=".5" stop-color="#263d55"/><stop offset="1" stop-color="#111f32"/></linearGradient></defs>
+ <rect x="3" y="3" width="90" height="90" rx="18" fill="#0b1726" stroke="#ff7ac8" stroke-opacity=".6" stroke-width="2"/>
+ <path d="M17 37h19l8-9h27l9 12v15l-9 10H44l-8-9H17z" fill="url(#metal)" stroke="#9eafc1" stroke-width="2"/>
+ <path d="M25 56v12h15V57" fill="#293d51" stroke="#9eafc1" stroke-width="2"/>
+ <path d="M17 41h12v11H17z" fill="#101b2a"/><path d="M42 29v30" stroke="#ff7ac8" stroke-width="3"/><path d="M48 29v30" stroke="#ff7ac8" stroke-width="3"/><path d="M54 29v30" stroke="#ff7ac8" stroke-width="3"/><path d="M60 29v30" stroke="#ff7ac8" stroke-width="3"/><path d="M66 29v30" stroke="#ff7ac8" stroke-width="3"/>
+ <path d="M72 36l8 7v9l-8 6z" fill="#ff7ac8" stroke="#ffe5f5" stroke-width="2"/>
+ <path d="M80 47h11" stroke="#ff7ac8" stroke-width="6" opacity=".5"/><path d="M80 47h11" stroke="#ffe5f5" stroke-width="2"/>
+ <circle cx="34" cy="44" r="4" fill="#ff7ac8"/><rect x="28" y="76" width="6" height="5" rx="1" fill="#ff7ac8"/><rect x="37" y="76" width="6" height="5" rx="1" fill="#ff7ac8"/><rect x="46" y="76" width="6" height="5" rx="1" fill="#ff7ac8"/><rect x="55" y="76" width="6" height="5" rx="1" fill="#ff7ac8"/><rect x="64" y="76" width="6" height="5" rx="1" fill="#ff7ac8"/>
+</svg>

@@ -417,6 +417,9 @@
 .inventory-drone-controls [data-request-distress]:enabled { color: #ffe1a0; border-color: #c69c4baa; background: #3a3024; box-shadow: inset 0 0 12px #e8b54c12; }
 .inventory-drone-controls > span { color: #8da8ad; font-size: 10px; }
 .inventory-repair-mode { display: flex; flex: none; gap: 2px; padding: 2px; border: 1px solid #78999e40; border-radius: 5px; background: #0d1c24; }
+.inventory-mining-transport { padding-top: 8px; border-top: 1px solid #78999e30; }
+.inventory-mining-transport > strong { color: #c6e2d7; font-size: 11px; }
+#mining-transport-toggle[aria-pressed=true] { border-color: #73efc4; color: #d9fff0; background: #24473f; box-shadow: inset 0 0 10px #73efc420; }
 .inventory-drone-controls .inventory-repair-mode button { min-height: 28px; padding: 5px 10px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: #8ea9b0; font-size: 10px !important; font-weight: 500; }
 .inventory-drone-controls .inventory-repair-mode button[aria-pressed=true] { border-color: #8bbeb466; background: #28473f; color: #e1f4e9; }
 .inventory-drone-controls .inventory-repair-mode button:hover { border-color: #8bbeb488; background: #233b3e; }

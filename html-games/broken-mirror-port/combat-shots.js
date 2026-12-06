@@ -102,6 +102,7 @@
     if(source.definition?.capabilities?.armed===false)return finish('unarmed','This ship cannot fire weapons.');
     if(target&&!rules.canHit(source,target))return finish('own-ship','Weapons cannot target your own ship sections.');
     if(target&&rules.sameFleet?.(state,source,target))return finish('friendly-target','This ship belongs to your fleet.');
+    if(target&&window.nativeSporeDrive?.canTrack(state,source,target)===false)return finish('tracking','Reacquiring spore-jump contact.');
     const loadouts=window.nativeWeaponLoadout;if(!loadouts)return finish('no-weapons','Shared weapon equipment is unavailable.');
     defaults||=source.definition?.equipment;
     const fitted=choicesFor(loadouts.equipped(state,holder,defaults),selection),clock=now(state);
@@ -225,6 +226,7 @@
     if(!unguided&&(!target||(target.system??shooter.system)!==shooter.system||target.targetable===false))return {ok:false,reason:'unavailable',error:'Target unavailable.'};
     if(target&&!rules.canHit(shooter,target))return {ok:false,reason:'own-ship',error:'Weapons cannot target your own ship sections.'};
     if(target&&rules.sameFleet?.(state,shooter,target))return {ok:false,reason:'friendly-target',error:'This ship belongs to your fleet.'};
+    if(target&&window.nativeSporeDrive?.canTrack(state,shooter,target)===false)return {ok:false,reason:'tracking',error:'Reacquiring spore-jump contact.'};
     if(shooter.definition?.capabilities?.armed===false)return {ok:false,error:'This ship cannot fire weapons.'};
     if(shooter.entity?.hull<=0||shooter.hull===0)return {ok:false,error:'This ship is destroyed.'};
     if(shooter.entity?.phase==='disabled')return {ok:false,error:'Engines and weapons are disabled during hull repair.'};
@@ -246,7 +248,20 @@
     const shot=visualFor(state,event,entry);return {ok:true,weapon:armed.weapon.name,kind:armed.kind,shot,event};
   }
   function fire(options){return fireFor({...options,shooter:player(options.state)});}
+  function breakLocks(state,ship){
+    for(const event of state.weaponCombat?.events||[]){
+      if(event.cancelled||event.system!==ship.system)continue;
+      if(String(event.targetId)===String(ship.id)){
+        // Lose guidance, not physical collision. Unguided shots still hit any
+        // hull actually in their path, including this ship at its new position.
+        event.unguided=true;event.lockBroken=true;event.targetSnapshot=snapshot(ship);
+      }
+      if(!event.projectile&&String(event.sourceId)===String(ship.id)){event.sourceDetached=true;event.sourceSnapshot=snapshot(ship);}
+      renderContacts.delete(event);
+    }
+  }
   function liveSource(state,event,entry){
+    if(event.sourceDetached)return event.sourceSnapshot;
     return describe(state,entry?.getSource?.()||resolve(state,event.sourceId,event.system)||event.sourceSnapshot);
   }
   function liveTarget(state,event,entry){
@@ -287,8 +302,8 @@
       const scale=Math.min(1,event.spec.range/(Math.hypot(dx,dy)||1)),to={x:from.x+dx*scale,y:from.y+dy*scale};
       return rules.firstContact(from,to,source,null,scenery,undefined,undefined,0,{instant:true})||{kind:'miss',point:to,from};
     }
-    const target=fitTarget(current||{...event.targetSnapshot,targetable:false},entry);
-    return rules.beamTrace(event,source,target,scenery,target.radii,target.dimensions);
+    const target=event.unguided?null:fitTarget(current||{...event.targetSnapshot,targetable:false},entry);
+    return rules.beamTrace(event,source,target,scenery,target?.radii,target?.dimensions);
   }
   function beamContact(state,event,entry,render=false){
     const frame=render&&window.nativeSimulationFrame?.current?.(state),cached=render&&renderContacts.get(event);
@@ -427,7 +442,7 @@
   function paintAll(ctx,view){
     for(const event of combatState(view.state).events)if(event.system===view.state.system&&window.nativeDevTraffic?.allowsSource(view.state,event.sourceId)!==false)paint(ctx,visualFor(view.state,event),view);
   }
-  return {fork,arm,fire,fireFor,advance,cancel,isVisible,create,source,paint,paintAll,hitDelay,weaponVisual,reset,contact,worldPoint,ready,setVisualCatalog,applyHit,
+  return {fork,arm,fire,fireFor,advance,cancel,isVisible,create,source,paint,paintAll,hitDelay,weaponVisual,reset,contact,worldPoint,ready,setVisualCatalog,applyHit,breakLocks,
     scene,configureScene:provider=>{sceneProvider=provider;},importEvent,migrate,restore:migrate,snapshot,beamContactFor,firingStatus,threats,activeProjectile,hasActiveProjectiles,awarenessMetrics:state=>({...awareness.get(state)}),isReady:()=>styles.size>0};
   }
   window.nativeCombatShots=fork();

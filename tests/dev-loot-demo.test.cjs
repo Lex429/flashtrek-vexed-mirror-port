@@ -27,7 +27,7 @@ test('three existing Sol crews retain their real fitting, buy finite cargo and u
  const food=()=>s.civilianTraffic.ships.reduce((n,e)=>n+(e.cargo?.good===5?e.cargo.tons:0),0)+markets.reduce((n,m)=>n+m.stock[5],0);
  const supplies=()=>s.deuranium+s.civilianTraffic.ships.reduce((n,e)=>n+(e.repairDeuranium||0),0);
  const initial={money:money(),food:food(),supplies:supplies()},demo=w.nativeDevLootDemo.start(s);
- assert.equal(demo.ok,true);assert.equal(demo.ships.length,3);assert.equal(s.civilianTraffic.ships.length,1200);
+ assert.equal(demo.ok,true);assert.equal(demo.ships.length,3);assert.equal(s.civilianTraffic.ships.length,840);
  assert.deepEqual(s.civilianTraffic.ships.map(e=>e.id),ids);assert.deepEqual(s.civilianTraffic.ships.map(e=>Object.keys(e.shipEquipment.instances)),owned);
  assert.equal(money(),initial.money);assert.equal(food(),initial.food);assert.equal(supplies(),initial.supplies);
  for(const row of demo.ships){const e=f.lives.find(s,row.id);assert.equal(e.system,1);assert.equal(e.phase,'disabled');assert.equal(e.shields,0);assert.ok(e.cargo.tons>0);assert.ok(e.repairDeuranium>0);assert.ok(w.nativeShipRepairs.missionFor(s,w.nativeShipRepairs.ref('civilian',e)));}

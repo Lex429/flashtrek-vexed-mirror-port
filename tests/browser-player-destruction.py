@@ -27,7 +27,7 @@ try:
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.locator('[data-menu="dev"]').click()
-        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+        page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
         page.evaluate('''()=>{
           window.__recoveryBase=JSON.parse(JSON.stringify(nativeNpcDev.getState()));
           const restoreState=nativeCombatShots.restore;

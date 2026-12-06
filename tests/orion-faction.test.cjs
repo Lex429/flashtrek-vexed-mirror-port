@@ -37,8 +37,8 @@ test('Orion has a separate government, native ships, ordinary equipment and its 
  }
 });
 test('fresh Orion crews mine, trade and physically patrol without changing the saved population',async()=>{
- const f=await fixture(options),w=f.window,s=f.state;assert.equal(s.civilianTraffic.ships.length,1200);
- assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ const f=await fixture(options),w=f.window,s=f.state;assert.equal(s.civilianTraffic.ships.length,840);
+ assert.equal(s.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
  const native=s.civilianTraffic.ships.filter(e=>e.ownerGovernmentId===45);assert.ok(native.length>=8);
  assert.deepEqual([...new Set(native.map(e=>e.shipType))].sort(),types);
  for(const e of native){assert.equal(e.operatingBase??e.stationSystem,2);assert.equal(w.nativeFactionDefence.isFaction(e),[447,448].includes(e.shipType));}
@@ -87,6 +87,6 @@ test('old Earth-based Orion crews retain paid work and equipment before real ref
  assert.deepEqual(missing(),[],'Old Earth commissions prevented Orion refits');assert.deepEqual(s.civilianTraffic.ships.map(e=>e.id),ids);
  for(const e of s.civilianTraffic.ships)for(const id of owned.get(e.id))assert.ok(e.shipEquipment.instances[id],'Refit lost owned equipment');
  const ledger=plain(s.civilianTraffic.life.factionFleets.governments[45]);f=await fixture({...options,saved:plain(s)});
- assert.deepEqual(plain(f.state.civilianTraffic.life.factionFleets.governments[45]),ledger);assert.equal(f.state.civilianTraffic.ships.length,1200);
- assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ assert.deepEqual(plain(f.state.civilianTraffic.life.factionFleets.governments[45]),ledger);assert.equal(f.state.civilianTraffic.ships.length,840);
+ assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
 });

@@ -13,7 +13,7 @@ with sync_playwright() as p:
     page.goto('http://127.0.0.1:7790/html-games/broken-mirror-port/index.html',wait_until='domcontentloaded')
     page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=90000)
     page.evaluate('()=>startNativeDevGame()')
-    page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+    page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
     page.evaluate('''()=>{
       window.__compactBase=JSON.parse(JSON.stringify(nativeNpcDev.getState()));
       const ensure=nativeShipEquipment.ensure;
@@ -46,7 +46,7 @@ with sync_playwright() as p:
         pose=page.evaluate('''()=>{const s=__compactState,p=vexedSolFlight.shipPosition(s),d=s.shipyardDock;
           return {error:Math.hypot(p.x-d.plan.x,p.y-d.plan.y),berth:d.plan.berth,phase:d.phase};}''')
         assert pose['error']<.7 and pose['phase']=='docked',pose
-        assert page.locator('[data-yard-tab]').count()==5
+        assert page.locator('[data-yard-tab]').count()==6
         assert page.locator('.mars-upgrade-choice').count()==9
         page.screenshot(path=str(OUT/f'docked-{ship_type}.png'))
         rows.append({**setup,**pose,'upgradeChoices':9})

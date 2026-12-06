@@ -15,7 +15,7 @@ test('six minutes of route-biased jobs conserve funds and deuranium, retain the 
   if(i%60===0){const p=f.window.nativeManualFlight.position(f.state);for(const e of f.state.civilianTraffic.ships)if(e.phase==='mining'||e.travelResume&&['freight','trade'].includes(e.task?.kind)){const q=f.lives.galaxyPosition(f.state,e);if(Math.abs(q.x-p.x)<640&&Math.abs(q.y-p.y)<425){if(e.phase==='mining')seenMiners.add(e.id);else if(f.window.nativeManualFlight.regionAtPoint(f.state,q).kind==='interstellar')seenOpenTraders.add(e.id);}}}
   if(i===10800){const saved=copy(f.state),cash0=money(f),reserve0=supplies(f);f=await fixture({...options,saved});assert.equal(money(f),cash0);assert.equal(supplies(f),reserve0);}
  }
- assert.deepEqual(copy(f.state.civilianTraffic.ships.map(e=>e.id)),ids);assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,100);
+ assert.deepEqual(copy(f.state.civilianTraffic.ships.map(e=>e.id)),ids);assert.equal(f.state.civilianTraffic.ships.filter(e=>e.shipType===58).length,70);
  const life=f.lives.initialize(f.state),ledger=life.economicLedger,flows=f.state.solEconomy.flows,r=f.state.shipRepairs.ledger;
  assert.ok(life.activity.assigned.mining>=4);assert.ok(life.activity.assigned.trade>=4);assert.ok(seenMiners.size>=2,'No working mining encounters along the observer route');
  assert.ok(seenOpenTraders.size>=2,'Too little genuine travelling trade in open space');console.log(JSON.stringify({scope:'Authoritative six-minute route poses, not rendered FPS',earthRemainedSelected:f.state.manualTargetSystem===1,miningCrews:seenMiners.size,openSpaceTraders:seenOpenTraders.size}));

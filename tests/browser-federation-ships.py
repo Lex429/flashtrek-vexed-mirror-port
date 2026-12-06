@@ -2,6 +2,7 @@
 import base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from shipyard_test_support import dock_equipment_fixture, leave_equipment_fixture, buy_thruster_upgrade
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'test-results/federation-fleet';OUT.mkdir(parents=True,exist_ok=True)
@@ -16,10 +17,10 @@ try:
   page=browser.new_page(viewport={'width':1440,'height':1000});page.set_default_timeout(60000)
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
-  page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+  page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.locator('[data-menu="dev"]').click()
-  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===1200',timeout=120000)
+  page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
   initial=page.evaluate('''()=>{
    const s=nativeNpcDev.getState();window.__federationState=s;
    return {population:s.civilianTraffic.ships.length,medics:s.civilianTraffic.ships.filter(e=>e.shipType===58).length,
@@ -27,7 +28,7 @@ try:
     npcTypes:[...new Set(s.civilianTraffic.ships.map(e=>e.shipType))],
     owned:Object.keys(s.shipEquipment.instances).sort()};
   }''')
-  assert initial['armoredTugs']>0 and initial['medics']==100,initial
+  assert initial['armoredTugs']>0 and initial['medics']==70,initial
   assert all(ship in initial['npcTypes'] for ship in page.evaluate('nativeFederationFleet.types')),initial
   page.locator('#devToolsBtn').click();page.locator('[data-dev-ship]').select_option('416')
   page.wait_for_selector('[data-dev-preview].ready');page.screenshot(path=str(OUT/'armored-tug-dev.png'))
@@ -124,30 +125,26 @@ try:
   page.wait_for_timeout(200);page.mouse.click(placement['x'],placement['y'])
   page.screenshot(path=str(OUT/'mars-entry.png'))
   page.locator('[data-view-tab="shop"]').click()
-  for _ in range(20):
-   if page.locator('[data-select-ship="436"]').count():break
-   page.locator('[data-shop-page="next"]').click()
-  page.locator('[data-select-ship="436"]').click();page.wait_for_selector('.encounter-ship-preview.ready')
-  page.screenshot(path=str(OUT/'mars-finished-fleet.png'))
+  assert page.locator('[data-select-ship],[data-buy-ship],[data-buy-weapon],[data-buy-equipment]').count()==0
+  assert page.locator('[data-shop-category="goods"],[data-shop-category="ores"]').count()==2
+  page.screenshot(path=str(OUT/'mars-commodity-market.png'))
   purchase_before=page.evaluate('''()=>{
    const s=__federationState,changed=nativeShipEquipment.changeHull(s,7);if(!changed.ok)throw Error(changed.error);
    s.devMode=false;s.latinum=50000;s.localPrestige[1]=100;s.deuranium=0;s.minerals={};s.solFreightHold={};s.localContracts=[];
    nativePlanetEncounter.refresh();return {latinum:s.latinum,owned:Object.keys(s.shipEquipment.instances).sort()};
   }''')
-  page.locator('[data-select-ship="436"]').click()
-  # Sol purchases now use the paid construction flow covered by
-  # browser-ship-construction.py. Port Shop retains the animated catalogue.
-  assert page.locator('[data-buy-ship]').count()==0
-  assert page.locator('[data-open-heavy-yard]').is_visible()
+  # Planet markets contain goods only; construction has its own shipyard suite.
+  assert page.locator('[data-buy-ship],[data-select-ship]').count()==0
   refit=page.evaluate('''()=>{const s=__federationState,r=nativeShipEquipment.changeHull(s,436);if(!r.ok)throw Error(r.error);nativePlanetEncounter.refresh();const result={type:s.shipType,latinum:s.latinum,owned:Object.keys(s.shipEquipment.instances).sort(),thrusters:nativeShipThrusters.level(s)};s.devMode=true;return result;}''')
   assert refit['type']==436 and refit['latinum']==purchase_before['latinum'],refit
   assert refit['owned']==purchase_before['owned'] and refit['thrusters']==0,refit
   upgrade_before=page.evaluate('''()=>{const s=__federationState;s.devMode=false;return {latinum:s.latinum,quote:nativeShipThrusters.quote(s)};}''')
-  page.locator('[data-shop-category="services"]').click();page.locator('[data-upgrade-thrusters]').click()
+  dock_equipment_fixture(page,'__federationState')
+  buy_thruster_upgrade(page)
   upgrade=page.evaluate('''()=>{const s=__federationState,r={latinum:s.latinum,level:nativeShipThrusters.level(s),speed:nativeShipDefinitions.forEntity(s).thrusters.maxSpeed};s.devMode=true;return r;}''')
   assert upgrade['level']==1 and upgrade['latinum']==upgrade_before['latinum']-upgrade_before['quote']['price'],upgrade
   assert upgrade['speed']>upgrade_before['quote']['before']['maxSpeed'],upgrade
-  page.locator('.encounter-close').click()
+  leave_equipment_fixture(page,'__federationState')
   page.locator('#inventoryBtn').click();page.wait_for_selector('#ship-inventory canvas.ready')
   assert 'Class 9' in page.locator('#ship-inventory').inner_text()
   page.screenshot(path=str(OUT/'class-9-inventory.png'));page.locator('.inventory-close').click()
