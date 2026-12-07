@@ -32,7 +32,7 @@ try:
   }''')
   page.wait_for_selector('[data-collectable-id="earth-roadster"]:not([hidden])')
   def sample():
-   return page.evaluate('''()=>{const s=__relicState,item=nativeCollectables.available(s)[0],b=document.querySelector('[data-collectable-id="earth-roadster"]'),r=b.getBoundingClientRect(),i=b.querySelector('img').getBoundingClientRect();return {time:s.shipSimulation.seconds,x:item.x,y:item.y,gx:item.gx,gy:item.gy,roll:item.roll,vx:item.vx,vy:item.vy,spin:item.angularVelocity,contacts:nativeCollectableMotion.snapshot(s).contacts,contains:i.left>=r.left-1&&i.right<=r.right+1&&i.top>=r.top-1&&i.bottom<=r.bottom+1};}''')
+   return page.evaluate('''()=>{const s=__relicState,item=nativeCollectables.available(s)[0],b=document.querySelector('[data-collectable-id="earth-roadster"]'),r=b?.getBoundingClientRect(),i=b?.querySelector('img').getBoundingClientRect();return {time:s.shipSimulation.seconds,x:item.x,y:item.y,gx:item.gx,gy:item.gy,roll:item.roll,vx:item.vx,vy:item.vy,spin:item.angularVelocity,contacts:nativeCollectableMotion.snapshot(s).contacts,contains:i?i.left>=r.left-1&&i.right<=r.right+1&&i.top>=r.top-1&&i.bottom<=r.bottom+1:null};}''')
   before=sample();page.wait_for_timeout(1500);coast=sample();elapsed=coast['time']-before['time']
   assert elapsed>1 and not coast['contacts'],coast
   assert abs(coast['x']-before['x']-.09*elapsed)<1e-6 and abs(coast['y']-before['y']-.03*elapsed)<1e-6
@@ -69,7 +69,8 @@ try:
    raise AssertionError({'activation':diagnostic,'saved':saved,'restored':restored,'errors':errors})
   page.wait_for_selector('#collectable-reveal[data-phase="complete"]');assert page.locator('#collectable-title').inner_text()=='Tesla Roadster'
   page.locator('[data-open-collection]').click();page.wait_for_timeout(250)
-  assert page.locator('.inventory-collectables-page .inventory-deliveries-summary strong').inner_text()=='16 / 16 collected'
+  total=page.evaluate('nativeCollectables.catalog.length')
+  assert page.locator('.inventory-collectables-page .inventory-deliveries-summary strong').inner_text()==f'{total} / {total} collected'
   page.screenshot(path=str(OUT/'recovered-after-impact.png'));assert not errors,errors
   report={'passed':True,'slowInertialCoast':[before,coast],'actualKeyboardRam':hit,'pauseFreezesMotion':True,'savedImpact':saved,'continueRetainsSlowdown':restored,'settlesToStop':stopped,'staysStopped':True,'transportAfterCollision':True,'errors':errors}
   (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8');print(json.dumps(report),flush=True);browser.close()

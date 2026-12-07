@@ -66,7 +66,27 @@
     {id:'earth-nomad',mass:0.8,aspect:0.666667,name:'Nomad',file:'nomad.png',year:'2002',dateLabel:'ORIGINAL EARTH PROBE · 2002',kind:'Nomad / Tan Ru hybrid probe',spaceSize:1.5,minPixels:28,sourceLabel:'Star Trek archive',
       description:'An Earth probe transformed after merging with the alien Tan Ru. Its damaged logic turned a search for life into a mission to sterilize imperfections.',
       history:'Jackson Roykirk designed the original Nomad probe, launched in 2002, to seek new life. After damage in space it merged with Tan Ru, an alien sterilization probe. The rebuilt machine encountered Kirk’s Enterprise in “The Changeling,” confusing exploration with the destruction of imperfect life.',
-      source:'https://www.startrek.com/news/star-trek-megalomaniacal-ai-guide'}
+      source:'https://www.startrek.com/news/star-trek-megalomaniacal-ai-guide'},
+    {id:'crossover-delorean',mass:0.7,aspect:1.904762,name:'DeLorean Time Machine',file:'delorean-time-machine.png',year:'1985',dateLabel:'FILM DEBUT · 1985',kind:'Time machine',spaceSize:4.2,minPixels:40,sourceLabel:'Back to the Future',
+      description:'Doc Brown’s stainless-steel time machine, with its gull-wing doors shut and its wheels folded out for flight.',
+      history:'In Back to the Future, Doc Brown builds a time machine out of a DeLorean. When Marty McFly takes it to 88 miles per hour, he leaves 1985 for 1955. The flying car depicted here is the later hover conversion.',
+      source:'https://www.backtothefuture.com/movies/backtothefuture1'},
+    {id:'crossover-ecto-1',mass:1,aspect:2.857143,name:'Ecto-1',file:'ecto-1.png',year:'1984',dateLabel:'FILM DEBUT · 1984',kind:'Paranormal response vehicle',spaceSize:6.3,minPixels:44,sourceLabel:'Sony Pictures',
+      description:'The Ghostbusters’ white Cadillac, recognizable from above by its red tail fins, blue lights and crowded equipment rack.',
+      history:'In Ghostbusters, Ray Stantz brings a used Cadillac to the firehouse. Rebuilt as Ecto-1, it carries the team and their ghost-catching equipment through New York City.',
+      source:'https://www.sonypictures.com/movies/ghostbusters'},
+    {id:'crossover-iron-giant-head',mass:2.5,aspect:0.700000,name:'Iron Giant’s Head',file:'iron-giant-head.png',year:'1999',dateLabel:'FILM DEBUT · 1999',kind:'Robot head',spaceSize:4,minPixels:36,sourceLabel:'American Film Institute',
+      description:'Rust has eaten through one edge of the Giant’s steel crown. One round eye is cracked. Its neighbor still glows.',
+      history:'In The Iron Giant, Hogarth Hughes befriends a metal visitor in Maine. Even when the Giant is scattered into pieces, the parts can find their way back to one another.',
+      source:'https://silver.afi.com/movies/detail/0100001293/'},
+    {id:'crossover-visitor-saucer',mass:8,aspect:1.000000,name:'South Park Visitor Saucer',file:'visitor-saucer.png',year:'1997',dateLabel:'SERIES DEBUT · 1997',kind:'Alien flying saucer',spaceSize:20,minPixels:44,sourceLabel:'South Park Studios · Visitors',
+      description:'A broad, paneled disc with a green dome. Tiny colored running lights trace its rim.',
+      history:'The Visitors appear in the first televised episode of South Park. A close encounter that Cartman remembers as a dream brings their spacecraft to the boys’ Colorado town.',
+      source:'https://southpark.cc.com/w/index.php?title=Visitors'},
+    {id:'crossover-dead-kenny',mass:0.5,aspect:0.750000,name:'Dead Kenny',file:'dead-kenny.png',year:'1997',dateLabel:'SERIES DEBUT · 1997',kind:'South Park castaway',spaceSize:1,minPixels:28,sourceLabel:'South Park Studios · Kenny',
+      description:'An orange parka, brown mittens and a decidedly lifeless face. Somehow it is Kenny McCormick again.',
+      history:'Kenny’s repeated deaths became a running joke on South Park. In the early seasons he could meet a spectacular end, then turn up beside his friends again in another episode.',
+      source:'https://southpark.cc.com/news/9etmll/fan-question-is-there-an-official-death-count-for-kenny'}
   // Presentation uses the game's ship scale with readable screen-space floors
   // so artifacts stay findable rather than shrinking into star-sized specks.
   ].map((item,index)=>Object.freeze({...item,icon:art+item.file,index,site:window.nativeCollectableSites.get(item.id),spaceSize:Math.max(item.spaceSize,item.minPixels/2.25),

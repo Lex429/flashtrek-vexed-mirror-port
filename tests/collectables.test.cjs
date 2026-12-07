@@ -11,9 +11,9 @@ function fixture(extra={}){
  const approach=(id,frame=api.get(id).site.system)=>{state.system=frame;state.localBody=3;const item=api.available(state).find(i=>i.id===id),offset=frame===1?window.vexedSolFlight.shipPosition({...state,x:0,y:0}):{x:0,y:0};state.x=item.x-offset.x;state.y=item.y-offset.y;return item;};
  return {api,state,approach,window,motion:window.nativeCollectableMotion,storage:window.nativeSaveStorage};
 }
-test('sixteen artifacts have fixed galactic sites in ordinary and Dev play, with all real spacecraft far from Sol',()=>{
+test('all 21 artifacts have fixed galactic sites in ordinary and Dev play, with all real spacecraft far from Sol',()=>{
  const {api,state:s}=fixture(),before=JSON.stringify(s),items=api.available(s);
- assert.equal(items.length,16);assert.equal(new Set(items.map(item=>item.id)).size,16);
+ assert.equal(items.length,21);assert.equal(new Set(items.map(item=>item.id)).size,items.length);
  for(const item of items){assert.ok(fs.existsSync(path.join(root,item.icon)));assert.notEqual(item.site.system,1);assert.ok(item.site.recovery.length>100);if(item.site.realWorld)assert.ok(Math.hypot(item.gx,item.gy)>=100000,item.id);}
  assert.equal(JSON.stringify(s),before);
  for(const devMode of [false,true])for(const faction of [0,1,2,3,4,5,6,7])for(const system of [1,2,31]){
@@ -52,7 +52,7 @@ test('transport commits once through verified mode-separated storage and survive
  const {api,storage,state:s,approach}=fixture(),normal={system:1,latinum:23};assert.equal(storage.write(normal).ok,true);
  const first=approach(api.catalog[0].id),before=JSON.stringify(s);
  assert.equal(api.collect(s,first.id).ok,true);assert.equal(api.collect(s,first.id).ok,false);assert.equal(s.collectables.length,1);
- assert.equal(api.available(s).length,15);const saved=storage.read('dev');assert.equal(saved.collectables[0].id,first.id);assert.equal(api.available(saved).length,15);
+ assert.equal(api.available(s).length,api.catalog.length-1);const saved=storage.read('dev');assert.equal(saved.collectables[0].id,first.id);assert.equal(api.available(saved).length,api.catalog.length-1);
  assert.equal(storage.read('normal').latinum,23);delete s.collectables;assert.equal(JSON.stringify(s),before);
 });
 
@@ -66,7 +66,7 @@ test('failed and throwing saves leave both the pickup and any legacy manifest in
   const {api,state:s,approach}=fixture();approach(api.catalog[0].id);if(withManifest)s.collectables=[{id:'legacy',name:'Old artifact'}];
   const before=JSON.stringify(s),previous=s.collectables,id=api.available(s)[0].id;
   const result=api.collect(s,id,{save:()=>{if(throws)throw Error('Storage denied');return {ok:false,error:'Quota exceeded'};}});
-  assert.equal(result.ok,false);assert.equal(JSON.stringify(s),before);assert.equal(s.collectables,previous);assert.equal(api.available(s).length,16);
+  assert.equal(result.ok,false);assert.equal(JSON.stringify(s),before);assert.equal(s.collectables,previous);assert.equal(api.available(s).length,api.catalog.length);
  }
 });
 test('distant, docked, destroyed and unknown-location transport requests cannot grant artifacts',()=>{
@@ -77,18 +77,39 @@ test('distant, docked, destroyed and unknown-location transport requests cannot 
  }
  assert.equal(api.collect(s,'missing',{save:()=>({ok:true})}).ok,false);
 });
-test('all sixteen recoveries retain legacy items, do not alter cargo, and remain absent after reload',()=>{
+test('all recoveries retain legacy items, do not alter cargo, and remain absent after reload',()=>{
  const {api,storage,state:s,approach}=fixture();s.collectables=[{id:'old-keepsake',name:'Old keepsake'}];
  for(const item of api.catalog){approach(item.id);const before=JSON.stringify({...s,collectables:null});assert.equal(api.collect(s,item.id).ok,true,item.id);assert.equal(JSON.stringify({...s,collectables:null}),before);}
- const saved=storage.read('dev');assert.equal(saved.collectables.length,17);assert.equal(api.available(saved).length,0);assert.equal(saved.collectables[0].name,'Old keepsake');
+ const saved=storage.read('dev');assert.equal(saved.collectables.length,api.catalog.length+1);assert.equal(api.available(saved).length,0);assert.equal(saved.collectables[0].name,'Old keepsake');
  assert.ok(saved.collectables.slice(1).every(i=>Number.isFinite(i.collectedAt.galaxy.x)));
 });
-test('a completed original seven-item save keeps its slots and unlocks only the nine new artifacts',()=>{
+test('a completed original seven-item save keeps its slots and leaves later artifacts available',()=>{
  const {api,storage,state:s}=fixture(),oldIds=['earth-roadster','earth-vanguard-1','earth-voyager','earth-lageos-1','earth-pioneer-10','earth-pioneer-11','earth-snoopy'];
  assert.deepEqual(Array.from(api.catalog.slice(0,7),item=>item.id),oldIds);
  s.collectables=api.catalog.slice(0,7).map(item=>({id:item.id,name:item.name,icon:item.icon,description:item.description}));
  const before=JSON.stringify(s.collectables);assert.equal(storage.write(s).ok,true);const restored=storage.read('dev');
- assert.equal(JSON.stringify(restored.collectables),before);assert.equal(api.available(restored).length,9);assert.ok(api.available(restored).every(item=>!oldIds.includes(item.id)));
+ assert.equal(JSON.stringify(restored.collectables),before);assert.equal(api.available(restored).length,api.catalog.length-oldIds.length);assert.ok(api.available(restored).every(item=>!oldIds.includes(item.id)));
+});
+
+test('previously complete 16-slot saves keep their records and can recover all five crossover artifacts',()=>{
+ const original=['earth-roadster','earth-vanguard-1','earth-voyager','earth-lageos-1','earth-pioneer-10','earth-pioneer-11','earth-snoopy','earth-phoenix',
+  'earth-les-1','earth-botany-bay','earth-ares-iv','earth-nx-alpha','earth-friendship-1','earth-conestoga','earth-kataan-probe','earth-nomad'];
+ const additions=['crossover-delorean','crossover-ecto-1','crossover-iron-giant-head','crossover-visitor-saucer','crossover-dead-kenny'];
+ for(const devMode of [false,true]){
+  const {api,state:s,storage,motion,approach}=fixture({devMode}),mode=devMode?'dev':'normal';
+  assert.deepEqual(Array.from(api.catalog,item=>item.id),[...original,...additions]);
+  const manifest=original.map(id=>({id,name:api.get(id).name,collectedAt:{day:17,system:api.get(id).site.system}}));
+  s.collectables=manifest.slice();s.collectableMotion={version:3,layout:2,items:{}};
+  assert.ok(storage.write(s).ok);Object.assign(s,storage.read(mode));motion.initialize(s);
+  assert.deepEqual(Object.keys(s.collectableMotion.items),additions);
+  assert.deepEqual(Array.from(api.available(s),item=>item.id),additions);
+  for(const id of additions){
+   assert.ok(api.clues(s,id).available);approach(id);assert.ok(api.collect(s,id).ok,id);
+  }
+  const restored=storage.read(mode);
+  assert.equal(JSON.stringify(restored.collectables.slice(0,16)),JSON.stringify(manifest));
+  assert.equal(restored.collectables.length,21);assert.equal(api.available(restored).length,0);
+ }
 });
 
 test('physical coasting samples the saved clock without mutation, automatic reversal or reload jumps',()=>{
@@ -131,12 +152,12 @@ test('ordinary-game recovery uses global range across retained system frames and
 
 test('the first six single clues are available, and each unique recovery reveals only the next clue',()=>{
  const {api,state:s}=fixture();
- for(const devMode of [false,true])for(const count of [0,1,4,6,7,10,16]){
+ for(const devMode of [false,true])for(const count of [0,1,4,6,7,10,15,16,api.catalog.length]){
   s.devMode=devMode;s.collectables=[...api.catalog.slice(0,count).map(i=>({id:i.id})),{id:'old-keepsake'},...(count?[{id:api.catalog[0].id}]:[])];
   const before=JSON.stringify(s),progress=api.clueProgress(s);
-  assert.equal(progress.found,count);assert.equal(progress.unlocked,Math.min(16,6+count));
+  assert.equal(progress.found,count);assert.equal(progress.unlocked,Math.min(api.catalog.length,6+count));
   for(const item of api.catalog){
-   const clue=api.clues(s,item.id),available=item.index<Math.min(16,6+count);
+   const clue=api.clues(s,item.id),available=item.index<Math.min(api.catalog.length,6+count);
    assert.equal(clue.available,available);assert.equal(Object.hasOwn(clue,'text'),available);assert.equal(Object.hasOwn(clue,'reference'),available);
    assert.equal(Object.hasOwn(clue,'layers'),false);
    if(available)assert.equal(clue.text,item.site.clue);
@@ -147,7 +168,7 @@ test('the first six single clues are available, and each unique recovery reveals
 });
 
 test('unlocked clues retain the original single rumour and existing landmark artwork without additional search bearings',()=>{
- const {api,state:s}=fixture();s.collectables=api.catalog.slice(0,10).map(i=>({id:i.id}));
+ const {api,state:s}=fixture();s.collectables=api.catalog.slice(0,api.catalog.length-6).map(i=>({id:i.id}));
  for(const item of api.catalog){
   const clue=api.clues(s,item.id);assert.equal(clue.text,item.site.clue);assert.ok(!clue.text.includes(item.name));
   assert.ok(fs.existsSync(path.resolve(root,decodeURIComponent(clue.reference.art))),clue.reference.art);
@@ -159,11 +180,11 @@ test('failed transport keeps the next clue locked; actual finds and Continue ope
   const {api,state:s,approach,storage}=fixture({devMode});
   approach(api.catalog[0].id);assert.equal(api.collect(s,api.catalog[0].id,{save:()=>({ok:false})}).ok,false);
   assert.equal(api.clues(s,api.catalog[6].id).available,false);
-  for(let index=0;index<10;index++){
+  for(let index=0;index<api.catalog.length-6;index++){
    const id=api.catalog[index].id;approach(id);assert.equal(api.collect(s,id).ok,true);
    const restored=storage.read(devMode?'dev':'normal'),last=6+index;
    assert.equal(api.clues(restored,api.catalog[last].id).available,true);
-   if(last+1<16)assert.equal(api.clues(restored,api.catalog[last+1].id).available,false);
+   if(last+1<api.catalog.length)assert.equal(api.clues(restored,api.catalog[last+1].id).available,false);
   }
  }
 });

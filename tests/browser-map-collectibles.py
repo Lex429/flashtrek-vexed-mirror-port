@@ -17,8 +17,8 @@ try:
         page.wait_for_function('()=>!nativeMenuTransition?.snapshot().active&&!vexedWarp?.active&&!nativeOpeningCinematic?.active',timeout=60000)
         page.evaluate('''()=>{window.__collectibleMap=nativeNpcDev.getState();window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();}''')
         baseline=page.evaluate('JSON.stringify(__collectibleMap)')
-        def open_map():
-            page.locator('#mapBtn').click();page.wait_for_selector('#galaxy-map:not([hidden])')
+        def open_map(position=None):
+            page.locator('#mapBtn').click(position=position);page.wait_for_selector('#galaxy-map:not([hidden])')
         def close_map():
             page.keyboard.press('Escape');page.wait_for_selector('#galaxy-map',state='hidden')
         def layout():
@@ -34,7 +34,8 @@ try:
         assert page.locator('#map-collectible-content').bounding_box()['width']==174
         assert page.locator('#map-collectible-content input').count()==1
         assert page.locator('[data-collectible-count]').inner_text()=='6'
-        assert '0 / 16 recovered' in page.locator('[data-collectible-progress]').inner_text()
+        total=page.evaluate('nativeCollectables.catalog.length')
+        assert f'0 / {total} recovered' in page.locator('[data-collectible-progress]').inner_text()
         assert layout()==before and page.evaluate('nativeGalaxyMap.inspect().camera')==camera
         # Reuse the authored galaxy view to reach distant leads, without changing their filter.
         page.locator('[data-map-view="galaxy"]').dispatch_event('click')
@@ -67,7 +68,8 @@ try:
         page.screenshot(path=str(OUT/'collectible-edge-radar.png'))
         # Reopening retains the chosen lead. Narrow layouts keep one toggle and fit the chart.
         for width,height in [(390,844),(700,420)]:
-            page.set_viewport_size({'width':width,'height':height});open_map()
+            # The fixed controller badge overlaps the top of the phone's Map button.
+            page.set_viewport_size({'width':width,'height':height});open_map({'x':12,'y':27})
             assert page.evaluate('nativeGalaxyMap.inspect().selected.collectible')=='earth-roadster'
             panel=page.locator('#map-collectible-content');assert panel.is_visible()
             box=panel.bounding_box();assert box['x']>=0 and box['x']+box['width']<=width
@@ -87,7 +89,7 @@ try:
         page.wait_for_selector('[data-collectible="earth-snoopy"]')
         assert page.locator('[data-collectible="earth-roadster"]').count()==0
         assert page.evaluate('nativeGalaxyMap.inspect().selected.collectible') is None
-        assert '1 / 16 recovered' in page.locator('[data-collectible-progress]').inner_text()
+        assert f'1 / {total} recovered' in page.locator('[data-collectible-progress]').inner_text()
         assert page.locator('.map-collectible-node').count()==6
         assert not errors,errors
         result={'passed':True,'singleToggle':True,'fixedChartLayout':True,'clueGates':True,'sharedSelection':True,'reverseRadarSelection':True,'noAutomaticNavigation':True,'noRemoteArtwork':True,'verifiedRecovery':True,'responsiveLayouts':2,'errors':errors}

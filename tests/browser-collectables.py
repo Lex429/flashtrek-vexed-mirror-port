@@ -56,7 +56,7 @@ try:
    page.wait_for_selector(f'[data-collectable-id="{item_id}"]:not([hidden])')
    page.wait_for_function('id=>{const img=document.querySelector(`[data-collectable-id="${id}"] img`);return img?.complete&&img.naturalWidth>0;}',arg=item_id)
   approach('earth-roadster')
-  total=page.evaluate('nativeCollectables.catalog.length');assert total==16
+  total=page.evaluate('nativeCollectables.catalog.length');assert total==21
   assert page.evaluate('nativeCollectables.available(__relicState).length')==total
   motion_id=page.locator('.collectable-marker:not([hidden])').first.get_attribute('data-collectable-id')
   def pickup_sample():
@@ -128,13 +128,17 @@ try:
   click_pickup(first_id);assert page.locator('#collectable-reveal').is_hidden();assert page.evaluate('(__relicState.collectables||[]).length')==0
   assert page.locator(f'[data-collectable-id="{first_id}"]').is_visible();assert 'storage denied' in page.locator('#connection').inner_text()
   page.evaluate('window.nativeSaveStorage=__realStorage');click_pickup(first_id)
-  page.wait_for_selector('#collectable-reveal[data-phase="transport"]');page.wait_for_timeout(220);page.screenshot(path=str(OUT/'transporter.png'))
+  # Freeze a confirmed in-flight frame before screenshots or pixel reads can outlast the effect.
+  page.wait_for_function('''()=>{const fx=nativeCollectablesView.transport;
+   if(!fx.active||fx.progress<.15)return false;
+   Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});
+   document.dispatchEvent(new Event("visibilitychange"));return true;}''')
+  page.screenshot(path=str(OUT/'transporter.png'))
   assert page.locator('.collectable-transport-fx').is_visible()
   assert page.evaluate('nativeCollectablesView.transport.active&&nativeCollectablesView.transport.progress>0')
   pixels=page.locator('.collectable-transport-fx').evaluate('''canvas=>{const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;let visible=0,partial=0;for(let n=3;n<data.length;n+=4){if(data[n])visible++;if(data[n]>0&&data[n]<255)partial++;}return {visible,partial,maxSize:Math.max(canvas.width,canvas.height)};}''')
   assert pixels['visible']>1000 and pixels['partial']>100 and pixels['maxSize']<=640,pixels
   # Hiding the app must suspend the UI effect as well as the world clock.
-  page.evaluate('()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});document.dispatchEvent(new Event("visibilitychange"));}')
   progress=page.evaluate('nativeCollectablesView.transport.progress');page.wait_for_timeout(250)
   assert page.evaluate('nativeCollectablesView.transport.progress')==progress
   page.evaluate('()=>{delete document.hidden;document.dispatchEvent(new Event("visibilitychange"));}')
@@ -208,14 +212,14 @@ try:
     assert page.locator('[data-collectable-clue][data-clue-available="true"]').count()==6
     page.wait_for_timeout(300);page.screenshot(path=str(OUT/'second-page-after-six-finds.png'))
     page.locator('[data-collectable-page="next"]').click()
-    assert page.locator('[data-collectable-clue][data-clue-available="false"]').count()==4
+    assert page.locator('[data-collectable-clue][data-clue-available="false"]').count()==6
     page.locator('[data-collectable-clue="earth-friendship-1"]').click();check_clue('earth-friendship-1',False)
     page.locator('[data-close-clue]').click();page.keyboard.press('Escape')
    if page.evaluate('__relicState.collectables.length')==7:
     page.locator('#inventoryBtn').click();page.locator('.inventory-right-tabs [data-right-page="collectables"]').click();page.wait_for_timeout(300)
     page.locator('[data-collectable-page="next"]').click();page.locator('[data-collectable-page="next"]').click()
     assert page.locator('[data-collectable-clue][data-clue-available="true"]').count()==1
-    assert page.locator('[data-collectable-clue][data-clue-available="false"]').count()==3
+    assert page.locator('[data-collectable-clue][data-clue-available="false"]').count()==5
     page.locator('[data-collectable-clue="earth-friendship-1"]').click();check_clue('earth-friendship-1',True)
     page.set_viewport_size({'width':320,'height':568});page.wait_for_timeout(300)
     assert page.locator('.collectable-clue-content').evaluate('n=>n.scrollWidth<=n.clientWidth+1')
@@ -231,7 +235,7 @@ try:
    page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(300)
    cargo=page.locator('[data-inventory-view="cargo"]')
    if cargo.is_visible():cargo.click()
-   assert page.locator('.inventory-collectable-pages [role="status"]').inner_text().endswith('/ 3')
+   assert page.locator('.inventory-collectable-pages [role="status"]').inner_text().endswith(f'/ {math.ceil(total/6)}')
    previous=page.locator('[data-collectable-page="previous"]')
    while not previous.is_disabled():previous.click()
    while True:
@@ -252,7 +256,7 @@ try:
   assert page.locator('[data-keep-exploring]').is_visible();page.keyboard.press('Escape');page.keyboard.press('Escape')
   # A new Dev game uses the same galactic sites but an independent manifest.
   page.set_viewport_size({'width':1440,'height':1000});page.emulate_media(reduced_motion='reduce');page.evaluate('startNativeDevGame()')
-  page.wait_for_function('()=>__relicState?.devMode&&nativeCollectables.available(__relicState).length===16')
+  page.wait_for_function('total=>__relicState?.devMode&&nativeCollectables.available(__relicState).length===total',arg=total)
   assert page.evaluate('nativeSaveStorage.read("normal").collectables.length')==total
   assert page.locator('.collectable-marker').count()==0
   approach('earth-roadster',mode='dev')
