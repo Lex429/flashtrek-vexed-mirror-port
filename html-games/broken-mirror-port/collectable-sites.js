@@ -47,7 +47,9 @@
     {id:'crossover-dead-kenny',clue:'A lost-property beacon near Erasariel Farpoint in Erasariel lists an orange parka. The recovery photo shows the mittens are still occupied.',system:49,body:100,dx:-390,dy:-330,location:'Erasariel · Farpoint lost-property beacon',
       recovery:'The Farpoint station logged an orange parka as lost property twenty years ago. Nobody had checked inside the hood. A name sewn into the collar finally identifies the little figure drifting beside the beacon: Kenny McCormick. His mittens are still on.'},
     {id:'crossover-planet-express',clue:'A parcel locker near Namaris in Epsilon keeps asking for a signature. Its docking camera shows a green hull with a red stripe.',system:8,body:302,dx:490,dy:-320,location:'Epsilon · Namaris parcel locker',
-      recovery:'The parcel locker at Namaris has spent thirty years asking the same question: can someone sign for a delivery addressed to the locker itself? The green courier ship is still drifting beside it. The box on the loading ramp contains a replacement for the broken signature pad.'}
+      recovery:'The parcel locker at Namaris has spent thirty years asking the same question: can someone sign for a delivery addressed to the locker itself? The green courier ship is still drifting beside it. The box on the loading ramp contains a replacement for the broken signature pad.'},
+    {id:'crossover-pizza-planet',clue:'Watch for a pair of flickering headlights outside the old freight canteen near Pessara in Lysia. Dockhands remember a little rocket on the roof.',system:15,body:301,dx:-485,dy:305,location:'Lysia · Pessara freight canteen',
+      recovery:'The Pessara dockhands sold pizza out of this pickup until a departing freighter snagged its tie-down cable and dragged it through the bay doors. Twenty years later an unpaid lunch tab is still wedged under the wiper. Someone tipped the cook three arcade tokens.'}
   ].map(site=>Object.freeze(site)));
   const byId=new Map(sites.map(site=>[site.id,site]));
   function position(id){

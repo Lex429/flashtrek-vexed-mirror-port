@@ -1,6 +1,6 @@
 # Galactic collectables
 
-Normal play and Dev mode expose the same 22 unique, recoverable artifacts
+Normal play and Dev mode expose the same 23 unique, recoverable artifacts
 at authored sites across the galaxy. Every faction uses identical global starting
 coordinates. Dev has no separate Earth exhibit. The original sixteen transparent PNGs
 from the user's `Downloads/bonus item ...` files are copied verbatim into
@@ -11,9 +11,10 @@ stable IDs, display names, factual archive descriptions and reference links.
 The original sixteen slots contain the Tesla Roadster, Vanguard 1, Voyager, LAGEOS-1,
 Pioneer 10, Pioneer 11, Apollo 10's Snoopy, Phoenix, LES-1, S.S. Botany Bay,
 Ares IV, NX-Alpha, Friendship 1, S.S. Conestoga, the Kataan probe and Nomad.
-Slots 17–22 add the DeLorean Time Machine, Ecto-1, Iron Giant’s Head, South Park
-Visitor Saucer, Dead Kenny and the Planet Express Ship. Their transparent artwork lives beside the original
-PNGs. Their archive dates identify the film or series debut.
+Slots 17–23 add the DeLorean Time Machine, Ecto-1, Iron Giant’s Head, South Park
+Visitor Saucer, Dead Kenny, the Planet Express Ship and the Pizza Planet Truck.
+Their transparent artwork lives beside the original PNGs. Their archive dates
+identify the film or series debut.
 
 The spelling and prefixes in the downloaded filenames are normalized for the
 archive: Cochrane's ship is Phoenix, and Botany Bay is an S.S. sleeper ship.
@@ -62,6 +63,7 @@ stylized world units, not physical kilometres or light-years.
 | South Park Visitor Saucer | Denmark / Rime survey orbit | 30 years |
 | Dead Kenny | Erasariel / Farpoint lost-property beacon | 20 years |
 | Planet Express Ship | Epsilon / Namaris parcel locker | 30 years |
+| Pizza Planet Truck | Lysia / Pessara freight canteen | 20 years |
 
 All recovery sites are in charted systems with normal warp access at zero
 navigation experience, given a working ship and enough antimatter. None are in
@@ -226,7 +228,7 @@ show only how many more finds are needed. They expose no rumour, location,
 reference image or asset URL. Unlocked cards retain the existing planet/landmark
 artwork alongside their original rumour.
 
-Album pages hold up to six permanent catalog slots. The fourth page has four.
+Album pages hold up to six permanent catalog slots. The fourth page has five.
 The grid adapts from three columns to two, with compact cards on short screens;
 resizing cannot move an artifact into a different page or change clue eligibility.
 `nativeCollectables.clueProgress` derives the available clue count from unique
@@ -255,8 +257,8 @@ legacy migration, frame-independent positions and normal/Dev separation. The phy
 actual W key, pauses, saves, uses Continue, verifies that movement and spin reach
 zero and stay there, and transports it into Inventory.
 The collection browser check selects real markers and presses Ctrl,
-at all 22 actual galactic sites in normal play, injects a failed save, verifies the transporter and
-pause gate, recovers all 22 items, reloads the actual normal save, checks Inventory
+at all 23 actual galactic sites in normal play, injects a failed save, verifies the transporter and
+pause gate, recovers all 23 items, reloads the actual normal save, checks Inventory
 at desktop and phone sizes, and exercises mode separation, keyboard controls,
 hidden-tab suspension, cancellation during transport and switching to reduced
 motion during materialization. It also checks live drifting targets, matching

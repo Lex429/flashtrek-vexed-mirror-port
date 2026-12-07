@@ -56,7 +56,7 @@ try:
    page.wait_for_selector(f'[data-collectable-id="{item_id}"]:not([hidden])')
    page.wait_for_function('id=>{const img=document.querySelector(`[data-collectable-id="${id}"] img`);return img?.complete&&img.naturalWidth>0;}',arg=item_id)
   approach('earth-roadster')
-  total=page.evaluate('nativeCollectables.catalog.length');assert total==22
+  total=page.evaluate('nativeCollectables.catalog.length');assert total==23
   assert page.evaluate('nativeCollectables.available(__relicState).length')==total
   motion_id=page.locator('.collectable-marker:not([hidden])').first.get_attribute('data-collectable-id')
   def pickup_sample():
@@ -179,6 +179,14 @@ try:
   archive_records=[]
   for item_id in remaining:
    approach(item_id)
+   if item_id=='crossover-pizza-planet':
+    lamps=page.locator(f'[data-collectable-id="{item_id}"] .pizza-truck-lights [data-lamp$="headlight"]')
+    assert lamps.count()==2
+    for lamp in lamps.all():
+     assert lamp.evaluate('el=>el.getAnimations().some(anim=>new Set(anim.effect.getKeyframes().map(frame=>frame.opacity)).size>1)')
+    page.emulate_media(reduced_motion='reduce')
+    assert lamps.evaluate_all('lights=>lights.every(el=>el.getAnimations().length===0&&Number(getComputedStyle(el).opacity)>0)')
+    page.emulate_media(reduced_motion='no-preference')
    click_pickup(item_id)
    if item_id=='earth-vanguard-1':
     page.wait_for_function('()=>nativeCollectablesView.transport.progress>.1')
