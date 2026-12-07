@@ -121,6 +121,7 @@
     return path.slice(1);
   }
   const qty = value => Math.max(0,Math.floor(Number(value)||0));
+  const freightCapacity=ship=>Math.max(0,tugStats().cargo-qty(ship.repairDeuranium)-(window.nativeShipEquipment?.storedCargoUsed?.(ship)||0));
   const stock = (economy,port,good) => qty(economy.ports[port]?.[good]);
   const availableStock=(economy,port,good)=>Math.max(0,stock(economy,port,good)-qty(economy.stockReserved?.[port]?.[good]));
   const distance = (a,b) => Math.hypot(coords[a][0]-coords[b][0],coords[a][1]-coords[b][1]);
@@ -147,7 +148,7 @@
   function candidate(economy,from,to,good,ship,commitments) {
     const surplus=availableStock(economy,from,good)-targetStock[from][good];
     const shortage=targetStock[to][good]-stock(economy,to,good)-commitments.get(to)[good];
-    const tons=Math.floor(Math.min(Math.max(0,tugStats().cargo-qty(ship.repairDeuranium)),surplus,shortage));
+    const tons=Math.floor(Math.min(freightCapacity(ship),surplus,shortage));
     if(from===to||tons<10)return null;
     const urgency=Math.min(2,shortage/Math.max(20,targetStock[to][good]));
     const score=tons*(1+urgency)*Math.sqrt(basePrices[good]/24)/(1+distance(from,to)/16000);
@@ -175,7 +176,7 @@
     if(!job||job.from!==ship.port){dispatch(economy,ship);return;}
     const available=availableStock(economy,job.from,job.good)-targetStock[job.from][job.good];
     const needed=targetStock[job.to][job.good]-stock(economy,job.to,job.good)-inbound(economy,job.to,job.good,ship);
-    const tons=Math.floor(Math.min(job.tons,available,needed,Math.max(0,tugStats().cargo-qty(ship.repairDeuranium))));
+    const tons=Math.floor(Math.min(job.tons,available,needed,freightCapacity(ship)));
     if(tons<10){dispatch(economy,ship);return;}
     ship.handlingTons=tons;ship.phase='loading';ship.dwell=handlingTime(economy,ship.port,tons,ship);ship.progress=0;
   }
@@ -286,6 +287,7 @@
     return true;
   }
   function finishRebuild(economy,ship){
+    delete ship.fleetStores;
     delete ship.shipEquipment;delete ship.weaponLoadout;delete ship.repairBay;delete ship.repairResumePhase;ship.repairDeuranium=0;
     const berth=station(5,ship.id);
     Object.assign(ship,{port:5,from:5,to:5,x:berth.x,y:berth.y,heading:-Math.PI/2,speed:0,
@@ -341,7 +343,7 @@
     if(!job||job.from!==ship.port){dispatch(economy,ship);return;}
     const available=availableStock(economy,job.from,job.good)-targetStock[job.from][job.good];
     const needed=targetStock[job.to][job.good]-stock(economy,job.to,job.good)-inbound(economy,job.to,job.good,ship);
-    const tons=Math.floor(Math.min(job.tons,ship.handlingTons||job.tons,available,needed));
+    const tons=Math.floor(Math.min(job.tons,ship.handlingTons||job.tons,available,needed,freightCapacity(ship)));
     if(tons<10){dispatch(economy,ship);return;}
     economy.ports[job.from][job.good]-=tons;
     ship.tons=tons;job.tons=tons;ship.good=job.good;
@@ -618,14 +620,14 @@
     else{ship.phase='waiting';ship.dwell=.01;}
     syncTask(economy,ship);scheduleTug(economy,ship,window.nativeSimulation.seconds(state));return true;
   }
-  function seizeCargo(state,ship,field,tons){
-    if(!ship||ship.phase!=='disabled'||!(ship.hull>0)||!['tons','repairDeuranium'].includes(field))return {ok:false,error:'Cargo is available only from a disabled freighter.'};
-    const available=qty(ship[field]),good=field==='tons'?ship.good:7;
+  function seizeCargo(state,ship,field,tons,{surrender=false}={}){
+    if(!ship||ship.phase!=='disabled'&&!surrender||!(ship.hull>0)||!['tons','repairDeuranium'].includes(field))return {ok:false,error:'Cargo is available only from a disabled freighter.'};
+    const available=Math.max(0,Number(ship[field])||0),good=field==='tons'?ship.good:7;
     if(!Number.isFinite(tons)||tons<=0||tons>available||!Number.isInteger(good)||!goods[good])return {ok:false,error:'That cargo is no longer aboard.'};
     const economy=initialize(state),assignment=ship.assignment,jobBefore=assignment?{...assignment}:null,oldGood=ship.good,oldLedger=economy.flows.seizedByPlayer,previous=oldLedger?.[good];
     ship[field]=available-tons;
     if(field==='tons'&&assignment){assignment.tons=ship.tons;if(!ship.tons){ship.assignment=null;ship.good=null;}}
-    economy.flows.seizedByPlayer||=goods.map(()=>0);economy.flows.seizedByPlayer[good]=qty(previous)+tons;
+    economy.flows.seizedByPlayer||=goods.map(()=>0);economy.flows.seizedByPlayer[good]=Math.max(0,Number(previous)||0)+tons;
     return {ok:true,tons,undo(){ship[field]=available;ship.good=oldGood;ship.assignment=assignment;if(assignment)Object.assign(assignment,jobBefore);
       if(oldLedger===undefined)delete economy.flows.seizedByPlayer;else{economy.flows.seizedByPlayer=oldLedger;oldLedger[good]=previous;}
     }};
@@ -641,6 +643,6 @@
   function invalidateMembership(state){const rt=state.solEconomy&&runtimes.get(state.solEconomy);if(rt)rt.revision=-1;}
   function calendarPending(state){const economy=initialize(state),at=window.nativeSimulation.seconds(state);return economy.clock>=30||economy.freighters.some(ship=>ship.lifeEventAt!==null&&Number.isFinite(ship.lifeEventAt)&&ship.lifeEventAt<=at);}
   function observeMotion(state,ship){const rt=state.solEconomy&&runtimes.get(state.solEconomy);if(!rt)return;const moving=ship.hull>0&&ship.phase!=='destroyed'&&!!(ship.lifeLeg||ship.motionKick||ship.motionSpin||ship.speed>0);if(rt.mobile.has(ship)!==moving){if(moving)rt.mobile.add(ship);else rt.mobile.delete(ship);rt.mobileView=null;}}
-  window.nativeSolEconomy={freightRate,goods,ports,names,roles,lanes,initialize,advance,calendarPending,settleCalendar:state=>advance(state,0,{catchUp:true}),snapshot,quote,buySell,contract,deliver,paint,select,clearTarget,target,hitTest,fire,hit,visualImpact,lifeDescriptors,detail,dimensions:()=>tugDimensions(1),reroute,resumeAfterRepair,seizeCargo,consumeMaterials,find,invalidateMembership,
+  window.nativeSolEconomy={freightRate,goods,ports,names,roles,lanes,initialize,advance,calendarPending,settleCalendar:state=>advance(state,0,{catchUp:true}),snapshot,quote,buySell,contract,deliver,paint,select,clearTarget,target,hitTest,fire,hit,visualImpact,lifeDescriptors,detail,dimensions:()=>tugDimensions(1),reroute,resumeAfterRepair,seizeCargo,surrenderCargo:(state,ship,field,tons)=>seizeCargo(state,ship,field,tons,{surrender:true}),consumeMaterials,find,invalidateMembership,
     members:(state,system=1)=>system===1?initialize(state).freighters:[],revision:state=>runtime(state,initialize(state)).revision,inspect:(state,id)=>{const ship=find(state,id);return ship?lifeDescriptor(state,ship):null;},observeMotion,mobile:state=>{const rt=runtime(state,initialize(state));return rt.mobileView||=Object.freeze(Array.from(rt.mobile));}};
 })();

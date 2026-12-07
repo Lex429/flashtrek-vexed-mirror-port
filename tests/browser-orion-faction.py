@@ -1,5 +1,4 @@
 """Orion worker population, real weapon contacts, civilian protection, purchases and Continue."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -17,7 +16,6 @@ try:
  with sync_playwright() as p:
   channel=os.environ.get('BROWSER_CHANNEL','msedge')
   browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1280,'height':850});page.set_default_timeout(120000)
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
@@ -53,11 +51,8 @@ try:
   for ship_type in [449,446,447,448]:
    setup=page.evaluate('''({saved,type})=>{
     if(!nativeSaveStorage.write(JSON.parse(saved)).ok)throw Error('Fixture save failed');resumeNativeGame('dev');const s=nativeNpcDev.getState();
-    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===45&&e.shipType===type&&e.hull>0&&!e.interstellarDistress);
+    const e=s.civilianTraffic.ships.find(e=>e.ownerGovernmentId===45&&e.shipType===type&&e.system===2&&!e.journey&&e.hull>0&&nativeFactionDefence.region(s,e)===2);
     if(!e)throw Error('Orion has no local '+type+' hull');
-    nativeNpcLives.interrupt(s,e,'Controlled Orion response fixture');nativePortDocking.release(s,e);
-    for(const key of ['localLeg','journey','dockingMove','dockIntent','navigationRequest'])delete e[key];
-    Object.assign(e,{system:2,factionDutySystem:2,x:1300,y:1200,phase:'holding',nextActionAt:1e9});nativeShipMotion.stop(e);nativeNpcLives.refreshLocation(s,e);nativeShipSystems.refreshShip(s,e,'civilian');
     const guards=s.civilianTraffic.ships.filter(e=>e.ownerGovernmentId===45&&e.role==='patrol'&&e.system===2&&!e.journey&&e.hull>0);
     if(guards.length<nativeFactionFleets.defenderTarget(s,2))throw Error('All Orion patrols left their home system');
     nativeNpcDev.visit(e.id);const target=nativeShipSystems.resolve(s,e.id);nativeShipMotion.stop(s);

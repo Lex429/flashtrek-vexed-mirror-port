@@ -1,5 +1,4 @@
 """Real map selection, regional flight, Remus services and saved local destinations."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -21,13 +20,12 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1440,'height':960})
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)
         requested=[]
         page.on('request',lambda request:requested.append(request.url))
-        url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off'
+        url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html'
         def start(resume=False):
             page.goto(url)
             page.wait_for_function('()=>window.nativeCombatShots?.isReady()&&document.querySelector("#startup").hidden',timeout=90000)
@@ -174,7 +172,7 @@ try:
         assert page.evaluate('__systemState.planetPopulationCounts[53]>0&&__systemState.planetGovts[53]===12')
         for key,value in retired.items():assert migrated[key]==value,(key,migrated,retired)
         # Review every atlas page using the actual image assets and DOM controls.
-        page.goto(url.replace('index.html?devFleet=off','system-atlas.html'))
+        page.goto(url.replace('index.html','system-atlas.html'))
         atlas_ids=page.evaluate('nativeSystemCatalog.records.map(r=>String(r.id))')
         assert len(atlas_ids)==90
         atlas_bodies=0

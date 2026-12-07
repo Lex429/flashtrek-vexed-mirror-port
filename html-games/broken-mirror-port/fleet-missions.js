@@ -3,7 +3,8 @@
  'use strict';
  const definitions=Object.freeze([
   {id:'protect',name:'Protect a system',short:'Protect',icon:'shield',destination:true,armed:true,description:'Patrol the system and defend against hostile ships.'},
-  {id:'mine',name:'Mine resources',short:'Mine',icon:'ore',destination:true,mining:true,description:'Mine real asteroid fields and sell the cargo at a refinery.'},
+  {id:'mine',name:'Mine resources',short:'Mine',icon:'ore',mining:true,description:'Choose asteroid fields, mine and sell at funded refineries automatically. Reinvest mining earnings in better lasers and engines.'},
+  {id:'cargo',name:'Run cargo',short:'Cargo',icon:'cargo',cargo:true,workingCapital:500,description:'Choose profitable cargo jobs, buy with this ship\u2019s funds and deliver automatically. Sale proceeds restore its buying money; profit is paid to you.'},
   {id:'raid',name:'Raid shipping',short:'Raid',icon:'target',destination:true,armed:true,description:'Attack cargo ships and take their cargo and latinum. Local forces can retaliate.'},
   {id:'follow',name:'Follow me',short:'Follow',icon:'follow',description:'Escort your flagship, including travel between systems.'},
   {id:'hold',name:'Hold position',short:'Hold',icon:'anchor',description:'Stop at each ship’s current position and await orders.'},
@@ -13,7 +14,12 @@
  const fleet=s=>(s.civilianTraffic?.ships||[]).filter(h=>h.playerOwned);
  const systemName=id=>Number(id)===1?'Sol':window.VexedMirrorWorld.systems.find(v=>v.id===Number(id))?.name||'Unknown system';
  const spec=mode=>definitions.find(v=>v.id===mode);
- const working=ship=>ship.task?.status==='active'&&['mining','fleet-haul'].includes(ship.task.kind);
+ const working=ship=>ship.task?.status==='active'&&['mining','fleet-haul','fleet-cargo','freight','trade'].includes(ship.task.kind);
+ function cargoCost(ship,cargo=ship.cargo){
+  if(!cargo)return 0;
+  const bought=cargo.purchasedBy!=null?String(cargo.purchasedBy)===String(ship.id):Number.isFinite(ship.task?.loadedAt)&&['freight','trade','fleet-cargo'].includes(ship.task.kind);
+  return bought?qty(cargo.purchasedFor):0;
+ }
  const operational=ship=>ship.hull>0&&!['disabled','destroyed'].includes(ship.phase);
  function initialize(s){
   const source=s.civilianTraffic?.ships;if(!source)return;
@@ -50,15 +56,18 @@
    else if(definition.armed&&!window.nativeWeaponLoadout.equipped(s,ship).some(v=>v.weapon.damage>0))error='Fit a weapon before assigning this ship.';
    else if(definition.mining&&(!window.nativeShipEquipment.miningProfile(s,ship)||window.nativeShipDefinitions.forEntity(s,ship).capabilities.canMine===false))error='Fit a mining laser before assigning this ship.';
    else if(definition.mining&&window.nativeShipDefinitions.forEntity(s,ship).cargo<=0)error='Mining needs cargo space.';
-   rows.push({id,ship,error});
+   else if(definition.cargo&&window.nativeShipDefinitions.forEntity(s,ship).cargo<=0)error='Cargo runs need cargo space.';
+   rows.push({id,ship,error,funding:definition.cargo&&ship?Math.max(0,definition.workingCapital-qty(ship.credits)-cargoCost(ship)):0});
   }
-  const invalid=rows.filter(v=>v.error);return {ok:!invalid.length,error:invalid.length?`${invalid[0].ship?.name||'Selected ship'}: ${invalid[0].error}`:null,rows,definition};
+  const invalid=rows.filter(v=>v.error),funding=rows.reduce((n,row)=>n+row.funding,0),error=invalid.length?`${invalid[0].ship?.name||'Selected ship'}: ${invalid[0].error}`:funding>qty(s.latinum)?`These ships need ${funding.toLocaleString()} latinum from your account for their cargo funds.`:null;
+  return {ok:!error,error,rows,definition,funding};
  }
  function assign(s,ids,mode,system,save){
   const checked=review(s,ids,mode,system);if(!checked.ok)return checked;
-  const before=checked.rows.map(v=>({ship:v.ship,value:JSON.stringify(v.ship)})),prior=s.fleetCommand?{...s.fleetCommand}:null,p=window.vexedSolFlight?.shipPosition(s)||s;
+  const before=checked.rows.map(v=>({ship:v.ship,value:JSON.stringify(v.ship)})),prior=s.fleetCommand?{...s.fleetCommand}:null,money=s.latinum,p=window.vexedSolFlight?.shipPosition(s)||s;
   s.fleetCommand={version:1,revision:(s.fleetCommand?.revision||0)+1,ships:[...new Set([...(s.fleetCommand?.ships||[]),...checked.rows.map(v=>v.ship.id)])]};
-  for(const {ship}of checked.rows){
+  for(const {ship,funding}of checked.rows){
+   if(funding>0){s.latinum-=funding;ship.credits=qty(ship.credits)+funding;ship.fleetStats||={};ship.fleetStats.funding=qty(ship.fleetStats.funding)+funding;}
    const destination=checked.definition.destination?Number(system):mode==='follow'?s.system:ship.system;
    ship.fleetOrder={version:2,mode,system:destination,x:mode==='hold'?ship.x:p.x,y:mode==='hold'?ship.y:p.y,assignedAt:window.nativeSimulation.seconds(s),patrolIndex:0};
    delete ship.fleetActivity;delete ship.fleetFollow;
@@ -69,7 +78,7 @@
    }
   }
   let result;try{result=(save?save():window.nativeSaveStorage?.write(s))||{ok:true};}catch(error){result={ok:false,error:error.message};}
-  if(!result.ok){for(const row of before){for(const key of Object.keys(row.ship))delete row.ship[key];Object.assign(row.ship,JSON.parse(row.value));}if(prior)s.fleetCommand=prior;else delete s.fleetCommand;return {ok:false,error:result.error||'Unable to save these orders.'};}
+  if(!result.ok){for(const row of before){for(const key of Object.keys(row.ship))delete row.ship[key];Object.assign(row.ship,JSON.parse(row.value));}if(checked.funding>0)s.latinum=money;if(prior)s.fleetCommand=prior;else delete s.fleetCommand;return {ok:false,error:result.error||'Unable to save these orders.'};}
   cache.delete(s);merged.delete(s);areasCache.delete(s);window.nativeNpcLives.invalidateMembership(s);window.nativeShipSystems.invalidateShips(s);
   return {ok:true,count:checked.rows.length,message:`${checked.rows.length} ship${checked.rows.length===1?'':'s'} assigned: ${checked.definition.name}${checked.definition.destination?' · '+systemName(system):''}.`};
  }
@@ -77,7 +86,10 @@
   const order=ship.fleetOrder||{mode:'hold',system:ship.system},definition=spec(order.mode),name=definition?.name||'Leaving shipyard';
   if(ship.hull<=0||ship.phase==='destroyed')return 'Destroyed';if(ship.phase==='disabled')return 'Needs repair';
   if(ship.journey)return `En route to ${systemName(ship.journey.destination)} · ${name}`;
-  if(working(ship))return ship.task.kind==='fleet-haul'||ship.cargo?'Delivering cargo to a refinery':`Mining in ${systemName(ship.system)}`;
+  if(working(ship)){
+   if(['fleet-cargo','freight','trade'].includes(ship.task.kind))return `${ship.cargo?'Delivering cargo to':'Collecting cargo in'} ${systemName(ship.task.destination?.system===ship.system&&ship.cargo?ship.task.destination.system:ship.cargo?ship.cargo.toSystem:ship.task.origin?.system??ship.system)}`;
+   return ship.task.kind==='fleet-haul'||ship.cargo?'Delivering cargo to a refinery':`Mining in ${systemName(ship.system)}`;
+  }
   if(order.mode==='follow'&&ship.system!==s.system)return `Waiting to follow you to ${systemName(s.system)}`;
   if(definition?.destination&&ship.system!==order.system)return `Assigned: ${name} · ${systemName(order.system)}`;
   if(ship.retaliationId||ship.factionResponse){
@@ -86,7 +98,8 @@
   }
   if(!ship.task||ship.task.status!=='active')return `Order queued: ${name}`;
   if(order.mode==='protect')return 'Protecting '+systemName(order.system);
-  if(order.mode==='mine')return ship.fleetActivity||'Seeking an asteroid in '+systemName(order.system);
+  if(order.mode==='mine')return ship.fleetActivity||'Finding an asteroid and a funded refinery';
+  if(order.mode==='cargo')return ship.fleetActivity||'Finding a profitable cargo job';
   if(order.mode==='raid')return ship.fleetActivity||'Patrolling for cargo ships in '+systemName(order.system);
   if(order.mode==='follow'){
    if(ship.navigationRequest||ship.task?.phase==='fleet-blocked')return 'Finding a clear route to your flagship';
@@ -136,9 +149,12 @@
   const order=ship.fleetOrder,index=order.patrolIndex||0,angle=(index%6)*Math.PI/3+(ship.id%5)*.17,radius=700+(ship.id%4)*110;
   return {x:center.x+Math.cos(angle)*radius,y:center.y+Math.sin(angle)*radius};
  }
- function paid(s,ship,amount){
+ function paid(s,ship,amount,{cost=0}={}){
   amount=Math.min(qty(amount),qty(ship.credits));if(!amount)return;
-  ship.credits-=amount;s.latinum=qty(s.latinum)+amount;ship.fleetStats||={};ship.fleetStats.earnings=qty(ship.fleetStats.earnings)+amount;
+  const profit=Math.max(0,amount-qty(cost));
+  ship.credits-=profit;s.latinum=qty(s.latinum)+profit;ship.fleetStats||={};ship.fleetStats.earnings=qty(ship.fleetStats.earnings)+profit;
+  ship.fleetStats.grossSales=qty(ship.fleetStats.grossSales)+amount;ship.fleetStats.cargoCosts=qty(ship.fleetStats.cargoCosts)+qty(cost);
+  return profit;
  }
  // Explicit autonomous orders wake a bounded physical neighborhood around the
  // saved crew. Ordinary remote traffic and map inspection retain their policy.
@@ -196,5 +212,5 @@
   // shared route pilots. Enumeration order must not create stop/start waves.
   for(const {h,actor,profile,command}of pending){window.nativeShipSystems.move(s,h,'civilian',command,profile,dt,{actor});window.nativeNpcLives.observeMotion(s,h);}
  }
- window.nativeFleetMissions=Object.freeze({definitions,spec,systemName,fleet,working,review,assign,description,orders,merge,target,victim,patrol,paid,initialize,combatAreas,containsCombat,members,followGoal,canFollow,advanceFollowers});
+ window.nativeFleetMissions=Object.freeze({definitions,spec,systemName,fleet,working,cargoCost,review,assign,description,orders,merge,target,victim,patrol,paid,initialize,combatAreas,containsCombat,members,followGoal,canFollow,advanceFollowers});
 })();

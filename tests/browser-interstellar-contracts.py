@@ -1,5 +1,4 @@
 """Load real interstellar freight, warp, reload the save, and collect at Bajor."""
-from browser_fixture_support import use_legacy_dev_fixture
 import ast
 import json
 import os
@@ -26,7 +25,6 @@ errors, failed, report = [], [], {}
 with sync_playwright() as p:
     browser = p.chromium.launch(channel=os.environ.get('BROWSER_CHANNEL', 'msedge'), headless=True,
                                 ignore_default_args=['--hide-scrollbars'])
-    use_legacy_dev_fixture(browser)
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)

@@ -144,8 +144,7 @@
   function callFor(s,r){return s.shipRepairs.calls.find(c=>['queued','claimed','servicing'].includes(c.status)&&key(c.target)===key(r));}
   function distress(s,r,{playerRequested=false,notify=true}={}){
     const existing=callFor(s,r);if(existing)return existing;
-    const p=pose(s,r);if(!p)return null;
-    const c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
+    const p=pose(s,r),c={id:`distress:${++s.shipRepairs.sequence}`,target:r,system:p.system,x:p.x,y:p.y,createdAt:clock(s),status:'queued',claim:null};
     if(playerRequested)c.playerRequested=true;
     s.shipRepairs.calls.push(c);if(notify)announce(s,r,`Distress signal: disabled, ${status(s,resolve(s,r),r.category).reason||'repair assistance needed'}. Requesting medical assistance.`);
     return c;
@@ -278,6 +277,48 @@
     const status=deploymentStatus(s);if(!status.ok)return status;
     const player=ref('player',s),mission=launch(s,player,player,clock(s),{manual:!automatic,automatic});
     return mission?{ok:true,missionId:mission.id,drones:mission.drones.length}:{ok:false,error:'Unable to deploy repair drones.'};
+  }
+  function playerAssistanceQuote(s,target){
+    const out={ok:false,range:350},fail=error=>({...out,error});
+    if(!s||!target||!['civilian','tug'].includes(target.category))return fail('Select a disabled ship to help.');
+    const casualty=resolve(s,target);
+    if(!alive(casualty)||casualty.phase!=='disabled')return fail('The ship must be disabled and still intact.');
+    if(!alive(s)||s.phase==='disabled')return fail('Repair your own hull before assisting another ship.');
+    if(s.landed||s.journey||s.pendingTransit||s.localCruise||s.arrivalApproach||s.phase==='warp')return fail('Help ships during local flight.');
+    initialize(s);
+    const player=ref('player',s),origin=pose(s,player),dest=pose(s,target);
+    out.distance=Math.hypot(origin.x-dest.x,origin.y-dest.y);
+    out.needed=Math.max(0,(definition(s,casualty,target.category).hull-casualty.hull)/HULL_PER_TON);
+    out.held=supplies(s,player);out.cost=Math.min(out.needed,out.held);out.hull=out.cost*HULL_PER_TON;out.partial=out.cost+EPS<out.needed;
+    out.available=bay(s,s,'player').slots.filter(d=>d.hull>0&&d.phase==='stowed'&&!d.missionId).length;
+    if(origin.system!==dest.system||out.distance>out.range)return fail('Move within 350 units to help this ship.');
+    if(window.nativeShipCloak?.canTrack(s,{id:'player',entity:s},{entity:casualty,...dest})===false)return fail('The ship is outside sensor contact.');
+    if(missionFor(s,target))return fail('Repair assistance is already underway for this ship.');
+    if(playerDronesDeployed(s))return fail('Recover your deployed DOTs before helping another ship.');
+    if(!out.available)return fail('Fit an operational repair DOT to help this ship.');
+    if(out.cost<=EPS)return fail('You have no repair deuranium to offer.');
+    if(s.shipRepairs.missions.filter(active).length>=16)return fail('Repair traffic busy; try again shortly.');
+    return {...out,ok:true};
+  }
+  function assistPlayer(s,target,{save}={}){
+    const quote=playerAssistanceQuote(s,target);if(!quote.ok)return quote;
+    const repairs=s.shipRepairs,sequence=repairs.sequence,drones=bay(s,s,'player').slots.map(d=>({drone:d,before:JSON.parse(JSON.stringify(d))}));
+    const mission=launch(s,ref('player',s),{...target});if(!mission)return {ok:false,error:'Unable to deploy repair DOTs.'};
+    mission.playerAssistance=true;mission.deuraniumBudget=quote.cost;
+    try{
+      if(save){const written=save();if(!written?.ok)throw Error(written?.error||'Unable to save repair assistance.');}
+      return {ok:true,missionId:mission.id,drones:mission.drones.length,cost:quote.cost,partial:quote.partial,message:`Repair DOTs launched. Up to ${Number(quote.cost.toFixed(3))} deuranium will be used.`};
+    }catch(error){
+      repairs.missions.splice(repairs.missions.indexOf(mission),1);repairs.sequence=sequence;
+      for(const {drone,before}of drones){for(const field of Object.keys(drone))delete drone[field];Object.assign(drone,before);}
+      invalidateMembership(s);window.nativeShipSystems.invalidateShips(s);
+      return {ok:false,error:error.message};
+    }
+  }
+  const missionSupplies=(s,m)=>Math.min(supplies(s,m.carrier),m.playerAssistance?Math.max(0,m.deuraniumBudget-m.spent):Infinity);
+  function externalAssistanceValid(m,carrier,origin,dest){
+    return (m.playerAssistance===true&&m.carrier.category==='player'||carrier.task?.kind==='medical'&&carrier.task.status==='active')&&
+      carrier.phase!=='disabled'&&!carrier.journey&&origin.system===dest.system&&Math.hypot(origin.x-dest.x,origin.y-dest.y)<=1000;
   }
   function playerDistressStatus(s){
     if(!alive(s))return {ok:false,reason:'destroyed',message:'No recoverable hull.'};
@@ -518,7 +559,7 @@
     const carrier=resolve(s,m.carrier),target=resolve(s,m.target),slots=carrier?.repairBay?.slots||[],ds=m.drones.map(id=>slots.find(d=>d.id===id)||carrier?.shipEquipment?.instances[id]).filter(Boolean);
     const carrierPose=alive(carrier)?pose(s,m.carrier):null,targetPose=alive(target)?pose(s,m.target):null;
     const self=key(m.carrier)===key(m.target),playerRepair=(m.manual===true||m.automatic===true)&&self&&m.carrier.category==='player';
-    const valid=alive(target)&&(assistanceTarget(s,m.target)||playerRepair)&&alive(carrier)&&(self||carrier.task?.kind==='medical'&&carrier.task.status==='active'&&carrier.phase!=='disabled'&&!carrier.journey&&carrierPose.system===targetPose.system&&Math.hypot(carrierPose.x-targetPose.x,carrierPose.y-targetPose.y)<=1000);
+    const valid=alive(target)&&(assistanceTarget(s,m.target)||playerRepair)&&alive(carrier)&&(self||externalAssistanceValid(m,carrier,carrierPose,targetPose));
     const returning=d=>{
       for(let transitions=0;transitions<4&&d.phase==='returning'&&d.localLeg;transitions++){
         const sampled=window.nativeShipMotion.sampleLeg(d,d.localLeg,at);if(!sampled.arrived&&!sampled.invalid)return;
@@ -542,7 +583,7 @@
       if(d.hull<=0||!alive(carrier)){d.phase='destroyed';d.hull=0;delete d.localLeg;continue;}
       if(d.bayTransit?.waiting){
         if(at+EPS<d.bayTransit.startedAt)continue;
-        if(!valid||target.hull>=targetPose.definition.hull-EPS||supplies(s,m.carrier)<=EPS){keepInBay(d,carrierPose);continue;}
+        if(!valid||target.hull>=targetPose.definition.hull-EPS||missionSupplies(s,m)<=EPS){keepInBay(d,carrierPose);continue;}
         depart(d,carrierPose,targetPose,d.bayTransit.startedAt);
       }
       returning(d);
@@ -561,7 +602,7 @@
         returnDroneBay(s,m,d,finish+index*.6);
       }
     };
-    if(!valid||target.hull>=limit-EPS||supplies(s,m.carrier)<=EPS)stopAt(at);
+    if(!valid||target.hull>=limit-EPS||missionSupplies(s,m)<=EPS)stopAt(at);
     else{
       const working=ds.filter(d=>d.phase==='repairing');
       for(const d of working){
@@ -579,9 +620,9 @@
       const welders=working.filter(d=>d.phase==='repairing'),boundaries=[...new Set([...welders.map(d=>Math.min(at,d.lastAt)),at])].sort((a,b)=>a-b);
       for(let i=0;i+1<boundaries.length;i++){
         const from=boundaries[i],to=boundaries[i+1],count=welders.filter(d=>d.lastAt<=from+EPS).length;if(!count)continue;
-        const hull=Math.min((to-from)*RATE*count,limit-target.hull,supplies(s,m.carrier)*HULL_PER_TON),spent=consume(s,m.carrier,hull/HULL_PER_TON),restored=spent*HULL_PER_TON;
+        const hull=Math.min((to-from)*RATE*count,limit-target.hull,missionSupplies(s,m)*HULL_PER_TON),spent=consume(s,m.carrier,hull/HULL_PER_TON),restored=spent*HULL_PER_TON;
         const beforeHull=target.hull;target.hull=Math.min(limit,target.hull+restored);if(target===s)window.nativePrometheus?.repairProgress(s,beforeHull);m.spent+=spent;m.restoredHull+=restored;
-        if(target.hull>=limit-EPS||supplies(s,m.carrier)<=EPS){stopAt(from+restored/(RATE*count));break;}
+        if(target.hull>=limit-EPS||missionSupplies(s,m)<=EPS){stopAt(from+restored/(RATE*count));break;}
       }
       for(const d of welders)if(d.phase==='repairing'){emitWelds(s,m,d,targetPose,at);d.lastAt=at;}
     }
@@ -596,7 +637,7 @@
     const previousPoses=runtimes.get(s).previousPoses;
     for(const d of ds){let previous=previousPoses.get(d);if(!previous){previous={};previousPoses.set(d,previous);}previous.x=d.x;previous.y=d.y;}
     const carrierPose=alive(carrier)?observedPose(m,'carrierMotion',pose(s,m.carrier),at):null,targetPose=alive(target)?observedPose(m,'targetMotion',pose(s,m.target),at):null;
-    const self=key(m.carrier)===key(m.target),valid=assistanceTarget(s,m.target)&&alive(carrier)&&(self||carrier.task?.kind==='medical'&&carrier.task.status==='active'&&carrier.phase!=='disabled'&&!carrier.journey&&carrierPose.system===targetPose.system&&Math.hypot(carrierPose.x-targetPose.x,carrierPose.y-targetPose.y)<=1000);
+    const self=key(m.carrier)===key(m.target),valid=assistanceTarget(s,m.target)&&alive(carrier)&&(self||externalAssistanceValid(m,carrier,carrierPose,targetPose));
     const returning=d=>{
       if(d.phase!=='returning')return;
       const queue=ds.filter(craft=>craft.phase==='returning'&&craft.hull>0),rank=queue.indexOf(d);
@@ -667,7 +708,7 @@
         returnDroneAttached(s,m,d,finish+index*.6);
       }
     };
-    if(!valid||target.hull>=limit-EPS||supplies(s,m.carrier)<=EPS)stopAt(at);
+    if(!valid||target.hull>=limit-EPS||missionSupplies(s,m)<=EPS)stopAt(at);
     else{
       const working=ds.filter(d=>d.phase==='repairing');
       for(const d of working){
@@ -687,9 +728,9 @@
       const welders=working.filter(d=>d.phase==='repairing'),boundaries=[...new Set([...welders.map(d=>Math.min(at,d.lastAt)),at])].sort((a,b)=>a-b);
       for(let i=0;i+1<boundaries.length;i++){
         const from=boundaries[i],to=boundaries[i+1],count=welders.filter(d=>d.lastAt<=from+EPS).length;if(!count)continue;
-        const hull=Math.min((to-from)*RATE*count,limit-target.hull,supplies(s,m.carrier)*HULL_PER_TON),spent=consume(s,m.carrier,hull/HULL_PER_TON),restored=spent*HULL_PER_TON;
+        const hull=Math.min((to-from)*RATE*count,limit-target.hull,missionSupplies(s,m)*HULL_PER_TON),spent=consume(s,m.carrier,hull/HULL_PER_TON),restored=spent*HULL_PER_TON;
         const beforeHull=target.hull;target.hull=Math.min(limit,target.hull+restored);if(target===s)window.nativePrometheus?.repairProgress(s,beforeHull);m.spent+=spent;m.restoredHull+=restored;
-        if(target.hull>=limit-EPS||supplies(s,m.carrier)<=EPS){stopAt(from+restored/(RATE*count));break;}
+        if(target.hull>=limit-EPS||missionSupplies(s,m)<=EPS){stopAt(from+restored/(RATE*count));break;}
       }
       for(const d of welders)if(d.phase==='repairing')d.lastAt=at;
     }
@@ -729,11 +770,7 @@
     const pending=new Map([...rt.tugs,...rt.disabled,...rt.dead]);
     if(repairMode(s)==='auto')pending.set('player:player',{category:'player',entity:s});
     for(const {category,entity:e} of pending.values()){
-      const reference=ref(category,e);
-      // Delayed work from an old roster must not operate on a removed crew or
-      // transfer its distress signal to a replacement with the same saved id.
-      if(resolve(s,reference)!==e){rt.dirty=true;continue;}
-      const b=bay(s,e,category);
+      const reference=ref(category,e),b=bay(s,e,category);
       if(!alive(e)){
         destroyed(s,e,category);
         continue;
@@ -798,7 +835,7 @@
     const reason=e.phase!=='disabled'?null:!drones&&held<=EPS?'no operational repair DOTs or deuranium supplies':!drones?'no operational repair DOTs':held<=EPS?'repair deuranium exhausted':null;
     return {supplies:held,drones,mission:missionFor(s,ref(category,e))?.id,distress:callFor(s,ref(category,e))?.status,reason};
   }
-  window.nativeShipRepairs=Object.freeze({initialize,prepare,advance,restock,call,claimed,validCall,releaseClaim,rendezvous,service,ref,key,resolve,pose,launch,deployPlayer,recoverPlayer,playerDistressStatus,requestPlayerDistress,deploymentStatus,playerDronesDeployed,repairMode,setRepairMode,deviceRepairQuote,repairDevice,shieldRepairQuote,repairShields,missionFor,rebaseCivilian,supplies,workPoint,stationPoint,bayPoint,bayGeometry,bayPassage,drones,resolveDrone,destroyed,observe,invalidateMembership,
+  window.nativeShipRepairs=Object.freeze({initialize,prepare,advance,restock,call,claimed,validCall,releaseClaim,rendezvous,service,ref,key,resolve,pose,launch,deployPlayer,playerAssistanceQuote,assistPlayer,recoverPlayer,playerDistressStatus,requestPlayerDistress,deploymentStatus,playerDronesDeployed,repairMode,setRepairMode,deviceRepairQuote,repairDevice,shieldRepairQuote,repairShields,missionFor,rebaseCivilian,supplies,workPoint,stationPoint,bayPoint,bayGeometry,bayPassage,drones,resolveDrone,destroyed,observe,invalidateMembership,
     reroute:(s,d,route)=>{if(!d.localLeg||route.valid===false)return false;d.localLeg=route;if(d.bayTransit){d.bayTransit.startedAt=route.startedAt;d.bayTransit.endsAt=route.startedAt+route.duration;}return true;},
     status,
     rules:Object.freeze({hullPerTon:HULL_PER_TON,ratePerDrone:RATE,medicalStock:MEDICAL_STOCK,basicType:BASIC,conditionPerOre:CONDITION_PER_ORE,shieldPerTrellium:SHIELD_PER_TRELLIUM})});

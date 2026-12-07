@@ -29,17 +29,22 @@
       const peak=Math.max(speed,...samples.filter(p=>at-p.at<.8).map(p=>p.speed)),braking=clamp((peak-speed)/60);
       if(cached?.state===state&&current&&current!==cached.current)memory.attention(current,at);
       const systems=window.nativeShipSystems,base=window.nativeCombatShots.firingStatus(state,source,null),range=Math.max(1800,base.maxRange||0);
-      const scene=systems.query(state,{system:state.system,minX:source.x-range,minY:source.y-range,maxX:source.x+range,maxY:source.y+range,swept:false,categories:['civilian','tug','asteroid','repair-drone','prometheus']});
+      const scene=systems.query(state,{system:state.system,minX:source.x-range,minY:source.y-range,maxX:source.x+range,maxY:source.y+range,swept:false,categories:['civilian','tug','asteroid','repair-drone','prometheus','cargo-container']});
       const targets=[];
+      for(const pose of window.nativeCollectables?.targets(state)||[]){
+        if(Math.hypot(pose.x-source.x,pose.y-source.y)>window.nativeCollectables.selectionRange)continue;
+        targets.push({key:pose.id,kind:'collectible',entry:pose.item,pose});
+      }
       for(const pose of scene.targets){
-        if(pose.targetable===false||Math.hypot(pose.x-source.x,pose.y-source.y)>range)continue;
-        const rock=pose.category==='asteroid';
+        if(pose.targetable===false||window.nativeShipCloak?.canTrack(state,source,pose)===false||Math.hypot(pose.x-source.x,pose.y-source.y)>range)continue;
+        const rock=pose.category==='asteroid',cargo=pose.category==='cargo-container';
+        if(cargo&&Math.hypot(pose.x-source.x,pose.y-source.y)>window.nativeCargoContainers.selectionRange)continue;
         if(pose.category==='repair-drone'&&pose.entity.carrier?.category==='player')continue;
         if(pose.category==='prometheus'&&pose.entity.carrier?.category!=='civilian')continue;
         if(rock&&window.nativeCivilianTraffic.isMiningRock(state,pose.rockId))continue;
-        if(!rock&&!window.nativeShipDetail.isDetailed(state,pose))continue;
-        const entry=pose.entity;
-        targets.push({key:rock?'asteroid:'+pose.rockId:keyFor(entry.id,pose.category),kind:rock?'asteroid':pose.category==='prometheus'?'civilian':pose.category,entry,pose});
+        if(!rock&&!cargo&&!window.nativeShipDetail.isDetailed(state,pose))continue;
+        const entry=cargo?window.nativeCargoContainers.available(state).find(p=>p.id===pose.containerId):pose.entity;
+        targets.push({key:cargo?pose.id:rock?'asteroid:'+pose.rockId:keyFor(entry.id,pose.category),kind:rock?'asteroid':pose.category==='prometheus'?'civilian':pose.category,entry,pose});
       }
       const live=new Set(),urgency=new Map();
       for(const target of targets)if(target.kind!=='asteroid'&&target.entry.retaliationTargetId==='player'&&!target.entry.combatAI?.disengaging&&(target.entry.retaliationUntil||0)>=at)live.add(target.key);
@@ -75,6 +80,7 @@
       // available for deliberate cycling without a galaxy census or new physics.
       const checked=new Map();
       for(const target of ranked.slice(0,12)){
+        if(target.kind==='collectible')continue;
         const status=window.nativeCombatShots.firingStatus(state,source,target.pose);
         const contact=window.nativeWeaponRules.firstContact(source,target.pose,source,target.pose,scenery,target.pose.radii,target.pose.dimensions,0,{instant:true});
         checked.set(target.key,{canReach:status.weapons.some(row=>row.canReach),ready:status.ok,clear:!contact||String(contact.target?.id)===String(target.pose.id)});
@@ -95,9 +101,9 @@
     function paint(ctx,state,{ship,cx,cy,zoom,w,h,current,visible}){
       if(!visible||cached?.state!==state||cached.system!==state.system){published=null;return;}
       const next=preview();if(!next||next.key===current){published=null;return;}
-      const descriptor=window.nativeShipSystems.resolve(state,next.pose.id,state.system);if(!descriptor){published=null;return;}
-      const pose=window.nativeSimulationFrame.renderPose(state,descriptor),x=cx+(pose.x-ship.x)*zoom,y=cy+(pose.y-ship.y)*zoom;
-      const width=Math.max(26,Math.min(220,(descriptor.dimensions.width+16)*zoom)),height=Math.max(26,Math.min(220,(descriptor.dimensions.height+16)*zoom));
+      const descriptor=next.kind==='collectible'?window.nativeCollectables.target(state,next.entry.id):window.nativeShipSystems.resolve(state,next.pose.id,state.system);if(!descriptor){published=null;return;}
+      const pose=next.kind==='collectible'?window.nativeCollectableMotion?.presentation(state,descriptor.item)||descriptor:next.kind==='cargo-container'?descriptor:window.nativeSimulationFrame.renderPose(state,descriptor),x=cx+(pose.x-ship.x)*zoom,y=cy+(pose.y-ship.y)*zoom;
+      const width=Math.max(26,Math.min(220,((descriptor.dimensions?.width||26)+16)*zoom)),height=Math.max(26,Math.min(220,((descriptor.dimensions?.height||26)+16)*zoom));
       if(x+width/2<0||x-width/2>w||y+height/2<0||y-height/2>h){published=null;return;}
       const arm=Math.min(9,width/4,height/4);ctx.save();ctx.globalAlpha=.36;ctx.strokeStyle=next.danger?'#ffc68c':'#8de8e2';ctx.lineWidth=1;ctx.beginPath();
       for(const sx of [-1,1])for(const sy of [-1,1]){const bx=x+sx*width/2,by=y+sy*height/2;ctx.moveTo(bx-sx*arm,by);ctx.lineTo(bx,by);ctx.lineTo(bx,by-sy*arm);}ctx.stroke();
@@ -111,7 +117,7 @@
         return {target:d,distance:Math.hypot(x-cx-(p.x-ship.x)*zoom,y-cy-(p.y-ship.y)*zoom)};
       }).filter(row=>row.distance<=Math.max(12,row.target.radius*zoom)).sort((a,b)=>a.distance-b.distance)[0]?.target||null;
     }
-    return Object.freeze({update,choose,paint,droneHitTest,invalidate(){cached=null;suggestion=null;published=null;},snapshot(){const next=preview();return {refreshes,preview:next?{key:next.key,id:next.pose.id,x:next.pose.x,y:next.pose.y,score:next.score}:null,published:published?.key||null,correction:cached?memory.correction(cached.at):null,candidates:cached?.targets.map(t=>({key:t.key,score:t.score,angle:t.angle,distance:t.distance,weapon:t.weapon,noseHit:t.noseHit,settled:t.settled,miningWeight:t.miningWeight,active:t.active,urgency:t.urgency,threatWeight:t.threatWeight}))||[]};}});
+    return Object.freeze({update,choose,paint,droneHitTest,previewKey:()=>preview()?.key||null,invalidate(){cached=null;suggestion=null;published=null;},snapshot(){const next=preview();return {refreshes,preview:next?{key:next.key,id:next.pose.id,x:next.pose.x,y:next.pose.y,score:next.score}:null,published:published?.key||null,correction:cached?memory.correction(cached.at):null,candidates:cached?.targets.map(t=>({key:t.key,score:t.score,angle:t.angle,distance:t.distance,weapon:t.weapon,noseHit:t.noseHit,settled:t.settled,miningWeight:t.miningWeight,active:t.active,urgency:t.urgency,threatWeight:t.threatWeight}))||[]};}});
   }
   window.nativePlayerTargeting=Object.freeze({create});
 })();

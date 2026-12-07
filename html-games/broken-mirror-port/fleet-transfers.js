@@ -93,5 +93,24 @@
    return {ok:false,error:error.message};
   }
  }
- window.nativeFleetTransfers=Object.freeze({range,describe,items,status,manifest,quote,move});
+ // A reversible inventory operation for other transaction owners. The caller
+ // owns consent, prices, commitments and the final verified save.
+ function stage(s,from,to,key,quantity){
+  const owner=window.nativeShipEquipment,row=items(s,from).find(v=>v.key===key);
+  if(!row||row.blocked)return {ok:false,error:row?.blocked||'That item is no longer aboard.'};
+  if(!from||!to||from===to||!Number.isFinite(quantity)||quantity<=0||quantity>row.amount||row.equipment&&quantity!==1)return {ok:false,error:'Choose an available quantity.'};
+  const free=Math.max(0,window.nativeShipDefinitions.forEntity(s,to).cargo-owner.cargoUsed(s,to));
+  if(row.mass&&!(to===s&&s.devMode&&row.destinationKey==='supply:deuranium')&&quantity*row.mass>free)return {ok:false,error:'The receiving cargo hold is full.'};
+  const fields=['cargo','oreHold','repairDeuranium','fleetStores','latinum','credits','antimatter','dilithium','deuranium','food','minerals','solFreightHold','inventoryLayout'];
+  const snapshots=[from,to].map(h=>({h,values:JSON.parse(JSON.stringify(Object.fromEntries(fields.filter(k=>Object.hasOwn(h,k)).map(k=>[k,h[k]]))))}));
+  let transfer=null,destinationKey=row.destinationKey||row.key;
+  const undo=()=>{transfer?.undo();for(const {h,values} of snapshots){for(const k of fields)delete h[k];Object.assign(h,values);}};
+  try{
+   if(row.equipment){transfer=owner.transfer(s,{from,to,id:row.instance.id});if(!transfer.ok)return transfer;destinationKey='equipment:'+transfer.instance.id;}
+   else{change(s,from,row,-quantity);change(s,to,{...row,key:destinationKey},quantity);}
+   owner.inventoryLayout(s,from);owner.inventoryLayout(s,to);
+   return {ok:true,row,destinationKey,undo};
+  }catch(error){undo();return {ok:false,error:error.message};}
+ }
+ window.nativeFleetTransfers=Object.freeze({range,describe,items,status,manifest,quote,move,stage});
 })();

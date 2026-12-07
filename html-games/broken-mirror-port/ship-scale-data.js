@@ -55,8 +55,7 @@
     56:'Modified Constitution tug: original-series parent about 289 m; movie-refit parent about 305 m. The exact conversion and its length remain unverified.',
     57:'Modified Constellation tug: the older Stargazer NCC-2893 has a licensed length of 310 m. That parent length is not verified for the game’s tug conversion.',
     60:'Game dreadnaught design; no verified screen length for this exact configuration.',
-    416:'Custom armored freight tug; no verified screen length for this exact design.',
-    450:'Crossfield replacement artwork; no checked length reference is recorded in this atlas.'
+    416:'Custom armored freight tug; no verified screen length for this exact design.'
   };
   const productionChart={title:'Star Trek III production scale chart · via Ex Astris Scientia',
     url:'https://www.ex-astris-scientia.org/articles/excelsior/probert-sizechart.jpg',kind:'production'};

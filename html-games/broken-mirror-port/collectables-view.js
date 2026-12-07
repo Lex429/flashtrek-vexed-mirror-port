@@ -3,6 +3,9 @@
   'use strict';
   const stage=document.getElementById('game'),markers=document.createElement('div'),reveal=document.createElement('section');
   markers.id='collectable-markers';markers.hidden=true;markers.setAttribute('aria-label','Collectable artifacts');stage.append(markers);
+  const action=document.createElement('button');action.id='collectable-transport-action';action.type='button';action.hidden=true;stage.append(action);
+  action.onclick=event=>{event.stopPropagation();const id=bridge?.target?.();if(id)recover(id);};
+  action.onkeydown=event=>{if(event.code==='Space')event.preventDefault();};
   reveal.id='collectable-reveal';reveal.hidden=true;reveal.setAttribute('role','dialog');reveal.setAttribute('aria-modal','true');reveal.setAttribute('aria-labelledby','collectable-title');document.body.append(reveal);
   reveal.innerHTML=`<div class="collectable-reveal-card"><button type="button" class="collectable-dismiss" aria-label="Close item information">×</button><div class="collectable-transporter" aria-hidden="true"><div class="collectable-pattern"><img alt=""></div><span class="collectable-pad"></span><canvas class="collectable-transport-fx" hidden></canvas></div><div class="collectable-reveal-info"><span class="collectable-eyebrow" role="status"></span><h2 id="collectable-title"></h2><div class="collectable-record"><span data-record-kind></span><span data-record-year></span></div><p data-record-history></p><section class="collectable-discovery" aria-label="Recovery log"><span>RECOVERY LOG · VEXED MIRROR LORE</span><p data-record-recovery></p><small data-record-location></small></section><p class="collectable-saved"></p><div class="collectable-reveal-actions"><button type="button" data-open-collection>View in Collectables <span aria-hidden="true">↗</span></button><button type="button" data-keep-exploring>Continue exploring</button></div><a class="collectable-source" target="_blank" rel="noopener noreferrer">Archive reference ↗</a></div></div>`;
   reveal.querySelector('.collectable-reveal-card').insertAdjacentHTML('beforeend',`<div class="collectable-clue-content"><figure class="collectable-clue-reference"><div class="collectable-clue-planet"><img data-clue-planet alt="" hidden><span aria-hidden="true">?</span></div><figcaption><span data-clue-reference-label></span><strong data-clue-system></strong><small data-clue-place></small></figcaption></figure><span class="collectable-eyebrow">UNCONFIRMED ARCHIVE REPORT</span><h2 id="collectable-clue-title"></h2><div class="collectable-clue-progress"><strong data-clue-progress></strong><span data-clue-found></span></div><p data-collectable-rumour></p><p class="collectable-clue-locked" hidden></p><p class="collectable-clue-help"></p><button type="button" data-close-clue>Back to collection</button></div>`);
@@ -22,7 +25,7 @@
   function present(label){
     reveal.setAttribute('aria-labelledby',label);reveal.hidden=false;reveal.querySelector('.collectable-reveal-card').scrollTop=0;gate();
     background=[stage,document.querySelector('body > footer'),document.querySelector('#ship-inventory')].filter(Boolean).map(node=>({node,inert:node.inert}));for(const {node} of background)node.inert=true;
-    markers.hidden=true;reveal.querySelector('.collectable-dismiss').focus({preventScroll:true});
+    markers.hidden=true;action.hidden=true;reveal.querySelector('.collectable-dismiss').focus({preventScroll:true});
   }
   function complete(){
     transporter.stop();if(reveal.hidden||reveal.dataset.mode==='clue')return;reveal.dataset.phase='complete';eyebrow.textContent=inspecting?'COLLECTION ARCHIVE':'TRANSPORT COMPLETE';
@@ -77,8 +80,13 @@
       if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     }
   });
-  function visibility(value){visible=!!value;markers.hidden=!visible||!reveal.hidden;transporter.step();}
+  function recover(id){
+    const result=bridge?.transport(id)||{ok:false,error:'Transport unavailable.'};
+    if(result.ok)show(id);else bridge?.notice(result.error);return result;
+  }
+  function visibility(value){visible=!!value;markers.hidden=!visible||!reveal.hidden;action.hidden=true;transporter.step();}
   function frame(state,{cx,cy,cameraX,cameraY,w,h,scale,safeBottom=0,paused=false}){
+    action.hidden=true;
     if(!visible||!reveal.hidden)return;
     const entries=[],relicScale=Math.max(.7,Math.min(1.6,scale));
     for(const target of window.nativeCollectables.available(state)){
@@ -93,23 +101,41 @@
     if(signature!==key){
       signature=key;markers.replaceChildren();buttons.clear();
       for(const item of items){
-        const button=document.createElement('button');button.type='button';button.className='collectable-marker';button.dataset.collectableId=item.id;button.setAttribute('aria-label',`Transport ${item.name}`);button.title=`${item.name} · Click to transport`;
+        const button=document.createElement('button');button.type='button';button.className='collectable-marker';button.dataset.collectableId=item.id;
         button.style.setProperty('--collectable-glow-delay',`${-item.index*.45}s`);
         const art=document.createElement('img');art.src=item.icon;art.alt='';art.draggable=false;
         const label=document.createElement('span');label.className='collectable-marker-label';label.textContent=item.name;
-        const hint=document.createElement('small');hint.textContent='CLICK TO TRANSPORT';button.append(art,label,hint);
-        button.onclick=event=>{event.stopPropagation();const result=bridge?.transport(item.id);if(result?.ok)show(item.id);else bridge?.notice(result?.error||'Transport unavailable.');};
+        const hint=document.createElement('small');button.append(art,label,hint);
+        button.onpointerdown=event=>event.stopPropagation();
+        button.onclick=event=>{event.stopPropagation();const result=bridge?.select?.(item.id);if(result?.ok&&event.detail===2)recover(item.id);};
         markers.append(button);buttons.set(item.id,button);
       }
     }
     markers.dataset.paused=String(paused);markers.style.setProperty('--relic-scale',String(relicScale));
+    const selected=bridge?.target?.(),ship=window.nativeManualFlight.position(state);
     for(const {item,x,y,size,roll,hitSize} of entries){
       const button=buttons.get(item.id);
+        const targeted=selected===item.id,within=!!ship&&Math.hypot(item.gx-ship.x,item.gy-ship.y)<=window.nativeCollectables.range;
+        button.dataset.targeted=String(targeted);button.dataset.preview=String(bridge?.preview?.()==='collectible:'+item.id);button.dataset.inRange=String(within);button.setAttribute('aria-current',String(targeted));
+        button.setAttribute('aria-label',targeted?`Selected collectible: ${item.name}. Ctrl beams aboard. Protected from weapons.`:'Unidentified artifact. Shift or click to select.');
+        button.title=targeted?`${item.name} · Ctrl to beam aboard · Indestructible`:'Unidentified artifact · Shift or click to select';
+        button.querySelector('.collectable-marker-label').textContent=targeted?item.name:'Unidentified artifact';button.querySelector('small').textContent=targeted?'BEAM ABOARD [CTRL]':'SHIFT OR CLICK TO SELECT';
         button.style.left=x*scale+'px';button.style.top=y*scale+'px';
         button.style.setProperty('--collectable-size',size+'px');button.style.setProperty('--collectable-hit-size',hitSize+'px');
         button.style.setProperty('--collectable-roll',roll+'rad');
+        if(targeted){
+          action.textContent=within?'BEAM ABOARD [CTRL]':'MOVE CLOSER';action.disabled=!within;action.title=`Transporter range ${window.nativeCollectables.range} units · Collectible protected from weapons`;
+          action.setAttribute('aria-label',`Beam ${item.name} aboard`);action.style.left=Math.max(8,Math.min(w*scale-148,x*scale-70))+'px';
+          action.style.top=Math.min((h-safeBottom)*scale-36,(y+Math.max(32,size*.58)+30)*scale)+'px';action.hidden=false;
+        }
     }
   }
+  function paint(ctx,state,{ship,cx,cy,w,zoom=1,visible=false}){
+    if(!visible||!state)return;
+    const id=bridge?.target?.(),target=id&&window.nativeCollectables.target(state,id);if(!target)return;
+    const item=window.nativeCollectableMotion?.presentation(state,target.item)||target.item;
+    window.nativeAsteroidCombat.drawTargetFrame(ctx,{name:item.name,kind:'PROTECTED RELIC',size:Math.max(item.minPixels,item.spaceSize),color:'#d6b4ff',showVitals:false,rightEdge:w-15/zoom},cx+(item.x-ship.x)*zoom,cy+(item.y-ship.y)*zoom,zoom,cx);
+  }
   document.addEventListener('visibilitychange',()=>{reveal.dataset.paused=String(document.hidden);markers.dataset.paused=String(document.hidden);transporter.suspend();});
-  window.nativeCollectablesView=Object.freeze({attach(value){bridge=value;},visibility,frame,show,showClue,close,get active(){return !reveal.hidden;},get transport(){return {active:transporter.active,progress:transporter.progress};}});
+  window.nativeCollectablesView=Object.freeze({attach(value){bridge=value;},visibility,frame,paint,recover,show,showClue,close,get active(){return !reveal.hidden;},get transport(){return {active:transporter.active,progress:transporter.progress};}});
 })();

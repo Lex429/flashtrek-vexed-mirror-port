@@ -117,6 +117,7 @@ def main():
             for repeat in range(args.repetitions):
                 page=browser.new_page(viewport=report['viewport']);page.add_init_script('('+stability.INSTRUMENT+')()')
                 page.on('pageerror',lambda e:errors.append(str(e)))
+                page.add_init_script(path=str(ROOT / "tests" / "ore-discovery-ack.js"))
                 page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(base+'/html-games/broken-mirror-port/index.html')
                 page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
                 page.evaluate(stability.INSTALL)

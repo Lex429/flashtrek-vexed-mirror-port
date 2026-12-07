@@ -5,7 +5,6 @@ clean frame-delivery runs. Raw traces/profiles stay under ignored test-results.
 Optional --headed matches the visible review's fixed1200x650/DPR1 protocol;
 the default remains the separate headless1280x850 diagnostic.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import hashlib
@@ -150,7 +149,6 @@ def main():
         with sync_playwright() as playwright:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=playwright.chromium.launch(headless=not args.headed,**({'channel':channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             if args.headed:browser=headed.BrowserProxy(browser,owner)
             cdp=browser.new_browser_cdp_session();gpu=cdp.send('SystemInfo.getInfo')
             if args.headed:conditions.update(browserVersion=browser.version,graphics=gpu,sourceRoot=str(source),scenario=args.scenario)

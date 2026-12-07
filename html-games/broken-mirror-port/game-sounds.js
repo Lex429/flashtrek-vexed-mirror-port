@@ -193,7 +193,7 @@
     if(!live(state))return false;
     return play('sporeJump',{group:'spore',priority:5,volume:.9,cooldown:250,phase:'spore-jump',simulationAt:window.nativeSimulation?.seconds?.(state)??null,check:()=>live(state)});
   }
-  const uiKinds={map:'navigation',navigation:'navigation',inventory:'inventory',scan:'scan',trade:'trade',comms:'comms',repair:'repair',save:'confirm',confirm:'confirm',close:'close',reject:'deny',pause:'click',click:'click'};
+  const uiKinds={discovery:'yardUnlock',map:'navigation',navigation:'navigation',inventory:'inventory',scan:'scan',trade:'trade',comms:'comms',repair:'repair',save:'confirm',confirm:'confirm',close:'close',reject:'deny',pause:'click',click:'click'};
   function ui(action){return play(uiKinds[action]||'click');}
   function payment(state){
     return play('payment',{group:'ui',priority:5,cooldown:0,phase:'settlement',check:()=>state===getState()&&inGame()});
@@ -227,12 +227,14 @@
     if(button.closest('[data-equipment-action],[data-repair-device],[data-equipment-place]'))return;
     // Delivery feedback comes from the completed transaction, including failures.
     if(button.hasAttribute('data-cargo-deliver'))return;
+    if(button.hasAttribute('data-fleet-assign'))return;
     if(button.matches('[data-build-upgrade],[data-rank-skip]'))return;
     ui(buttonKind(button));
   });
   addEventListener('native-soundchange',event=>{if(event.detail.enabled){if(master)master.gain.value=.7;unlock();}else{stop();if(master)master.gain.value=0;}});
   addEventListener('native-pausechange',event=>{if(event.detail.paused)stopWorld();if(inGame())ui(event.detail.paused?'pause':'close');});
-  addEventListener('native-inventorychange',event=>{if(event.detail.active)stopWorld();if(inGame())ui(event.detail.active?'inventory':'close');});
+  addEventListener('native-orediscoverychange',event=>{if(event.detail.active){stopWorld();if(inGame())ui('discovery');}});
+  addEventListener('native-inventorychange',event=>{if(event.detail.active)stopWorld();if(!event.detail.silent&&inGame())ui(event.detail.active?'inventory':'close');});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   window.nativeGameSounds=Object.freeze({attach(state){getState=state;},ui,payment,shipyard,stopShipyard,weapon,impact,asteroidDestroyed,asteroidHit,shipAsteroidHit,transport,sporeJump,stop,
     ready:()=>decoding||ready,

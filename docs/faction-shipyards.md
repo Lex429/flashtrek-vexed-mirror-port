@@ -56,17 +56,31 @@ Station, asteroid and ordinary navigation commands replace one another's targets
 no docking, cruise or teleport occurs when tracking. Romulus/Remus resolve the
 same physical yard across either legacy coordinate frame. `map-stations.js` owns
 the menu and markers; station catalog bodies receive one map marker each.
+`map-selection.js` owns the shared runtime selection for the chart and radar.
+Both maps retain the same stable object reference when the chart closes. Radar
+clicks select charted bodies and scanned rocks in the chart too; existing yard
+contact actions remain available. Selecting a marker changes no flight order,
+resource, simulation clock or save field. Existing saved navigation targets supply
+the initial highlight when a world is restored. Distant selections have a matching
+marker and direction indicator at the radar edge. `map-markers.js` provides the
+same SVG/Canvas silhouettes, mineral colors and selection-ring color to both views.
+Run `map-selection.test.cjs`, `radar-presentation.test.cjs` and
+`browser-linked-maps.py` when changing this shared presentation.
 `native-navigation.js` resolves station IDs through that same catalog, using the
 existing cruise/warp distance and fuel rules. Saved cruises retain the optional
 `localCruise.station` ID alongside the legacy parent body; transit receipts retain
 `destinationStationId`. Both cruise stops and warp approaches use the facility's
 actual position and size, without landing on its parent planet. Movement, time,
 fuel and durable commits remain with their existing owners.
-The destination footer previews warp consumption, current antimatter, the
-existing minimum onboard load and any missing refill. That launch minimum is
-higher than the charged amount under the recovered fuel rules; the preview
-exposes both without changing the rules. Quotes refresh while the map is open
-and never spend fuel. Dev mode displays zero cost and unlimited availability.
+The existing Warp button shows its antimatter cost, with a compact fuel gauge
+above it. The gauge shows current stock against the required load, marks the
+launch minimum and colors missing fuel red. Its short status changes from
+"Need N more" to "Ready" as the button lights up. Hovering or focusing the control
+explains consumption, the existing onboard minimum and the balance after travel.
+The control occupies a fixed slot in the action row, so fuel updates and switching
+between cruise, warp and asteroid tracking do not resize the chart. The recovered
+fuel rules stay unchanged; previews never spend fuel. Dev shows zero cost and
+unlimited availability.
 Run `station-navigation.test.cjs` and `browser-map-stations.py` alongside the
 asteroid and controller map checks when extending this directory.
 

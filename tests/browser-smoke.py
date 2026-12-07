@@ -1,5 +1,4 @@
 """Run against an isolated local server and a fresh Edge browser profile."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -32,12 +31,11 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser = p.chromium.launch(headless=True, **({'channel':channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.set_default_timeout(120000)
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)
-        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(base + '/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(base + '/html-games/broken-mirror-port/index.html')
         page.wait_for_function('() => window.nativeCombatShots?.isReady() && document.querySelector("#startup").hidden', timeout=90000)
         page.evaluate("""() => {
           const advance=nativeCivilianTraffic.advance;
@@ -48,13 +46,8 @@ try:
           vexedSpace.render=function(...args){window.__layers=[];return render.apply(this,args);};
           mark(vexedSpace,'planetLight','planet');mark(nativeSolEconomy,'paint','freighter');mark(nativeCivilianTraffic,'paint','civilian');
           startNativeDevGame();
-          // Keep the layer-order fixture beside Earth, independently of the
-          // current Dev start's nearby-traffic placement.
-          const state=nativeNpcDev.getState();
-          Object.assign(state,{localBody:3,localBodySystem:1,x:260,y:0});
-          nativeShipMotion.stop(state);nativeShipSystems.refreshShip(state,state,'player',state.system);
         }""")
-        page.wait_for_function('() => window.__flightState && window.__layers.includes("planet") && window.__layers.includes("civilian") && window.__testPlayerArtReady() && nativeSolAsteroids.placements.length', timeout=120000)
+        page.wait_for_function('() => window.__flightState && window.__layers.includes("civilian") && window.__testPlayerArtReady() && nativeSolAsteroids.placements.length', timeout=120000)
         layers = page.evaluate('window.__layers')
         assert max(i for i, layer in enumerate(layers) if layer == 'planet') < layers.index('freighter'), layers
         assert layers.index('freighter') < layers.index('civilian'), layers

@@ -153,9 +153,15 @@
     get active() { return !!bridge?.getGame(); },
     call(action, value = 0) {
       if (!bridge?.getGame()) return {ok: false, error: 'Begin a game before navigating.'};
+      if(action==='map-select')return window.nativeMapSelection.select(bridge.getGame(),value);
+      if(action==='map-selection'){
+        const point=window.nativeMapSelection.resolve(bridge.getGame());
+        return {ok:true,selection:point?.reference??null,point};
+      }
       if (action === 'state') return state(value);
       if (action === 'asteroid-state') return window.nativeAsteroidSurvey.snapshot(bridge.getGame());
       if (action === 'station-state') return window.nativeStationNavigation.snapshot(bridge.getGame());
+      if (action === 'collectible-state') return window.nativeCollectibleNavigation.snapshot(bridge.getGame());
       if (['open','course','track','cruise','local-target','asteroid-scan','asteroid-track','station-track'].includes(action) && bridge.isBusy?.()) return {ok: false, error: 'Complete the current journey before plotting another course.'};
       if (action === 'asteroid-scan') {
         const result=window.nativeAsteroidSurvey.scan(bridge.getGame());

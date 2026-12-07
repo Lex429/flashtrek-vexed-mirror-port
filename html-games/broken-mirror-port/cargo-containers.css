@@ -1,12 +1,11 @@
 #cargo-container-markers,#cargo-container-effects{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
 #cargo-container-markers[hidden],#cargo-container-effects[hidden]{display:none}
-.cargo-container-marker{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;width:154px;min-height:100px;padding:5px;background:transparent;border:0;border-radius:8px;box-shadow:none;pointer-events:auto;color:#e3f5f4;font:600 11px system-ui,sans-serif;text-shadow:0 1px 4px #000,0 0 5px #000;cursor:pointer}
+.cargo-container-marker{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:76px;height:76px;padding:8px;background:transparent;border:0;border-radius:0;box-shadow:none;pointer-events:auto;cursor:pointer}
 .cargo-container-marker img{display:block;width:60px;height:60px;object-fit:contain;transform:rotate(var(--cargo-roll,0rad));filter:drop-shadow(0 0 5px #67d9e955);pointer-events:none}
-.cargo-container-marker span{max-width:150px;margin-top:5px;text-align:center;line-height:1.25;pointer-events:none}
-.cargo-container-marker small{font:600 9px system-ui,sans-serif;letter-spacing:.055em;color:#8cbdc5;margin-top:3px;pointer-events:none}
 .cargo-container-marker:hover,.cargo-container-marker:focus-visible{background:transparent;border:0;outline:0;box-shadow:none}
 .cargo-container-marker:hover img,.cargo-container-marker:focus-visible img{filter:brightness(1.18) drop-shadow(0 0 8px #88e5f077)}
-.cargo-container-marker[data-in-range=false] small{color:#a4adb8}
+#cargo-transport-action{position:absolute;z-index:10;width:128px;min-height:26px;padding:4px 7px;border:1px solid #6ed4d6;border-radius:2px;background:#0c242ee8;color:#d5ffff;font:600 10px system-ui,sans-serif;letter-spacing:.04em}
+#cargo-transport-action[hidden]{display:none}
 .cargo-container-marker[hidden],.cargo-container-transport[hidden]{display:none}
 .cargo-container-transport{position:absolute;display:block;width:256px;height:256px;transform:translate(-50%,-50%);pointer-events:none}
 #ship-inventory .inventory-transport-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:7px;min-width:0}

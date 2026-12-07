@@ -33,7 +33,7 @@
   // The native worker clone captures these original arrays synchronously. No
   // observer/index is saved, and the live published array is never replaced.
   function saveCollection(owner,field){const record=owner&&collections.get(owner)?.get(field);return record&&owner[field]===record.items?record.raw:owner?.[field];}
-  const living=target=>target&&!window.nativeDevTraffic?.excludes(target.state,target)&&(!target.entity||!(target.entity.hull<=0)&&!['destroyed','warp','arriving'].includes(target.entity.phase)&&(target.entity.system??target.system)===target.system)&&
+  const living=target=>target&&!target.phased&&!window.nativeDevTraffic?.excludes(target.state,target)&&(!target.entity||!(target.entity.hull<=0)&&!['destroyed','warp','arriving'].includes(target.entity.phase)&&(target.entity.system??target.system)===target.system)&&
     (target.category!=='player'||!target.state?.landed&&!window.vexedWarp?.active&&target.state?.system===target.system);
   function rockTarget(state,rock,system){
     const cached=rockGeometry.get(rock);
@@ -46,6 +46,14 @@
     window.nativeSimulationFrame?.count(state,'asteroidDescriptors');return target;
   }
   const rockGone=(state,id)=>state.minedAsteroids?.includes(id)||state.destroyedAsteroids?.includes(id);
+  function destructibleTargets(state,system,box,allowed){
+    const result=[];
+    for(const [category,adapter] of kinds)if(adapter.destructible&&(!allowed||allowed.has(category)))for(const target of adapter.collect(state,system)||[]){
+      if(target.targetable===false||box&&!intersects(box,bounds(target)))continue;
+      result.push({...target,category:target.category||category});
+    }
+    return result;
+  }
   function asteroidTargets(state,system){
     return (window.nativeSolAsteroids?.forSystem?.(system)||(system===1?window.nativeSolAsteroids?.placements:[])||[])
       .filter(rock=>!rockGone(state,rock.slotId)).map(rock=>rockTarget(state,rock,system));
@@ -63,7 +71,7 @@
     for(const entry of Array.from(record.space.entries.values()))touch(state,record,entry);
     frameCache?.set(key,record.ships);return record.ships;
   }
-  const poseFields=['x','y','angle','heading','previousX','previousY','vx','vy','speed','hull','shields','phase','journey','system','shipType','dimensions','localLeg','lifeLeg','motionKick','motionSpin','shipEquipment'];
+  const poseFields=['x','y','angle','heading','previousX','previousY','vx','vy','speed','hull','shields','phase','journey','system','shipType','dimensions','localLeg','lifeLeg','motionKick','motionSpin','shipEquipment','sporeDrive','cloak'];
   const mineralFields=['shield','hull','engine','weapons','drive'];
   const hardwareBanks=['engineering','shield'];
   function hardwareValues(entity,definition){
@@ -82,7 +90,7 @@
   function reusableRoute(entry,entity){
     if(!['civilian','tug'].includes(entry.target.category)||!(entity?.localLeg||entity?.lifeLeg)||typeof entry.target.definition?.dimensions==='function'||entry.definitionRevision!==(window.nativeShipDefinitions?.revision?.()||0))return false;
     const f=entry.fields;
-    if(f[9]!==entity.hull||f[10]!==entity.shields||f[11]!==entity.phase||f[12]!==entity.journey||f[13]!==entity.system||f[14]!==entity.shipType||f[15]!==entity.dimensions||f[16]!==entity.localLeg||f[17]!==entity.lifeLeg||f[18]!==entity.motionKick||f[19]!==entity.motionSpin||f[20]!==entity.shipEquipment)return false;
+    if(f[9]!==entity.hull||f[10]!==entity.shields||f[11]!==entity.phase||f[12]!==entity.journey||f[13]!==entity.system||f[14]!==entity.shipType||f[15]!==entity.dimensions||f[16]!==entity.localLeg||f[17]!==entity.lifeLeg||f[18]!==entity.motionKick||f[19]!==entity.motionSpin||f[20]!==entity.shipEquipment||f[21]!==entity.sporeDrive||f[22]!==entity.cloak)return false;
     return sameHardware(entry,entity);
   }
   function rememberPose(entity){return poseFields.map(key=>entity?.[key]);}
@@ -90,7 +98,7 @@
     // These direct reads match poseFields in order. This is the inner loop of
     // every bounded query, including repeated unchanged reads within a step.
     const e=entry.target.entity,f=entry.fields;
-    return f[0]!==e?.x||f[1]!==e?.y||f[2]!==e?.angle||f[3]!==e?.heading||f[4]!==e?.previousX||f[5]!==e?.previousY||f[6]!==e?.vx||f[7]!==e?.vy||f[8]!==e?.speed||f[9]!==e?.hull||f[10]!==e?.shields||f[11]!==e?.phase||f[12]!==e?.journey||f[13]!==e?.system||f[14]!==e?.shipType||f[15]!==e?.dimensions||f[16]!==e?.localLeg||f[17]!==e?.lifeLeg||f[18]!==e?.motionKick||f[19]!==e?.motionSpin||f[20]!==e?.shipEquipment;
+    return f[0]!==e?.x||f[1]!==e?.y||f[2]!==e?.angle||f[3]!==e?.heading||f[4]!==e?.previousX||f[5]!==e?.previousY||f[6]!==e?.vx||f[7]!==e?.vy||f[8]!==e?.speed||f[9]!==e?.hull||f[10]!==e?.shields||f[11]!==e?.phase||f[12]!==e?.journey||f[13]!==e?.system||f[14]!==e?.shipType||f[15]!==e?.dimensions||f[16]!==e?.localLeg||f[17]!==e?.lifeLeg||f[18]!==e?.motionKick||f[19]!==e?.motionSpin||f[20]!==e?.shipEquipment||f[21]!==e?.sporeDrive||f[22]!==e?.cloak;
   }
   function describeActor(state,entity,category,id,supplied,reuse=false){
     const adapter=kinds.get(category);
@@ -123,7 +131,7 @@
     const revision=membership(state,system);if(record&&!record.dirty&&record.revision===revision)return record;
     if(record)for(const target of record.ships)indexedRecords.get(target.entity||target)?.delete(record);
     record={state,system,revision,building:true,ships:[],slots:new Map(),space:{grid:new Map(),entries:new Map(),overflow:new Set(),maxVelocity:0}};systems.set(system,record);
-    for(const [category,adapter] of kinds)if(category!=='asteroid'&&window.nativeDevTraffic?.allowsCategory(state,category)!==false)for(const supplied of adapter.collect(state,system)||[]){
+    for(const [category,adapter] of kinds)if(category!=='asteroid'&&!adapter.destructible&&window.nativeDevTraffic?.allowsCategory(state,category)!==false)for(const supplied of adapter.collect(state,system)||[]){
       if(window.nativeDevTraffic?.excludes(state,supplied,category))continue;
       const target=describeActor(state,supplied.entity,category,supplied.id,supplied)||supplied;if(living(target))insertTarget(record,{...target,category:target.category||category});
     }
@@ -164,9 +172,9 @@
   function scene(state,{system=state.system}={}){
     const frameCache=caches(state),cacheKey='targets:'+system,cached=frameCache?.get(cacheKey);
     if(cached)return cached.scene;
-    const ships=collectShips(state,system),rocks=asteroidTargets(state,system),targets=[...ships,...rocks];
+    const ships=collectShips(state,system),rocks=asteroidTargets(state,system),destructibles=destructibleTargets(state,system),targets=[...ships,...rocks,...destructibles];
     const bodies=bodyTargets(state,system);
-    const result={state,targets,bystanders:ships,rocks,destructibles:[],bodies,
+    const result={state,targets,bystanders:ships,rocks,destructibles,bodies,
       querySwept:(from,to,padding=0,{instant=false,horizon=0}={})=>query(state,{system,
         minX:Math.min(from.x,to.x)-padding,minY:Math.min(from.y,to.y)-padding,maxX:Math.max(from.x,to.x)+padding,maxY:Math.max(from.y,to.y)+padding,swept:!instant,predictSeconds:horizon})};
     frameCache?.set(cacheKey,{scene:result,byId:new Map(targets.map(target=>[idKey(target.id),target])),space:null});
@@ -176,6 +184,9 @@
   function clearCaches(state,system){
     const frameCache=caches(state);if(!frameCache)return;
     if(system===undefined)frameCache.clear();else{frameCache.delete('targets:'+system);frameCache.delete('ships:'+system);frameCache.delete('shipSlots:'+system);frameCache.delete('spatial:'+system);frameCache.delete('neighborhood:'+system);}
+  }
+  function refreshDestructibles(state){
+    const cache=caches(state);if(cache)for(const key of cache.keys())if(typeof key==='string'&&(key.startsWith('targets:')||key.startsWith('collision:')))cache.delete(key);
   }
   function invalidate(state,system){
     window.nativeSolAsteroids?.invalidateIndex?.(system);
@@ -334,7 +345,8 @@
     }
     window.nativeSimulationFrame?.count(state,'spatialQueries');window.nativeSimulationFrame?.count(state,'spatialShipCandidates',ids.size);window.nativeSimulationFrame?.count(state,'spatialAsteroidCandidates',nearRocks.length);
     const bodies=bodyTargets(state,system);
-    return {state,targets:[...bystanders,...rocks],bystanders,rocks,destructibles:[],bodies,
+    const destructibles=destructibleTargets(state,system,box,allowed);
+    return {state,targets:[...bystanders,...rocks,...destructibles],bystanders,rocks,destructibles,bodies,
       querySwept:(from,to,padding=0,{instant=false,horizon=0}={})=>query(state,{system,minX:Math.min(from.x,to.x)-padding,minY:Math.min(from.y,to.y)-padding,maxX:Math.max(from.x,to.x)+padding,maxY:Math.max(from.y,to.y)+padding,swept:!instant,predictSeconds:horizon})};
   }
   function updateNeighborhoods(state,system,target){
@@ -391,7 +403,7 @@
     if(retainedEntry&&!retained.dirty&&retained.revision===membership(state,system)&&kinds.get(retainedEntry.target.category)?.retainedPose){
       const target=touch(state,retained,retainedEntry);return living(target)&&target.system===system?target:null;
     }
-    if(key==='player'){entity=state;category='player';if(system!==state.system||state.hull<=0||state.landed||window.vexedWarp?.active)return null;}
+    if(key==='player'){entity=state;category='player';if(system!==state.system||state.hull<=0||state.landed||window.vexedWarp?.active||window.nativeShipDefinitions.isPhased(state))return null;}
     else if(key.startsWith('tug:')){entity=window.nativeSolEconomy?.find?window.nativeSolEconomy.find(state,key.slice(4)):state.solEconomy?.freighters?.find(ship=>idKey(ship.id)===key.slice(4));category='tug';}
     else{entity=window.nativeNpcLives?.find?.(state,key)??(!window.nativeNpcLives?.find?state.civilianTraffic?.ships?.find(ship=>idKey(ship.id)===key):null);category='civilian';}
     if(entity){const record=persistent.get(state)?.get(system),index=record?.slots.get(entity)?.get(category),entry=index===undefined?null:record.space.entries.get(idKey(record.ships[index].id));const target=entry?touch(state,record,entry):describeActor(state,entity,category,key);if(!living(target)||target.system!==system)return null;return refreshShip(state,entity,category,system,target)||target;}
@@ -421,7 +433,7 @@
     if(!state)return [];
     const result=[],seen=new Set();
     for(const [category,adapter] of kinds){
-      if(category==='asteroid'||window.nativeDevTraffic?.allowsCategory(state,category)===false)continue;
+      if(category==='asteroid'||adapter.destructible||window.nativeDevTraffic?.allowsCategory(state,category)===false)continue;
       const entries=adapter.inspect?adapter.inspect(state):
         (window.VexedMirrorWorld.systems||[{id:state.system}]).flatMap(system=>adapter.collect(state,system.id)||[]);
       for(const target of entries||[]){
@@ -444,14 +456,42 @@
   function applyDamage(state,target,amount,impact={}){
     if(impact?.sourceId!=null&&!impact.physicalContact&&window.nativeWeaponRules?.canHit?.({id:impact.sourceId},target)===false)return {ok:false,reason:'own-ship'};
     const damageResult=kinds.get(target.category)?.hit(state,target,amount,impact)||{ok:false};
-    if(['player','civilian','tug'].includes(target.category))refreshShip(state,target.entity,target.category,target.system);
+    if(kinds.get(target.category)?.destructible)refreshDestructibles(state);
+    else if(['player','civilian','tug'].includes(target.category))refreshShip(state,target.entity,target.category,target.system);
     else if(target.category==='asteroid')refreshAsteroid(state,target.entity);
     else if(target.entity)refreshShip(state,target.entity,target.category,target.system);
     else invalidate(state,target.system);return damageResult;
   }
   function visualImpact(state,target,event){return kinds.get(target.category)?.visualImpact?.(state,target,event);}
   function resolved(state,result,event){for(const adapter of kinds.values())adapter.onResolved?.(state,result,event);}
+  // Conservative surface-free arrival for abilities that cross solid hulls.
+  // Uses the ordinary spatial registry, including moving and saved rock poses.
+  function clearArrival(state,ship,fallbacks=[]){
+    // Continue can accept a decloak before its first physics step. Restore saved
+    // displaced rock poses before choosing a solid arrival surface.
+    window.nativeAsteroidMotion?.ensure(state);
+    const radius=window.nativeShipMotion.shipRadius(ship)+20;
+    const clear=point=>{
+      const scene=query(state,{system:ship.system,minX:point.x-radius,maxX:point.x+radius,minY:point.y-radius,maxY:point.y+radius,swept:false});
+      for(const obstacle of [...scene.bystanders,...scene.destructibles,...scene.rocks]){
+        if(obstacle.entity===ship.entity||obstacle.phased||obstacle.collisionPhased)continue;
+        const size=obstacle.category==='asteroid'?(obstacle.radius||obstacle.size*.5):window.nativeShipMotion.shipRadius(obstacle);
+        if(Math.hypot(point.x-obstacle.x,point.y-obstacle.y)<radius+size)return false;
+      }
+      return window.nativeShipMotion.navigationBodies(ship.system).every(body=>Math.hypot(point.x-body.x,point.y-body.y)>=radius+body.radius+30);
+    };
+    for(const center of [ship,...fallbacks]){
+      if(!Number.isFinite(center?.x)||!Number.isFinite(center?.y))continue;
+      if(clear(center))return {x:center.x,y:center.y};
+      for(const distance of [48,96,180,320,640,1280,2560,4096,8192,16384,32768,65536])for(let i=0;i<16;i++){
+        const angle=ship.heading+i*Math.PI/8,point={x:center.x+Math.cos(angle)*distance,y:center.y+Math.sin(angle)*distance};
+        if(clear(point))return point;
+      }
+    }
+    return null;
+  }
   function applyContact(state,ship,pose){
+    if(ship.phased||ship.collisionPhased||window.nativeShipDefinitions.isPhased(state,ship.entity)||window.nativeShipCloak?.collisionPhased(ship.entity))return;
     const entity=ship.entity,offsetX=ship.category==='player'?ship.x-entity.x:0,offsetY=ship.category==='player'?ship.y-entity.y:0;
     window.nativeShipMotion.applyImpulse(entity,{x:pose.vx-ship.vx,y:pose.vy-ship.vy},window.nativeSimulation.seconds(state),{x:pose.x-ship.x,y:pose.y-ship.y});
     Object.assign(entity,{x:pose.x-offsetX,y:pose.y-offsetY,vx:pose.vx,vy:pose.vy,speed:Math.hypot(pose.vx,pose.vy)});
@@ -465,7 +505,7 @@
   }
   // Discontinuous movement publishes only the arrival surface. No collision or
   // interpolation query may sweep the intervening route as ordinary flight.
-  function relocate(state,entity,category,destination,{heading,speed=0}={}){
+  function relocate(state,entity,category,destination,{heading,speed=0,velocity}={}){
     if(!Number.isFinite(destination?.x)||!Number.isFinite(destination?.y))return null;
     const before=window.nativeShipDefinitions.describe(state,entity,{category});
     const origin={x:before.x-entity.x,y:before.y-entity.y};
@@ -474,8 +514,10 @@
     const angle=Number.isFinite(heading)?heading:before.heading;
     entity[category==='player'?'angle':'heading']=angle;
     entity.speed=Math.max(0,Number(speed)||0);entity.vx=Math.cos(angle)*entity.speed;entity.vy=Math.sin(angle)*entity.speed;
+    if(Number.isFinite(velocity?.x)&&Number.isFinite(velocity?.y)){entity.vx=velocity.x;entity.vy=velocity.y;entity.speed=Math.hypot(velocity.x,velocity.y);}
     entity.motionAngularVelocity=0;delete entity.motionActuation;
     entity.previousX=destination.x;entity.previousY=destination.y;
+    window.nativeShipTraffic?.forgetPose?.(state,before);
     refreshShip(state,entity,category,before.system);window.nativeSimulationFrame?.snapPose?.(state,entity);
     return window.nativeShipDefinitions.describe(state,entity,{category});
   }
@@ -497,9 +539,9 @@
     const manualPlayer=category==='player'&&entity.hull>0&&command?.manualFlight===true;
     const recoveringSection=category==='prometheus'&&descriptor.definition.capabilities.multiVectorSection&&command?.recoverSection===true&&(entity.carrier?.id==='player'&&['separating','recalling'].includes(state.prometheus?.mode)||window.nativeNpcPrometheus?.recovering(state,entity));
     if(entity.hull<=0||entity.phase==='destroyed'||entity.phase==='disabled'&&!manualPlayer&&!recoveringSection){command={coast:true};profile={maxSpeed:Infinity,turnRate:0,damping:0,inertial:true};}
-    command=window.nativeShipTraffic?.steer(state,descriptor,command,profile)||command;
+    if(!descriptor.phased)command=window.nativeShipTraffic?.steer(state,descriptor,command,profile)||command;
     if(command.forwardFlight&&!profile.propulsion){command=window.nativeShipMotion.forwardCommand(descriptor,command,profile);profile=window.nativeShipMotion.pilotProfile(profile);}
-    const vortex=window.nativePlasmaVortices?.sample(state,descriptor),current=window.nativeBadlandsCurrents?.sample(state,descriptor);
+    const vortex=descriptor.phased?null:window.nativePlasmaVortices?.sample(state,descriptor),current=descriptor.phased?null:window.nativeBadlandsCurrents?.sample(state,descriptor);
     const flow=current?window.nativeBadlandsCurrents.combine(vortex,current):vortex;
     if(flow)command={...command,externalFlow:flow};
     if(!profile.propulsion)pose.motionActuation=undefined;
@@ -508,11 +550,12 @@
       previousX:pose.previousX,previousY:pose.previousY,motionActuation:pose.motionActuation,motionKick:pose.motionKick,motionSpin:pose.motionSpin,motionFlow:pose.motionFlow});
     if(category==='player')entity.angle=pose.heading;else entity.heading=pose.heading;
     if(!options.deferPublish)refreshShip(state,entity,category,descriptor.system);
+    if(descriptor.phased)window.nativeSimulationFrame?.trackPose?.(state,entity,descriptor,window.nativeShipDefinitions.describe(state,entity,{category}));
     if(flow?.damageRate>0)applyDamage(state,descriptor,flow.damageRate*dt,{kind:'plasma',source:'environment',sourceId:flow.id,from:flow.from});
     return result;
   }
   function player(state,system){
-    if(system!==state.system||state.hull<=0||state.landed||window.vexedWarp?.active)return [];
+    if(system!==state.system||state.hull<=0||state.landed||window.vexedWarp?.active||window.nativeShipDefinitions.isPhased(state))return [];
     return [window.nativeShipDefinitions.describe(state,state,{category:'player'})];
   }
   function inspectPlayer(state){
@@ -537,5 +580,5 @@
     }});
   register('asteroid',{collect:asteroidTargets,hit:(state,target,amount,impact)=>window.nativeAsteroidCombat.weaponHit(state,target.rockId,amount,impact)});
   function inspect(state,id){if(String(id)==='player')return inspectPlayer(state)[0];if(String(id).startsWith('tug:'))return window.nativeSolEconomy?.inspect?.(state,String(id).slice(4))||null;return window.nativeNpcLives?.inspect?.(state,id)||null;}
-  window.nativeShipSystems=Object.freeze({register,registered:()=>[...kinds.keys()],collect,collectShips,presentation,countShips:(state,system=state.system)=>shipRecord(state,system).ships.length,scene,collisionScene,query,neighborhood,resolve,applyHit,applyDamage,visualImpact,resolved,move,relocate,applyContact,inspectAll,inspect,observeCollection,saveCollection,saveValue:value=>saveArrays.get(value)||value,invalidate,invalidateShips,refreshShip,sampledShip,refreshAsteroid});
+  window.nativeShipSystems=Object.freeze({register,registered:()=>[...kinds.keys()],collect,collectShips,presentation,countShips:(state,system=state.system)=>shipRecord(state,system).ships.length,scene,collisionScene,query,neighborhood,resolve,applyHit,applyDamage,visualImpact,resolved,move,relocate,clearArrival,applyContact,inspectAll,inspect,observeCollection,saveCollection,saveValue:value=>saveArrays.get(value)||value,invalidate,invalidateShips,refreshShip,sampledShip,refreshAsteroid,refreshDestructibles});
 })();

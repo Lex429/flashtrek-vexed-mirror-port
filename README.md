@@ -6,7 +6,7 @@ Browser port of FlashTrek: Vexed Mirror, extracted from the local Games Hub.
 
 The public game is **https://vexedmirror.com/html-games/broken-mirror-port/index.html**.
 GitHub `main` is its source of truth. Pushes to `main` run the Node and Python
-regressions and all existing browser suites in sixteen parallel groups. Only a
+regressions and all existing browser suites in eight parallel groups. Only a
 fully passing revision can publish; pull requests and other branches cannot
 deploy. The `regression` check remains the local sync service's success gate.
 
@@ -81,6 +81,19 @@ Hold **Space** to keep firing at the selected target as owned weapons recharge.
 Click or tap **Shift** to select a target without releasing throttle or steering;
 attacking ships lead the cycle, which still includes neutral ships and asteroids.
 Hold Shift to clear the target. Changing or losing the target stops held firing.
+Press **Ctrl** with a ship selected to hail its crew. Greet them, ask about their
+work, request trade, or threaten them. Hails reach 1,800 units; agreed trades
+require both ships within 350 units. Buy and sell real goods and spare equipment
+using the quantity and Max controls. Assigned cargo, repair reserves and fitted
+equipment stay protected. Hostile or recently threatened crews refuse trade.
+Threatened crews may fight back or offer real cargo, spare equipment and credits
+for free. Take the offer, or demand more; damaged and outmatched ships are more
+likely to surrender, while repeated demands can provoke an armed response.
+During a fight, trade is disabled and **Apologize** replaces Threaten. The crew
+may accept or refuse. Acceptance ends the engagement for its responding fleet;
+attacking them again breaks the ceasefire.
+The channel pauses flight; **Escape** ends the hail. Ctrl still transports selected
+containers and collectibles, and mines selected asteroids.
 The target status shows fitted weapon ranges, recharge and other firing failures.
 Phasers can fire behind the ship and stop at the first physical shield or hull.
 
@@ -126,12 +139,6 @@ python tests/browser-review-gameplay.py
 The second browser suite checks real Canvas beam emitters and target contacts across ship roles, camera movement, custom shield shapes, pause/inventory and projectile save/load. Job regressions also simulate tug deliveries, civilian mining/trading and saved player mining without any rendering.
 
 Install Python test dependencies with `python -m pip install -r requirements-test.txt`. Pass an existing server URL, such as `http://127.0.0.1:7788`, to either browser script to check an installed copy. Browser reports and screenshots are written to the ignored `test-results` folder. Windows uses installed Microsoft Edge by default; set `BROWSER_CHANNEL` to an empty value to use Playwright Chromium after `python -m playwright install chromium`.
-
-Older browser regressions use `tests/browser_fixture_support.py` to choose their
-Danube through the real Dev ship controls. Their synthetic fleets of fewer than
-40 crews isolate contact and transaction tests from the galaxy roster migration.
-The full production fleet keeps its ordinary Sol policy; the newer Crossfield,
-Sol traffic, population, mining and market suites exercise the current game setup.
 
 The [test workflow](.github/workflows/test.yml) runs the Node and local-site suites, all gameplay browser regressions, player lighting/warp pixel checks and cold damage-art preparation checks on pushes and pull requests. It uploads reports as artifacts.
 

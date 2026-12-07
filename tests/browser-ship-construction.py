@@ -1,5 +1,4 @@
 """Real construction pixels, paid fleet purchases, midway reload and physical orders."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools, http.server, json, os, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -16,7 +15,6 @@ try:
  with sync_playwright() as p:
   channel=os.environ.get('BROWSER_CHANNEL','msedge')
   browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1440,'height':1050})
   page.set_default_timeout(30000)
   page.on('pageerror',lambda e:errors.append(str(e)))

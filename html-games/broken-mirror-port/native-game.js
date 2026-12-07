@@ -3,6 +3,21 @@ const canvas=document.querySelector('#space'),ctx=canvas.getContext('2d'),modal=
 const asteroidMineButton=document.createElement('button');asteroidMineButton.id='asteroid-mine-action';asteroidMineButton.type='button';asteroidMineButton.hidden=true;document.querySelector('#game').append(asteroidMineButton);
 const asteroidMineRequirement=document.createElement('span');asteroidMineRequirement.id='asteroid-mine-requirement';asteroidMineRequirement.hidden=true;document.querySelector('#game').append(asteroidMineRequirement);
 const miningTransportButton=document.createElement('button');miningTransportButton.id='mining-transport-toggle';miningTransportButton.type='button';miningTransportButton.hidden=true;miningTransportButton.onclick=()=>{if(game&&!busy()&&modal.hidden)setMiningTransport(!window.nativeMiningTransport.enabled(game));};document.getElementById('repairBtn').after(miningTransportButton);
+const cloakButton=document.createElement('button'),tachyonButton=document.createElement('button');
+for(const [button,id] of [[cloakButton,'cloak-toggle'],[tachyonButton,'tachyon-pulse']]){button.id=id;button.type='button';button.hidden=true;}
+miningTransportButton.after(cloakButton,tachyonButton);
+function useCloakTool(id){if(!targetInputAllowed())return false;const result=id===22?window.nativeShipCloak.toggle(game):window.nativeShipCloak.pulse(game);message(result.message||result.error);if(result.ok){save(true);refresh();}return result.ok;}
+cloakButton.onclick=()=>useCloakTool(22);tachyonButton.onclick=()=>useCloakTool(24);
+function syncCloakTools(visible){
+ for(const [button,id,key] of [[cloakButton,22,'K'],[tachyonButton,24,'J']]){
+  const status=game?window.nativeShipCloak.status(game,game,id):null;
+  button.hidden=!visible||!status?.fitted;if(button.hidden)continue;
+  button.textContent=`${status.active?'Decloak':id===22?'Cloak':'Tachyon'} [${key}]${status.remaining>0?' '+status.remaining.toFixed(1)+'s':''}`;
+  button.disabled=!targetInputAllowed()||!status.ok;button.title=status.message;
+  if(id===22)button.setAttribute('aria-pressed',String(!!status.active));
+ }
+}
+addEventListener('keydown',event=>{if(!['KeyK','KeyJ'].includes(event.code)||event.repeat||event.ctrlKey||event.altKey||event.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName)||event.target?.isContentEditable||!targetInputAllowed())return;event.preventDefault();useCloakTool(event.code==='KeyK'?22:24);});
 const world=window.VexedMirrorWorld;
 const localCatalog=window.nativeSystemCatalog;
 const localBodies=()=>localCatalog.bodies(game.system);
@@ -21,7 +36,7 @@ function unlockDev(value){
  value.stocks=Object.fromEntries(goods.map(g=>[g,1000000000]));
  value.discovered=world.systems.map(system=>system.id);
  window.nativeFactionStanding.initializeDev(value);
- value.nav=100;value.hull=shipStats(value).hull;value.shields=shipStats(value).shields;
+ value.nav=100;value.hull=shipStats(value).hull;value.shields=window.nativeShipCloak?.active(value)?0:shipStats(value).shields;
  window.nativeShipEquipment.ensure(value);
  window.nativeDevMiningDemo.equip(value);
  return value;
@@ -39,7 +54,7 @@ let game=null,keys={},pressed={},last=performance.now(),flightShip=null,visualGe
 let inputFrame=0,nextDistressUi=0;
 const flightControls=window.nativePlayerCombatControls.flightControls(),smartTargets=window.nativePlayerCombatControls.smartTargeting();
 const targeting=window.nativePlayerTargeting.create(smartTargets);
-let droneTargetId=null;
+let droneTargetId=null,cargoTargetId=null,collectibleTargetId=null;
 const targetTrigger=window.nativePlayerCombatControls.targetTrigger({allowed:targetInputAllowed,acquire:cycleTarget});
 const heldFire=window.nativePlayerCombatControls.heldFire({targetKey:()=>currentTargetKey()||'forward',allowed:()=>targetInputAllowed()&&game.hull>0&&game.phase!=='disabled'&&!document.hidden&&(!currentTargetKey()||!!selectedCombatTarget()),request:()=>firePlayerWeapon(false)});
 const gamepad=window.nativeGamepadControls.create(),controllerMenu=window.nativeGamepadControls.menuNavigation();
@@ -62,7 +77,7 @@ function updateControllerStatus(input){
 function controllerScreen(){
  if(window.nativePlayerDestruction?.pending)return window.nativePlayerDestruction.active?document.getElementById('player-recovery'):'destruction';
  if(!document.getElementById('startup').hidden)return 'startup';
- for(const [active,id] of [[window.nativeOpeningCinematic?.active,'opening-cinematic'],[window.nativePause?.active,'pause-menu'],[window.nativeCollectablesView?.active,'collectable-reveal'],[window.nativeShipInventory?.active,'ship-inventory'],[window.nativeShipLootView?.active,'ship-loot'],[window.nativeShipConstructionUI?.active,'ship-construction'],[window.nativeShipyardServices?.active,'shipyard-services'],[window.nativeGalaxyMap?.isOpen,'galaxy-map'],[window.nativePlanetEncounter?.active,'planet-encounter'],[window.nativeSystemHub?.active,'system-hub'],[window.nativeSetup?.active,'setup-ui'],[!modal.hidden,'modal'],[!menuArt.hidden,'main-menu-controls']]){
+ for(const [active,id] of [[window.nativeOreDiscovery?.active,'ore-discovery'],[window.nativeOpeningCinematic?.active,'opening-cinematic'],[window.nativePause?.active,'pause-menu'],[window.nativeCollectablesView?.active,'collectable-reveal'],[window.nativeShipInventory?.active,'ship-inventory'],[window.nativeShipCommsView?.active,'ship-comms'],[window.nativeShipLootView?.active,'ship-loot'],[window.nativeShipConstructionUI?.active,'ship-construction'],[window.nativeShipyardServices?.active,'shipyard-services'],[window.nativeGalaxyMap?.isOpen,'galaxy-map'],[window.nativePlanetEncounter?.active,'planet-encounter'],[window.nativeSystemHub?.active,'system-hub'],[window.nativeSetup?.active,'setup-ui'],[!modal.hidden,'modal'],[!menuArt.hidden,'main-menu-controls']]){
   if(active)return document.getElementById(id);
  }
  return travelling()?'travel':game?'flight':'startup';
@@ -77,7 +92,7 @@ function controllerBack(root){
  if(root.id==='pause-menu'){const back=root.querySelector('[data-back]');if(back.getClientRects().length)back.click();else window.nativePause.close();return;}
  if(root.id==='ship-loot'){window.nativeShipLootView.close();return;}
  if(root.id==='setup-ui'){window.nativeSetup.back();return;}
- const owners={'ship-construction':window.nativeShipConstructionUI,'ship-inventory':window.nativeShipInventory,'collectable-reveal':window.nativeCollectablesView,'shipyard-services':window.nativeShipyardServices,'galaxy-map':window.nativeGalaxyMap,'planet-encounter':window.nativePlanetEncounter,'system-hub':window.nativeSystemHub};
+ const owners={'ship-comms':window.nativeShipCommsView,'ore-discovery':window.nativeOreDiscovery,'ship-construction':window.nativeShipConstructionUI,'ship-inventory':window.nativeShipInventory,'collectable-reveal':window.nativeCollectablesView,'shipyard-services':window.nativeShipyardServices,'galaxy-map':window.nativeGalaxyMap,'planet-encounter':window.nativePlanetEncounter,'system-hub':window.nativeSystemHub};
  if(owners[root.id])owners[root.id].close();else if(root.id==='modal')close();
 }
 function pollController(frameTime){
@@ -89,6 +104,7 @@ function pollController(frameTime){
  const mapPressed=input.pressed.includes(8)||input.pressed.includes(3),inventoryPressed=input.pressed.includes(2)||(input.playstation&&input.pressed.includes(17));
  if(input.changed&&!input.connected){if(controllerFire&&!keys.Space)heldFire.stop();controllerFire=false;flightControls.reset();controllerTargetTrigger.update(0);}
  if(controllerFire&&!input.held[7]){controllerFire=false;if(!keys.Space)heldFire.stop();}
+ if(screen?.id==='ore-discovery'&&input.pressed.includes(9)){window.nativeOreDiscovery.close();return;}
  if(input.pressed.includes(9)&&screen!=='startup'&&screen!=='travel'&&screen?.id!=='opening-cinematic'){window.nativePause.toggle();return;}
  if(typeof screen!=='string'){
   if(screen.id==='galaxy-map'){if(mapPressed)window.nativeGalaxyMap.close();else window.nativeGalaxyMap.controller(input,frameTime);return;}
@@ -112,7 +128,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const flightShipDimensions=()=>window.nativeShipDefinitions.dimensions(game,'player');
 let devGalaxyView=false;
 const travelling=()=>!!window.vexedWarp?.active;
-const paused=()=>!!window.nativeOpeningCinematic?.active||!!window.nativePause?.active||!!window.nativeShipInventory?.active||!!window.nativeCollectablesView?.active,busy=()=>travelling()||!!window.nativeShipConstructionUI?.active||paused()||!!window.nativeShipyardServices?.busy||!!window.nativePlayerDestruction?.pending;
+const paused=()=>!!window.nativeShipCommsView?.active||!!window.nativeOreDiscovery?.active||!!window.nativeOpeningCinematic?.active||!!window.nativePause?.active||!!window.nativeShipInventory?.active||!!window.nativeCollectablesView?.active,busy=()=>travelling()||!!window.nativeShipConstructionUI?.active||paused()||!!window.nativeShipyardServices?.busy||!!window.nativePlayerDestruction?.pending;
 const sys=id=>navigation.system(id);
 function fresh(){return navigation.initialize({faction:0,captain:'Captain',shipName:'ISS Wayfarer',shipClass:'Danube Runabout',weapons:window.nativeShipDefinitions.get(7).startingEquipment.weapon.map(value=>value||null),weaponInventory:[],government:'United Earth',system:1,planet:'Earth',localBody:3,x:0,y:0,angle:-Math.PI/2,speed:0,hull:100,shields:100,latinum:500,deuranium:120,antimatter:80,dilithium:25,food:40,nav:0,day:1,landed:false,discovered:[1],asteroidKnowledge:{version:1,knownTypes:[]},stocks:Object.fromEntries(goods.map(g=>[g,40]))})}
 function factionStart(selection,names){
@@ -138,7 +154,7 @@ function save(silent=false){
 function reportSaveResult(result){if(result&&!result.ok){message(result.error);}else if(result?.reincarnationError)message(result.reincarnationError);return result;}
 function scheduleCombatSave(){if(game)reportSaveResult(window.nativeSaveStorage.schedule(game,{delay:.25,maxWait:1}));}
 function flushCombatSave(){if(game)reportSaveResult(window.nativeSaveStorage.flush(game));}
-function clearFlightInput(options){keys={};pressed={};flightControls.reset();heldFire.stop();resetController(options);cancelTargetPress();targeting.invalidate();if(options?.flush!==false)flushCombatSave();}
+function clearFlightInput(options){finishControlledSpore();keys={};pressed={};flightControls.reset();heldFire.stop();resetController(options);cancelTargetPress();targeting.invalidate();if(options?.flush!==false)flushCombatSave();}
 function savedGame(mode){const value=window.nativeSaveStorage.read(mode);return value&&navigation.system(value.system)&&Number.isFinite(Number(value.antimatter))?value:null;}
 function updateVisuals(){window.nativeShipSystems?.refreshShip(game,game,'player');const renderType=window.nativePrometheus?.typeFor(game)??game.shipType;const token=++visualGeneration;if(flightShip?.type!==Number(renderType))flightShip=null;window.vexedFlightAssets.loadShip(renderType,game.hull*window.nativeShipDefinitions.get(renderType).hull/Math.max(1,shipStats(game).hull)).then(asset=>{if(token===visualGeneration){flightShip=asset;window.nativeSporeJumpView.prepare(asset);}}).catch(()=>{});window.vexedFlightAssets.loadPlanet(game.system).catch(()=>{});window.vexedSolFlight.art(localCurrent(),game.system)}
 window.nativeCombatShots.onPlayerImpact=impact=>window.nativePlayerCombat.visualImpact(game,impact);
@@ -156,9 +172,9 @@ window.nativeCombatShots.onPlayerHit=(state,damage,impact)=>{
  }
  return result;
 };
-function activateState(value){window.nativeShipConstructionUI?.close();droneTargetId=null;window.nativeShipLootView.close({restore:false});window.nativePlayerDestruction.reset();window.nativeCollectablesView?.close({restore:false});clearFlightInput();smartTargets.reset();window.nativePlayerCombat.reset();window.nativeEnvironmentalImpacts?.reset();cancelTargetPress();window.nativeShipInventory?.close();window.nativePause.close();window.vexedWarp.reset();window.nativeGalaxyMap?.close(false);window.nativePlanetEncounter?.close(false);window.nativeAsteroidCombat?.clear();window.nativeSolEconomy?.clearTarget();window.nativeCivilianTraffic?.clearTarget();game=navigation.initialize(value);window.nativeDevMiningDemo.activate(game);window.nativeAsteroidCombat?.initializeKnowledge(game);window.nativeManualFlight.initializeRegion(game);window.nativeSimulation.ensure(game);window.nativeCollectableMotion?.initialize(game);window.nativeAsteroidMotion?.ensure(game);setDevGalaxyView(false);if(game.vitalsVersion!==2){const ship=shipStats(game);game.hull=Math.round(Math.max(0,Math.min(100,Number(game.hull)||0))*ship.hull/100);game.shields=Math.round(Math.max(0,Math.min(100,Number(game.shields)||0))*ship.shields/100);game.vitalsVersion=2;}game.localBody=Number.isInteger(Number(game.localBody))?Number(game.localBody):3;game.localContracts=Array.isArray(game.localContracts)?game.localContracts:[];game.weaponInventory=Array.isArray(game.weaponInventory)?game.weaponInventory.map(Number).filter(id=>Number.isInteger(id)&&id>0&&window.VexedMirrorWeapons?.some(item=>item.id===id)):[];window.nativeShipEquipment.ensure(game);window.nativeSolEconomy.initialize(game);window.nativeCivilianTraffic.initialize(game);window.nativeShipRepairs?.initialize(game);window.nativeNpcLives?.initialize(game);window.nativeInterstellarDistress?.initialize(game);window.nativeNpcLives?.interactive?.(game);window.nativeReincarnation.initialize(game);window.nativeSaveStorage?.prepare?.(game);window.vexedSolFlight?.setTarget(game.localCruise?.to??game.localNavTarget??game.localBody,game.system);if(game.devMode)unlockDev(game);window.nativeWeaponLoadout.ensure(game);window.nativeCombatShots.restore?.(game);window.nativePrometheus?.initialize(game);window.vexedSpace.enterSystem(game.system,true);spaceCamera=null;clearFlightInput();modal.hidden=true;menuArt.hidden=true;document.body.classList.add('playing');document.getElementById('save').disabled=false;devButton.hidden=!game.devMode;window.nativeShipyardServices?.restore();window.vexedWarp.prepareAudio?.();updateVisuals();refresh();if(game.hull<=0||game.phase==='destroyed')window.nativePlayerDestruction.begin(game,{immediate:true});}
+function activateState(value){window.nativeOreDiscovery.reset();window.nativeShipCommsView?.close({restore:false});window.nativeShipConstructionUI?.close();droneTargetId=null;cargoTargetId=null;collectibleTargetId=null;window.nativeShipLootView.close({restore:false});window.nativePlayerDestruction.reset();window.nativeCollectablesView?.close({restore:false});clearFlightInput();smartTargets.reset();window.nativePlayerCombat.reset();window.nativeEnvironmentalImpacts?.reset();cancelTargetPress();window.nativeShipInventory?.close();window.nativePause.close();window.vexedWarp.reset();window.nativeGalaxyMap?.close(false);window.nativePlanetEncounter?.close(false);window.nativeAsteroidCombat?.clear();window.nativeSolEconomy?.clearTarget();window.nativeCivilianTraffic?.clearTarget();game=navigation.initialize(value);window.nativeDevMiningDemo.activate(game);window.nativeAsteroidCombat?.initializeKnowledge(game);window.nativeManualFlight.initializeRegion(game);window.nativeSimulation.ensure(game);window.nativeCollectableMotion?.initialize(game);window.nativeAsteroidMotion?.ensure(game);setDevGalaxyView(false);if(game.vitalsVersion!==2){const ship=shipStats(game);game.hull=Math.round(Math.max(0,Math.min(100,Number(game.hull)||0))*ship.hull/100);game.shields=Math.round(Math.max(0,Math.min(100,Number(game.shields)||0))*ship.shields/100);game.vitalsVersion=2;}game.localBody=Number.isInteger(Number(game.localBody))?Number(game.localBody):3;game.localContracts=Array.isArray(game.localContracts)?game.localContracts:[];game.weaponInventory=Array.isArray(game.weaponInventory)?game.weaponInventory.map(Number).filter(id=>Number.isInteger(id)&&id>0&&window.VexedMirrorWeapons?.some(item=>item.id===id)):[];window.nativeShipEquipment.ensure(game);window.nativeSolEconomy.initialize(game);window.nativeCivilianTraffic.initialize(game);window.nativeShipRepairs?.initialize(game);window.nativeNpcLives?.initialize(game);window.nativeInterstellarDistress?.initialize(game);window.nativeNpcLives?.interactive?.(game);window.nativeReincarnation.initialize(game);window.nativeSaveStorage?.prepare?.(game);window.vexedSolFlight?.setTarget(game.localCruise?.to??game.localNavTarget??game.localBody,game.system);if(game.devMode)unlockDev(game);window.nativeWeaponLoadout.ensure(game);window.nativeCombatShots.restore?.(game);window.nativePrometheus?.initialize(game);window.vexedSpace.enterSystem(game.system,true);spaceCamera=null;clearFlightInput();modal.hidden=true;menuArt.hidden=true;document.body.classList.add('playing');document.getElementById('save').disabled=false;devButton.hidden=!game.devMode;window.nativeShipyardServices?.restore();window.vexedWarp.prepareAudio?.();updateVisuals();refresh();if(game.hull<=0||game.phase==='destroyed')window.nativePlayerDestruction.begin(game,{immediate:true});}
 
-function activate(value){hostTime.checkpoint();simulationService.cancel();preparingTravel=false;activateState(value);window.nativeCivilianPopulation.reconcile(game);window.nativeSolTraffic.reconcile(game,{force:true});simulationService.cancel();hostTime.reset();}
+function activate(value){hostTime.checkpoint();simulationService.cancel();preparingTravel=false;activateState(value);window.nativeShipCloak.initialize(game);window.nativeCivilianPopulation.reconcile(game);window.nativeSolTraffic.reconcile(game,{force:true});simulationService.cancel();hostTime.reset();window.nativeOreDiscovery.request(game);}
 function begin(){
  const ship=window.nativeShipDefinitions.get(450);
  const state={...fresh(),shipType:ship.id,shipName:'ISS Crossfield',shipClass:ship.name,
@@ -250,6 +266,7 @@ function advanceSimulation(dt,now,transitDebt=false){
   window.nativeShipTraffic?.advance(game,step);
   if(window.nativePopulation.advanceSeconds(game,step)){window.nativePlanetEncounter?.refresh();window.nativeSystemHub?.updatePopulation();}
   window.nativeSolEconomy.advance(game,step);
+  window.nativeShipCloak.advance(game,step);
   window.nativeCivilianTraffic.advance(game,step);
   window.nativeShipConstruction?.advance(game,step,()=>save(true));
   window.nativeCombatShots.advance(game,step);
@@ -266,7 +283,8 @@ function advanceSimulation(dt,now,transitDebt=false){
    const intent=window.nativePlayerCruise.command(game,held,controls,step);
    if(intent&&!intent.manual){if(game.localCruise)advanceLocalCruise(step,now,intent);else advanceArrivalApproach(step,now,intent);}
    else if(manual){const command=intent?.command||controls.command(game,held,step);window.nativeShipSystems.move(game,game,'player',window.nativePrometheus?.playerCommand(game,command)||command,undefined,step);}
-   if(manual||intent){pressed={};updateManualFlight(now);}
+   window.nativeSporeDrive.advancePhase(game,step);
+   if(manual||intent){pressed={};if(!window.nativeSporeDrive.active(game))updateManualFlight(now);}
   }
   window.nativePrometheus?.advance(game,step);
   window.nativeAsteroidMotion?.collide(game,step);
@@ -295,10 +313,12 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  window.nativePlayerDestruction.update(game);
  window.nativeSystemStreaming?.advance(game,dt,{active:!!game&&modal.hidden&&!devGalaxyView&&!paused()&&!document.hidden&&!travelling()&&!window.nativeShipInventory?.active&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active});
  const flightUiVisible=!!game&&modal.hidden&&!devGalaxyView&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active&&!window.nativeShipInventory?.active&&!window.nativeShipyardServices?.docked;
+ syncCloakTools(flightUiVisible);
  window.nativeFlightStatus?.update(game,{dt,visible:flightUiVisible,paused:paused()||document.hidden,warping:!!warpFlight||travelling(),speed:warpFlight?.speed??game?.speed??0});
  window.vexedHud.frame(game,{dt,visible:flightUiVisible,paused:paused()||document.hidden});
  window.nativeShipVitals?.update(game,{dt,visible:flightUiVisible,paused:paused()||document.hidden,safeBottom});
  window.nativeShipLootView.update(game,game?selectedCombatTarget():null,{visible:flightInteractionAllowed()});
+ window.nativeShipCommsView.update(game,game?selectedCombatTarget():null,{visible:targetInputAllowed()});
  window.nativeCruiseControls.update(game,{dt,visible:!!game&&modal.hidden&&!devGalaxyView&&!travelling()&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active&&!window.nativeShipInventory?.active&&!window.nativeShipyardServices?.docked,paused:paused()||document.hidden});
  window.nativeCollectablesView?.visibility(flightUiVisible&&!busy()&&!game?.landed);
  if(!flightUiVisible||busy()||game?.landed)window.nativeCargoContainersView?.hide();
@@ -388,6 +408,8 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  window.nativeAsteroidCombat?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,now,w,h});
  window.nativeEnvironmentalImpacts?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,w,h});
  const droneLock=selectedDroneTarget();
+ window.nativeCargoContainersView.paint(ctx,game,{ship:scenePosition||game,cx,cy,zoom,visible:targetInputAllowed()&&!document.hidden});
+ window.nativeCollectablesView.paint(ctx,game,{ship:scenePosition||game,cx,cy,zoom,w,visible:targetInputAllowed()&&!document.hidden});
  if(droneLock){const p=window.nativeSimulationFrame.renderPose(game,droneLock);window.nativeAsteroidCombat.drawTargetFrame(ctx,{name:'DOT repair drone',kind:'REPAIR DRONE',size:Math.max(24,droneLock.dimensions.width),color:'#ffd66e',shield:0,hull:droneLock.hull/droneLock.definition.hull},cx+(p.x-(scenePosition||game).x)*zoom,cy+(p.y-(scenePosition||game).y)*zoom,zoom,cx);}
  targeting.paint(ctx,game,{ship:scenePosition||game,cx,cy,zoom,w,h,current:currentTargetKey(),visible:targetInputAllowed()&&!heldFire.active&&!document.hidden});
  window.nativeMarsShipyard?.paint(ctx,{state:game,ship:scenePosition||game,cx,cy,zoom,w,h,now});
@@ -397,11 +419,10 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  if(game.landed&&!warpFlight&&!window.nativeShipyardServices?.docked){ctx.fillStyle='#06101bdc';ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.fillStyle='#e7f7ff';ctx.font='22px system-ui';ctx.fillText(`PORT OF ${sys(game.system).name.toUpperCase()}`,w/2,h/2-12);ctx.font='13px system-ui';ctx.fillStyle='#9db8ce';ctx.fillText('Docked · open Trade to buy and sell cargo',w/2,h/2+18);ctx.textAlign='left'}
  }
  window.nativeRadar?.paint(game,!!game&&modal.hidden&&!travelling()&&!paused()&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active);
- window.nativeSporeJumpView.hud(ctx,game,{w,h,safeBottom,visible:flightUiVisible&&!travelling()&&!game?.landed});
  window.vexedWarp.acknowledgeScene?.(game?.system);
  recordFrame();requestAnimationFrame(draw)}requestAnimationFrame(draw);
 function showMap(controller=false){if(game&&!busy()){window.nativeSystemHub?.close(false);window.nativePlanetEncounter?.close(false);window.nativeGalaxyMap.open({controller:controller===true})}}
-function openInventory(){if(window.nativePlayerDestruction?.pending||window.nativeShipyardServices?.busy&&!window.nativeShipyardServices?.docked)return;if(window.nativeShipyardServices?.docked)window.nativeShipyardServices.close();if(!game||travelling()||window.nativePause?.active||!modal.hidden||window.nativeSystemHub?.active||window.nativePlanetEncounter?.active||window.nativeGalaxyMap?.isOpen)return;window.nativeShipInventory.open()}
+function openInventory(){finishControlledSpore();if(window.nativePlayerDestruction?.pending||window.nativeShipyardServices?.busy&&!window.nativeShipyardServices?.docked)return;if(window.nativeShipyardServices?.docked)window.nativeShipyardServices.close();if(!game||travelling()||window.nativePause?.active||!modal.hidden||window.nativeSystemHub?.active||window.nativePlanetEncounter?.active||window.nativeGalaxyMap?.isOpen)return;window.nativeShipInventory.open()}
 function trackManualSystem(id){
  const destination=window.nativeManualFlight.guidance(game,id);
  if(!destination)return{ok:false,error:'This system has no known position.'};
@@ -521,6 +542,11 @@ function hubFreightTrade(good,buy,port,quantity,quotedTotal){
  return result;
 }
 function hubEquipmentUnavailable(){return {ok:false,error:'Planet markets trade cargo and resources. Visit an orbital shipyard for ships, equipment and upgrades.'};}
+function hubBuyStarMap(id,port,price){
+ if(!game||!hubHere(port)||busy())return {ok:false,error:'Reach this planetary port to buy a star map.'};
+ const result=window.nativeMineralCharts.buy(game,{kind:'planet',system:game.system,body:port},id,{price,save:()=>save(true)});
+ if(result.ok){refresh();message(result.message);}return result;
+}
 function hubBuyWeapon(id,port){return hubEquipmentUnavailable();}
 function hubRepair(port){
  if(!hubHere(port))return{ok:false,error:'Reach this port for repairs.'};
@@ -634,11 +660,12 @@ function hubDeliver(id){
  const result=contract.kind==='interstellar'?window.nativeNpcLives.deliverPlayerFreight(game,id):window.nativeSolEconomy.deliver(game,id);if(result.ok){save(true);refresh()}return result;
 }
 function openHub(tab='navigation'){
+ finishControlledSpore();
  if(!game||busy())return;
  cancelTargetPress();
  if(tab==='navigation'){showMap();return;}
  window.nativeGalaxyMap?.close(false);window.nativePlanetEncounter?.close(false);modal.hidden=true;clearFlightInput();
- window.nativeSystemHub.open({getState:()=>game,price:hubPrice,cruise:hubCruise,trade:hubTrade,freightTrade:hubFreightTrade,buyShip:hubBuyShip,upgradeTug:hubUpgradeTug,upgradeThrusters:hubUpgradeThrusters,sellMineral:hubSellMineral,refineDeuranium:hubRefineDeuranium,upgradeMinerals:hubUpgradeMinerals,prospect:hubProspect,contract:hubContract,interstellar:hubInterstellar,permit:hubFreightPermit,deliver:hubDeliver,openMap:showMap,openEncounter},tab);
+ window.nativeSystemHub.open({getState:()=>game,buyStarMap:hubBuyStarMap,price:hubPrice,cruise:hubCruise,trade:hubTrade,freightTrade:hubFreightTrade,buyShip:hubBuyShip,upgradeTug:hubUpgradeTug,upgradeThrusters:hubUpgradeThrusters,sellMineral:hubSellMineral,refineDeuranium:hubRefineDeuranium,upgradeMinerals:hubUpgradeMinerals,prospect:hubProspect,contract:hubContract,interstellar:hubInterstellar,permit:hubFreightPermit,deliver:hubDeliver,openMap:showMap,openEncounter},tab);
  window.nativeGameSounds?.ui(tab==='market'?'trade':'navigation');
 }
 function hubBuyEquipment(id,port){return hubEquipmentUnavailable();}
@@ -665,11 +692,11 @@ function openEncounter(){
  if(!game||busy())return;
  cancelTargetPress();
  window.nativeSystemHub?.close(false);window.nativeGalaxyMap?.close(false);modal.hidden=true;clearFlightInput();
- window.nativePlanetEncounter.open({getState:()=>game,price:hubPrice,trade:hubTrade,buyShip:hubBuyShip,buyWeapon:hubBuyWeapon,buyEquipment:hubBuyEquipment,buyMiningTool:hubBuyMiningTool,repair:hubRepair,repairShields:hubShieldRepair,upgradeThrusters:hubUpgradeThrusters,sellMineral:hubSellMineral,refineDeuranium:hubRefineDeuranium,upgradeMinerals:hubUpgradeMinerals,prospect:hubProspect,quote:hubCargoPay,contract:hubContract,interstellar:hubInterstellar,permit:hubFreightPermit,deliver:hubDeliver});
+ window.nativePlanetEncounter.open({getState:()=>game,buyStarMap:hubBuyStarMap,price:hubPrice,trade:hubTrade,buyShip:hubBuyShip,buyWeapon:hubBuyWeapon,buyEquipment:hubBuyEquipment,buyMiningTool:hubBuyMiningTool,repair:hubRepair,repairShields:hubShieldRepair,upgradeThrusters:hubUpgradeThrusters,sellMineral:hubSellMineral,refineDeuranium:hubRefineDeuranium,upgradeMinerals:hubUpgradeMinerals,prospect:hubProspect,quote:hubCargoPay,contract:hubContract,interstellar:hubInterstellar,permit:hubFreightPermit,deliver:hubDeliver});
 }
 function trade(){if(!game||busy())return;window.nativeGalaxyMap?.close(false);const hailed=window.nativePlanetComm?.active;if(!game.landed&&!game.devMode&&!hailed&&!marketFromPlanet){message('Click the planet or dock nearby [E]');return}if(hailed)marketFromPlanet=true;window.nativePlanetComm?.close(false);dialog.innerHTML=`<p style="color:var(--cyan);letter-spacing:.12em">LOCAL EXCHANGE · ${sys(game.system).name.toUpperCase()}</p><h2>Cargo market</h2><p>Exchange goods at local rates. One unit per transaction.</p><div class="market">${goods.map((g,i)=>{const price=([18,24,45,8][i])+((game.system*7+i*13)%19);return`<div><b>${g}</b><br><small>In hold: ${game.devMode?'∞':game[g.toLowerCase()]}</small></div><div>${game.devMode?'FREE':price+' L'}</div><button data-buy="${g}" data-price="${price}">Buy</button><button data-sell="${g}" data-price="${Math.max(1,price-4)}">Sell</button>`}).join('')}</div><p id="marketmsg" class="muted"></p><div class="row"><button data-close>Close</button></div>`;dialog.querySelector('[data-close]').onclick=close;dialog.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>tradeOne(b.dataset.buy,Number(b.dataset.price),true));dialog.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>tradeOne(b.dataset.sell,Number(b.dataset.price),false));modal.hidden=false}
 function tradeOne(item,price,buy){const key=item.toLowerCase(),msg=dialog.querySelector('#marketmsg');if(game.devMode){msg.textContent=`${item} is unlimited in Dev mode.`;return}if(buy&&game.latinum<price){msg.textContent='Not enough latinum.';return}if(buy&&game.stocks[item]<=0){msg.textContent='Market depleted.';return}if(!buy&&game[key]<1){msg.textContent='No cargo available to sell.';return}game[key]+=buy?1:-1;game.latinum+=buy?-price:price;game.stocks[item]+=buy?-1:1;msg.textContent=`${buy?'Bought':'Sold'} 1 ${item}.`;refresh();save();trade()}
-function dock(){const sections=window.nativePrometheus?.blockedTravel(game);if(sections){message(sections.error);return;}if(window.nativeShipyardServices?.docked){window.nativeShipyardServices.select();return;}if(!game||busy())return;const yard=window.nativeMarsShipyard?.position(game),pose=game.system===1?window.vexedSolFlight.shipPosition(game):game;if(yard&&Math.hypot(yard.x-pose.x,yard.y-pose.y)<300){window.nativeShipyardServices.select();return;}if(game.localCruise||game.arrivalApproach){message('Finish the current approach before docking');return}if(game.landed){game.landed=false;window.nativeShipSystems?.invalidateShips(game);message('Undocked.');return}{const body=localCatalog.current(game),ship=window.vexedSolFlight.shipPosition(game);if(!body?.port){message('There is no port at this body');return}if(Math.hypot(body.x-220-ship.x,body.y+75-ship.y)>Math.max(180,window.vexedSolFlight.bodySize(body)*1.4,localApproachDistance(body)+20)){message('Fly closer to '+body.name+' to dock');return}}game.landed=true;game.speed=0;window.nativeShipSystems?.invalidateShips(game);message(`Docked at ${localCatalog.current(game).name}. Local services available.`);refresh()}
+function dock(){finishControlledSpore();const sections=window.nativePrometheus?.blockedTravel(game);if(sections){message(sections.error);return;}if(window.nativeShipyardServices?.docked){window.nativeShipyardServices.select();return;}if(!game||busy())return;const yard=window.nativeMarsShipyard?.position(game),pose=game.system===1?window.vexedSolFlight.shipPosition(game):game;if(yard&&Math.hypot(yard.x-pose.x,yard.y-pose.y)<300){window.nativeShipyardServices.select();return;}if(game.localCruise||game.arrivalApproach){message('Finish the current approach before docking');return}if(game.landed){game.landed=false;window.nativeShipSystems?.invalidateShips(game);message('Undocked.');return}{const body=localCatalog.current(game),ship=window.vexedSolFlight.shipPosition(game);if(!body?.port){message('There is no port at this body');return}if(Math.hypot(body.x-220-ship.x,body.y+75-ship.y)>Math.max(180,window.vexedSolFlight.bodySize(body)*1.4,localApproachDistance(body)+20)){message('Fly closer to '+body.name+' to dock');return}}game.landed=true;game.speed=0;window.nativeShipSystems?.invalidateShips(game);message(`Docked at ${localCatalog.current(game).name}. Local services available.`);refresh()}
 function syncMiningTransportButton(){
  const owned=window.nativeMiningTransport.owned(game);miningTransportButton.hidden=!owned;
  if(!owned)return;const enabled=window.nativeMiningTransport.enabled(game);
@@ -686,6 +713,7 @@ function finishOreTransport(result){
 function finishPlayerMining(rock,hasOre,_fromMining,discoveredOre){
  const discovery=discoveredOre?`Discovered ${window.nativeAsteroidCombat.targetLabel(rock,game).replace(/ asteroid$/,'')}. `:'';
  message(discovery+(hasOre?'Ore released.':'Asteroid mined.'));refresh();save(true);
+ if(discoveredOre)window.nativeOreDiscovery.request(game);
 }
 function mineTarget(){
  const rock=window.nativeAsteroidCombat?.target;
@@ -728,6 +756,20 @@ function syncAsteroidMineButton(ship,{w,h,cx,cy,zoom}){
   asteroidMineRequirement.style.width=`${width}px`;asteroidMineRequirement.hidden=false;
  }
 }
+function beginControlledSpore(){
+ if(!targetInputAllowed()||window.nativeSimulation.blocked())return;
+ const result=window.nativeSporeDrive.beginPhase(game);
+ if(!result.ok){message(result.message);return;}
+ heldFire.stop();cancelTargetPress();flightControls.cancelManeuver();spaceCamera=null;
+ window.nativeAsteroidCombat?.clear();window.vexedHud.update(game);window.nativeSaveStorage.schedule(game,{delay:.1,maxWait:.5});
+}
+function finishControlledSpore(){
+ if(!game||!window.nativeSporeDrive?.active(game))return;
+ const result=window.nativeSporeDrive.endPhase(game);
+ if(!result.ok){message(result.message);return;}
+ spaceCamera=null;flightControls.cancelManeuver();window.vexedHud.update(game);
+ window.nativeSaveStorage.schedule(game,{delay:.1,maxWait:.5});
+}
 function triggerSporeJump(escape=false){
  if(!targetInputAllowed()||window.nativeSimulation.blocked())return;
  if(escape)cancelTargetPress();
@@ -737,22 +779,66 @@ function triggerSporeJump(escape=false){
  window.vexedHud.update(game);window.nativeSaveStorage.schedule(game,{delay:.1,maxWait:.5});
 }
 function currentTargetKey(){
+ const collectible=selectedCollectible();if(collectible)return 'collectible:'+collectible.id;
+ const cargo=selectedCargoContainer();if(cargo)return 'cargo-container:'+cargo.id;
  const drone=selectedDroneTarget();if(drone)return 'repair-drone:'+drone.id;
  const tug=game.system===1?window.nativeSolEconomy.target(game):null,rock=window.nativeAsteroidCombat.target,civilian=window.nativeCivilianTraffic.target(game);
  return tug?`tug:${tug.id}`:civilian?`civilian:${civilian.id}`:rock?`asteroid:${rock.slotId}`:null;
 }
 function selectedCombatTarget(){
  const key=currentTargetKey();if(!key)return null;
+ if(key.startsWith('collectible:'))return null;
+ if(key.startsWith('cargo-container:'))return window.nativeShipSystems.resolve(game,key,game.system);
  if(key.startsWith('repair-drone:'))return selectedDroneTarget();
  const id=key.startsWith('civilian:')?key.slice(9):key.startsWith('asteroid:')?'rock:'+key.slice(9):key;
- return window.nativeShipSystems.resolve(game,id,game.system);
+ const target=window.nativeShipSystems.resolve(game,id,game.system);return window.nativeShipCloak.canTrack(game,{id:'player',entity:game},target)?target:null;
 }
 function selectedDroneTarget(){
  if(droneTargetId===null||!game)return null;
  const target=window.nativeShipRepairs.resolveDrone(game,droneTargetId,game.system);if(!target)droneTargetId=null;return target;
 }
+function hailSelectedShip(){
+ if(!window.nativeShipComms.reference(selectedCombatTarget()))return false;
+ return window.nativeShipCommsView.open();
+}
 function selectedFiringStatus(){
+ if(selectedCollectible())return {ok:false,reason:'protected',message:'Collectibles are protected. Press Ctrl to beam this item aboard.'};
  return window.nativeCombatShots.firingStatus(game,window.nativeShipDefinitions.describe(game,game,{category:'player'}),selectedCombatTarget(),{forward:!currentTargetKey()});
+}
+function selectedCargoContainer(){
+ if(cargoTargetId===null||!game)return null;
+ const item=window.nativeCargoContainers.available(game).find(item=>item.id===cargoTargetId),ship=window.nativeManualFlight.position(game);
+ if(!item||!ship||Math.hypot(item.gx-ship.x,item.gy-ship.y)>window.nativeCargoContainers.selectionRange){cargoTargetId=null;return null;}return item;
+}
+function teleportCargoTarget(){
+ const item=selectedCargoContainer();if(!item)return false;
+ window.nativeCargoContainersView.recover(item.id);return true;
+}
+function selectedCollectible(){
+ if(collectibleTargetId===null||!game)return null;
+ const item=window.nativeCollectables.available(game).find(item=>item.id===collectibleTargetId),ship=window.nativeManualFlight.position(game);
+ if(!item||!ship||Math.hypot(item.gx-ship.x,item.gy-ship.y)>window.nativeCollectables.selectionRange){collectibleTargetId=null;return null;}return item;
+}
+function teleportCollectibleTarget(){
+ const item=selectedCollectible();if(!item)return false;
+ window.nativeCollectablesView.recover(item.id);return true;
+}
+function selectCollectible(id){
+ if(!targetInputAllowed())return {ok:false,error:'Return to flight to select a collectible.'};
+ const target=window.nativeCollectables.target(game,id),ship=window.nativeManualFlight.position(game);
+ if(!target||!ship||Math.hypot(target.item.gx-ship.x,target.item.gy-ship.y)>window.nativeCollectables.selectionRange)return {ok:false,error:'Move closer to select this collectible.'};
+ collectibleTargetId=target.collectibleId;cargoTargetId=null;droneTargetId=null;heldFire.stop();window.nativeSolEconomy.select(null);window.nativeCivilianTraffic.select(null);window.nativeAsteroidCombat.deselect();
+ window.nativeMapSelection.select(game,{collectible:target.collectibleId});
+ smartTargets.attention(target.id,window.nativeSimulation.seconds(game));targeting.invalidate();canvas.focus({preventScroll:true});
+ message(`${target.item.name} selected. Ctrl to beam aboard. Collectibles are protected.`);refresh();return {ok:true};
+}
+function selectCargoContainer(id){
+ if(!targetInputAllowed())return {ok:false,error:'Return to flight to select a container.'};
+ const target=window.nativeCargoContainers.target(game,id);if(!target)return {ok:false,error:'This container is no longer in space.'};
+ cargoTargetId=id;droneTargetId=null;collectibleTargetId=null;heldFire.stop();window.nativeSolEconomy.select(null);window.nativeCivilianTraffic.select(null);window.nativeAsteroidCombat.deselect();
+ smartTargets.attention(target.id,window.nativeSimulation.seconds(game));targeting.invalidate();canvas.focus({preventScroll:true});
+ const item=selectedCargoContainer();if(!item)return {ok:false,error:'Move closer to select this container.'};
+ message(`Storage container: ${item.name} × ${item.amount}. Ctrl to teleport; Space to fire.`);refresh();return {ok:true};
 }
 const targetShiftKeys=new Set();
 let targetHoldTimer=null;
@@ -760,7 +846,7 @@ function targetInputAllowed(){
  return flightInteractionAllowed()&&!window.nativeShipLootView?.active;
 }
 function flightInteractionAllowed(){
- return !!game&&game.hull>0&&!document.hidden&&modal.hidden&&!game.landed&&!game.localCruise&&!game.arrivalApproach&&!busy()&&!devGalaxyView&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active;
+ return !!game&&game.hull>0&&!window.nativeSporeDrive.active(game)&&!document.hidden&&modal.hidden&&!game.landed&&!game.localCruise&&!game.arrivalApproach&&!busy()&&!devGalaxyView&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active;
 }
 function cancelTargetPress(){
  clearTimeout(targetHoldTimer);targetHoldTimer=null;targetShiftKeys.clear();
@@ -782,6 +868,18 @@ function endTargetPress(code){
  if(tap&&targetInputAllowed())cycleTarget();
 }
 function fireSelectedTarget(ship){
+ const cargo=selectedCargoContainer();
+ if(cargo){
+  const firedState=game,id=cargo.id,system=game.system;
+  const result=window.nativeCombatShots.fire({state:firedState,owner:'cargo-container',getTarget:()=>window.nativeShipSystems.resolve(firedState,'cargo-container:'+id,system),onResolved(hit){
+    if(hit.kind==='hit'){
+      const container=hit.target?.category==='cargo-container';
+      message(container?(hit.damage?.destroyed?'Storage container destroyed. Its contents are lost.':hit.damage?.ok?'Storage container hit.':hit.damage?.error||'Unable to save container damage.'):'Shot intercepted by another object.');
+      if(!container)scheduleCombatSave();refresh();
+    }
+  }});
+  if(result.ok)message(`${result.weapon} fired at storage container.`);return result;
+ }
  const drone=selectedDroneTarget();
  if(drone){
   const firedState=game;
@@ -824,7 +922,7 @@ function fireSelectedTarget(ship){
  return result;
 }
 function clearTargetLock(){
- const hadTarget=!!currentTargetKey();droneTargetId=null;heldFire.stop();window.nativeSolEconomy.select(null);window.nativeCivilianTraffic.select(null);window.nativeAsteroidCombat.deselect();targeting.invalidate();
+ const hadTarget=!!currentTargetKey();droneTargetId=null;cargoTargetId=null;collectibleTargetId=null;heldFire.stop();window.nativeSolEconomy.select(null);window.nativeCivilianTraffic.select(null);window.nativeAsteroidCombat.deselect();targeting.invalidate();
  if(hadTarget){message('Target cleared.');refresh();}return hadTarget;
 }
 function cycleTarget(){
@@ -832,20 +930,24 @@ function cycleTarget(){
  const next=targeting.choose(game,currentTargetKey());
  if(!next){message('No targets in selection range.');return false;}
  heldFire.stop();
- droneTargetId=null;
+ droneTargetId=null;cargoTargetId=null;collectibleTargetId=null;
  window.nativeSolEconomy.select(null);window.nativeCivilianTraffic.select(null);window.nativeAsteroidCombat.deselect();
  if(next.kind==='tug')window.nativeSolEconomy.select(next.entry.id);
  else if(next.kind==='civilian')window.nativeCivilianTraffic.select(next.entry.id);
  else if(next.kind==='repair-drone')droneTargetId=next.entry.id;
+ else if(next.kind==='cargo-container')cargoTargetId=next.entry.id;
+ else if(next.kind==='collectible'){collectibleTargetId=next.entry.id;window.nativeMapSelection.select(game,{collectible:next.entry.id});}
  else window.nativeAsteroidCombat.select(next.entry);
  const notice=`${next.danger?'Combat':'Target'} lock: ${next.kind==='tug'?`Tug II #${next.entry.id+1}`:next.kind==='repair-drone'?'DOT repair drone':next.kind==='asteroid'?window.nativeAsteroidCombat.targetLabel(next.entry,game):next.entry.name}.`;
  message(notice);refresh();return true;
 }
+window.nativeShipCommsView.attach({state:()=>game,target:selectedCombatTarget,allowed:flightInteractionAllowed,save:()=>save(true),refresh,message,clearInput:clearFlightInput});
 window.nativeShipLootView.attach({state:()=>game,target:selectedCombatTarget,allowed:flightInteractionAllowed,save:()=>save(true),refresh,message,open:()=>clearFlightInput(),close:()=>clearFlightInput()});
 window.nativeTargetingActions=Object.freeze({acquire:cycleTarget,clear(){if(targetInputAllowed())return clearTargetLock();return false;},trigger:value=>targetTrigger.update(value),snapshot:()=>({...targeting.snapshot(),lock:game?currentTargetKey():null})});
 
 function firePlayerWeapon(notify=true){
  if(!targetInputAllowed())return false;
+ if(selectedCollectible()){heldFire.stop();if(notify)message(selectedFiringStatus().message);return false;}
  if(game.hull<=0||game.phase==='disabled'){if(notify)message('Weapons are disabled by critical hull damage.');return false;}
  const lock=currentTargetKey();
  if(lock&&!selectedCombatTarget()){heldFire.stop();if(notify)message('Target unavailable.');return false;}
@@ -949,6 +1051,7 @@ canvas.addEventListener('click',event=>{
  const rect=canvas.getBoundingClientRect(),view=window.nativeView.measure(canvas);
  const x=(event.clientX-rect.left)*view.w/rect.width,y=(event.clientY-rect.top)*view.h/rect.height;
  const player=game.system===1?window.vexedSolFlight.shipPosition(game):game;
+ cargoTargetId=null;collectibleTargetId=null;
  const drone=targeting.droneHitTest(game,{ship:player,cx:view.w/2,cy:view.h/2,zoom:1,x,y});
  if(drone){droneTargetId=drone.id;window.nativeAsteroidCombat.deselect();window.nativeSolEconomy.select(null);window.nativeCivilianTraffic.select(null);heldFire.stop();canvas.focus({preventScroll:true});smartTargets.attention(currentTargetKey(),window.nativeSimulation.seconds(game));message('DOT repair drone targeted.');refresh();return;}
  droneTargetId=null;
@@ -987,11 +1090,11 @@ canvas.addEventListener('click',event=>{
  openEncounter();
 });
 canvas.tabIndex=-1;asteroidMineButton.onclick=()=>mineTarget();asteroidMineButton.addEventListener('keydown',event=>{if(event.code==='Space')event.stopPropagation()});document.querySelector('#save').onclick=()=>{if(!busy())save()};document.querySelector('#mapBtn').onclick=showMap;document.querySelector('#tradeBtn').onclick=()=>openHub('market');document.querySelector('#inventoryBtn').onclick=openInventory;document.querySelector('#mineBtn').onclick=scan;document.querySelector('#repairBtn').onclick=repair;document.querySelector('#distressBtn').onclick=requestDistressCall;
- addEventListener('keydown',e=>{if(window.nativeShipyardServices?.busy){if(e.code==='KeyE'&&!e.repeat&&window.nativeShipyardServices.docked&&!window.nativeShipyardServices.active)window.nativeShipyardServices.select();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();return;}if(window.nativeCollectablesView?.active)return;if(window.nativeShipInventory?.active){if((e.code==='KeyI'||e.key==='Escape')&&!e.repeat){e.preventDefault();window.nativeShipInventory.close()}return}if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(game?.localCruise||game?.arrivalApproach)&&modal.hidden&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active&&!busy()){e.preventDefault();cancelCruise();return;}if(e.code==='KeyI'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openInventory();return}if(travelling()){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();return}if(window.nativeSystemHub?.active||window.nativePlanetEncounter?.active)return;if(window.nativeGalaxyMap?.isOpen){if((e.key==='Escape'||e.code==='KeyM')&&!e.repeat){e.preventDefault();window.nativeGalaxyMap.close()}return}if(e.code==='ControlLeft'||e.code==='ControlRight'){if(!e.repeat&&!e.altKey&&!e.metaKey&&targetInputAllowed()&&!window.nativeSimulation.blocked()&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();if(!mineTarget())message('Target an asteroid to mine. Use Shift to select a target.');}return;}if(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)&&!e.target?.isContentEditable){if(!e.repeat){e.preventDefault();triggerSporeJump(e.shiftKey);}return;}if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&modal.hidden&&game){e.preventDefault();if(!e.repeat)beginTargetPress(e.code);return}if(e.code==='Space'&&modal.hidden&&game){e.preventDefault();if(!e.repeat&&!heldFire.start(inputFrame)){const status=selectedFiringStatus();if(!status.ok)message(status.message);}return}if(e.key==='Escape'){close();return}if(modal.hidden&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(e.code==='KeyM'&&modal.hidden&&!e.repeat){e.preventDefault();showMap()}if(e.code==='KeyN'&&modal.hidden&&!e.repeat)openHub('navigation');if(e.code==='KeyT'&&modal.hidden&&!e.repeat)openHub('market');if(e.code==='KeyE'&&modal.hidden)dock()});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space'&&!controllerFire)heldFire.stop();if(e.code==='ShiftLeft'||e.code==='ShiftRight')endTargetPress(e.code)});addEventListener('keydown',e=>{if(modal.hidden&&game&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active&&!window.nativeShipInventory?.active&&!busy()){keys[e.code]=true;if(!e.repeat)pressed[e.code]=true;}});addEventListener('blur',()=>{clearFlightInput();cancelTargetPress()});addEventListener('resize',size);
-window.nativeCollectablesView?.attach({getState:()=>game,notice:message,openCollection(){window.nativeShipInventory.open({page:'collectables'});},transport(id){
+ addEventListener('keydown',e=>{if(window.nativeShipyardServices?.busy){if(e.code==='KeyE'&&!e.repeat&&window.nativeShipyardServices.docked&&!window.nativeShipyardServices.active)window.nativeShipyardServices.select();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();return;}if(window.nativeShipCommsView?.active)return;if(window.nativeCollectablesView?.active)return;if(window.nativeShipInventory?.active){if((e.code==='KeyI'||e.key==='Escape')&&!e.repeat){e.preventDefault();window.nativeShipInventory.close()}return}if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(game?.localCruise||game?.arrivalApproach)&&modal.hidden&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active&&!busy()){e.preventDefault();cancelCruise();return;}if(e.code==='KeyI'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openInventory();return}if(travelling()){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();return}if(window.nativeSystemHub?.active||window.nativePlanetEncounter?.active)return;if(window.nativeGalaxyMap?.isOpen){if((e.key==='Escape'||e.code==='KeyM')&&!e.repeat){e.preventDefault();window.nativeGalaxyMap.close()}return}if(e.code==='ControlLeft'||e.code==='ControlRight'){if(!e.repeat&&!e.altKey&&!e.metaKey&&targetInputAllowed()&&!window.nativeSimulation.blocked()&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();if(!teleportCollectibleTarget()&&!teleportCargoTarget()&&!hailSelectedShip()&&!mineTarget())message('Select with Shift, then Ctrl to hail a ship, beam an item aboard, or mine an asteroid.');}return;}if(e.code==='KeyB'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();if(!e.repeat)beginControlledSpore();return;}if(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)&&!e.target?.isContentEditable){if(!e.repeat){e.preventDefault();triggerSporeJump(e.shiftKey);}return;}if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&modal.hidden&&game){e.preventDefault();if(!e.repeat)beginTargetPress(e.code);return}if(e.code==='Space'&&modal.hidden&&game){e.preventDefault();if(!e.repeat&&!heldFire.start(inputFrame)){const status=selectedFiringStatus();if(!status.ok)message(status.message);}return}if(e.key==='Escape'){close();return}if(modal.hidden&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(e.code==='KeyM'&&modal.hidden&&!e.repeat){e.preventDefault();showMap()}if(e.code==='KeyN'&&modal.hidden&&!e.repeat)openHub('navigation');if(e.code==='KeyT'&&modal.hidden&&!e.repeat)openHub('market');if(e.code==='KeyE'&&modal.hidden)dock()});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyB')finishControlledSpore();if(e.code==='Space'&&!controllerFire)heldFire.stop();if(e.code==='ShiftLeft'||e.code==='ShiftRight')endTargetPress(e.code)});addEventListener('keydown',e=>{if(modal.hidden&&game&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active&&!window.nativeShipInventory?.active&&!busy()){keys[e.code]=true;if(!e.repeat)pressed[e.code]=true;}});addEventListener('blur',()=>{clearFlightInput();cancelTargetPress()});addEventListener('resize',size);
+window.nativeCollectablesView?.attach({getState:()=>game,target:()=>selectedCollectible()?.id||null,preview:()=>targeting.previewKey(),select:selectCollectible,notice:message,openCollection(){window.nativeShipInventory.open({page:'collectables'});},transport(id){
  if(!game||busy()||devGalaxyView||!modal.hidden||window.nativeGalaxyMap?.isOpen||window.nativeSystemHub?.active||window.nativePlanetEncounter?.active)return {ok:false,error:'Return to flight to transport this item.'};
  clearFlightInput();const result=window.nativeCollectables.collect(game,id,{save:()=>save(true)});
- if(result.ok){window.nativeGameSounds?.transport(game);refresh();message(`${result.item.name} transported aboard. Added to Collectables.`);}else message(result.error);
+ if(result.ok){collectibleTargetId=null;targeting.invalidate();window.nativeGameSounds?.transport(game);refresh();message(`${result.item.name} transported aboard. Added to Collectables.`);}else message(result.error);
  return result;
 }});
 window.nativeShipConstructionUI?.attach({getState:()=>game,save:()=>save(true),refresh(){updateVisuals();refresh();},clearInput:clearFlightInput});
@@ -1001,10 +1104,11 @@ window.nativeGameSounds?.attach(()=>game);
 window.nativeControllerHaptics.attach({getState:()=>game,allowed:()=>!!game&&controllerFocused&&!document.hidden&&modal.hidden&&!busy()&&!window.nativeSimulation.blocked()&&!window.nativeGalaxyMap?.isOpen&&!window.nativeSystemHub?.active&&!window.nativePlanetEncounter?.active,testAllowed:()=>controllerFocused&&!document.hidden});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)window.nativeControllerHaptics.stop();});
 addEventListener('pagehide',()=>window.nativeControllerHaptics.stop());
-window.nativePlayerDestruction.attach({saved:()=>window.nativeReincarnation.saved(game),prepare(){window.nativeShipConstructionUI?.close();clearFlightInput({flush:false,preserveHaptics:true});window.nativeCollectablesView?.close({restore:false});window.nativeShipInventory?.close();window.nativeShipyardServices?.close();window.nativeGalaxyMap?.close(false);window.nativeSystemHub?.close(false);window.nativePlanetEncounter?.close(false);modal.hidden=true;},restore(){const mode=game?.devMode?'dev':'normal',result=window.nativeReincarnation.prepare(window.nativeReincarnation.saved(game));if(!result.ok)return result;const written=window.nativeSaveStorage.write(result.state);if(!written.ok)return written;resume(mode,result.state);message(result.relocated?'Reincarnated outside hostile space. The earlier timeline is restored.':'Reincarnated. The earlier timeline is restored.');return {ok:!!game&&game.hull>0};},menu(){window.nativePlayerDestruction.reset();clearFlightInput({flush:false});simulationService.cancel();window.nativePlayerCombat.reset();window.nativeEnvironmentalImpacts?.reset();game=null;flightShip=null;spaceCamera=null;hostTime.reset();modal.hidden=true;menuArt.hidden=false;document.body.classList.remove('playing','paused');document.getElementById('save').disabled=true;devButton.hidden=true;window.vexedHud.hide();window.nativeShipVitals?.hide();window.nativeFlightStatus?.hide();menuSpace.prepare();document.querySelector('[data-menu="new"]').focus({preventScroll:true});message('Main menu');}});
-window.nativePause.attach({active:()=>!!game,clearInput(){clearFlightInput();cancelTargetPress()},prepare(){window.nativeShipConstructionUI?.close();window.nativeCollectablesView?.close({restore:false});window.nativeShipyardServices?.close();window.nativeGalaxyMap?.close(false);window.nativeSystemHub?.close(false);window.nativePlanetEncounter?.close(false);window.nativeShipInventory?.close();modal.hidden=true},save:()=>save(true)});
+window.nativePlayerDestruction.attach({saved:()=>window.nativeReincarnation.saved(game),prepare(){window.nativeShipCommsView?.close({restore:false});window.nativeShipConstructionUI?.close();clearFlightInput({flush:false,preserveHaptics:true});window.nativeCollectablesView?.close({restore:false});window.nativeShipInventory?.close();window.nativeShipyardServices?.close();window.nativeGalaxyMap?.close(false);window.nativeSystemHub?.close(false);window.nativePlanetEncounter?.close(false);modal.hidden=true;},restore(){const mode=game?.devMode?'dev':'normal',result=window.nativeReincarnation.prepare(window.nativeReincarnation.saved(game));if(!result.ok)return result;const written=window.nativeSaveStorage.write(result.state);if(!written.ok)return written;resume(mode,result.state);message(result.relocated?'Reincarnated outside hostile space. The earlier timeline is restored.':'Reincarnated. The earlier timeline is restored.');return {ok:!!game&&game.hull>0};},menu(){window.nativePlayerDestruction.reset();clearFlightInput({flush:false});simulationService.cancel();window.nativePlayerCombat.reset();window.nativeEnvironmentalImpacts?.reset();game=null;flightShip=null;spaceCamera=null;hostTime.reset();modal.hidden=true;menuArt.hidden=false;document.body.classList.remove('playing','paused');document.getElementById('save').disabled=true;devButton.hidden=true;window.vexedHud.hide();window.nativeShipVitals?.hide();window.nativeFlightStatus?.hide();menuSpace.prepare();document.querySelector('[data-menu="new"]').focus({preventScroll:true});message('Main menu');}});
+window.nativeOreDiscovery.attach({state:()=>game,allowed:()=>!!game&&game.hull>0&&!window.nativePlayerDestruction.pending&&!travelling()&&!window.nativeSimulation.blocked(),clearInput:clearFlightInput,save:()=>save(true)});
+window.nativePause.attach({active:()=>!!game,clearInput(){clearFlightInput();cancelTargetPress()},prepare(){window.nativeShipCommsView?.close({restore:false});window.nativeShipConstructionUI?.close();window.nativeCollectablesView?.close({restore:false});window.nativeShipyardServices?.close();window.nativeGalaxyMap?.close(false);window.nativeSystemHub?.close(false);window.nativePlanetEncounter?.close(false);window.nativeShipInventory?.close();modal.hidden=true},save:()=>save(true)});
 function finishFleetCommand(result){if(result.ok){updateVisuals();refresh();}return result;}
-window.nativeCargoContainersView.attach({getState:()=>game,notice:message,recover(id){
+window.nativeCargoContainersView.attach({getState:()=>game,target:()=>selectedCargoContainer()?.id||null,preview:()=>targeting.previewKey(),select:selectCargoContainer,notice:message,recover(id){
  if(!game||!flightInteractionAllowed()||busy())return {ok:false,error:'Return to flight to recover this container.'};
  clearFlightInput();const result=window.nativeCargoContainers.recover(game,id,{save:()=>save(true)});
  if(result.ok){window.nativeGameSounds?.transport(game);refresh();message(result.message);}return result;

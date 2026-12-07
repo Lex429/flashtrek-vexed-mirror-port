@@ -27,11 +27,14 @@ try:
         initial=page.evaluate('''()=>{
           const s=nativeNpcDev.getState(),at=nativeSimulation.seconds(s),api=nativePortDocking,c=api.center(1,3);
           window.__holdingSimulation=nativeSimulation;window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
+          // This deliberately dense legacy-formation fixture isolates docking.
+          // Production Sol admission/migration is covered by browser-sol-traffic.
+          window.nativeSolTraffic={...nativeSolTraffic,reconcile:()=>({moved:0}),permits:()=>true,permitsRescue:()=>true,resident:()=>false};
           const rows=s.civilianTraffic.ships.filter(h=>{
             const d=nativeShipDefinitions.forEntity(s,h);
-            return !h.playerOwned&&!h.journey&&!h.cargo&&!h.scriptedDemo&&!h.disputeId&&!h.retaliationId&&!h.factionAssignment&&!h.federationAssignment&&h.hull>0&&!['disabled','destroyed'].includes(h.phase)&&!d.capabilities.medical&&!nativeFactionDefence.isFaction(h)&&(!h.task||h.task.status!=='active'||h.task.phase==='idle')&&Math.max(d.dimensions.width,d.dimensions.height)<150&&!nativeShipRepairs.missionFor(s,nativeShipRepairs.ref('civilian',h));
+            return !h.playerOwned&&!h.journey&&!h.cargo&&!h.scriptedDemo&&!h.disputeId&&!h.retaliationId&&!h.factionAssignment&&!h.federationAssignment&&h.hull>0&&!['disabled','destroyed'].includes(h.phase)&&!d.capabilities.medical&&!nativeFactionDefence.isFaction(h)&&!['repair','repair-supply','medical'].includes(h.task?.kind)&&Math.max(d.dimensions.width,d.dimensions.height)<150&&!nativeShipRepairs.missionFor(s,nativeShipRepairs.ref('civilian',h));
           }).slice(0,12);
-          if(rows.length!==12)throw Error('Not enough existing free crews for the old-save fixture: '+rows.length);
+          if(rows.length!==12)throw Error('Not enough existing crews for the old-save fixture: '+rows.length);
           const positions=[],deadline=at+120;
           for(const [i,h]of rows.entries()){
             nativeNpcLives.interrupt(s,h,'Old Earth holding fixture');

@@ -1,5 +1,4 @@
 """Shared spatial cache and real host-frame catch-up regression in a browser."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -63,7 +62,7 @@ def main():
     threading.Thread(target=server.serve_forever,daemon=True).start();errors=[]
     try:
         with sync_playwright() as playwright:
-            channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=playwright.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+            channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=playwright.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
             page=browser.new_page(viewport={'width':1280,'height':850})
             page.on('pageerror',lambda error:errors.append(str(error)))
             page.add_init_script("{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>callback.name==='draw'?(window.__nativeFrame=callback,0):raf(callback);}")

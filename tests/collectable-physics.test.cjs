@@ -111,7 +111,7 @@ test('legacy Earth exhibits relocate only unowned items while retaining the exac
  for(const version of [1,2]){
   const {w,s,m}=await setup();s.shipSimulation.seconds=987.5;s.collectableMotion.version=version;
   const manifest=JSON.stringify(s.collectables),before=JSON.stringify(s);w.nativeCollectables.available(s);assert.equal(JSON.stringify(s),before);
-  m.initialize(s);assert.equal(s.collectableMotion.version,3);assert.equal(s.collectableMotion.layout,1);assert.equal(JSON.stringify(s.collectables),manifest);
+  m.initialize(s);assert.equal(s.collectableMotion.version,3);assert.equal(s.collectableMotion.layout,w.nativeCollectableSites.version);assert.equal(JSON.stringify(s.collectables),manifest);
   const p=s.collectableMotion.items['earth-roadster'],seed=w.nativeCollectables.spawn('earth-roadster');near(p.x,seed.x);near(p.y,seed.y);assert.ok(Math.hypot(p.x,p.y)>100000);
   assert.equal(w.nativeCollectables.available(s).length,1);const migrated=JSON.stringify(s);m.initialize(s);assert.equal(JSON.stringify(s),migrated);
  }

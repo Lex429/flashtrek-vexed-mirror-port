@@ -1,5 +1,4 @@
 """Actual cruise controls, manual detours, durable cancellation and body warp."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,7 +9,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[];failed=[];report={}
 try:
     with sync_playwright() as p:
-        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
+        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda error:errors.append(str(error)));page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.locator('[data-menu="dev"]').click(timeout=90000)
         page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()',timeout=120000)
@@ -67,6 +66,7 @@ try:
         page.locator('#mapBtn').click();select_body(choice['system'],choice['body'])
         assert page.locator('[data-action="cruise"]').is_hidden();assert page.locator('[data-action="warp"]').is_enabled()
         assert choice['name'] in page.locator('.map-destination-info h3').inner_text()
+        page.emulate_media(reduced_motion='reduce')
         # The quote must explain the real launch threshold as well as the debit.
         fuel_quote=page.evaluate('''choice=>{
           window.__fuelSimulation=nativeSimulation;window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();
@@ -84,10 +84,21 @@ try:
         }''',choice)
         assert fuel_quote['fuel']>0 and fuel_quote['fuelShortfall']>0,fuel_quote
         assert page.locator('.map-warp-fuel').is_visible()
-        assert page.locator('[data-warp-fuel="cost"]').inner_text()==f"{fuel_quote['fuel']} t"
-        assert page.locator('[data-warp-fuel="available"]').inner_text()==f"{fuel_quote['available']} t"
-        assert page.locator('[data-warp-fuel="balance"]').inner_text()==f"Need {fuel_quote['fuelShortfall']} t more"
+        assert page.locator('[data-warp-fuel="cost"]').inner_text()==f"{fuel_quote['fuel']} AM"
+        assert page.locator('[data-warp-fuel="available"]').inner_text()==str(fuel_quote['available'])
+        assert page.locator('[data-warp-fuel="required"]').inner_text()==str(fuel_quote['fuelRequired'])
+        assert page.locator('[data-warp-fuel="balance"]').inner_text()==f"Need {fuel_quote['fuelShortfall']} more"
         assert page.locator('[data-action="warp"]').is_disabled()
+        assert page.locator('.map-warp-fuel').get_attribute('role')=='meter'
+        assert page.locator('[data-action="warp"]').inner_text().replace('\n',' ').startswith('Warp')
+        def fuel_view():
+            page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+            return page.evaluate('''()=>{const m=nativeGalaxyMap.inspect();return {camera:m.camera,goal:m.goal,chart:document.querySelector('.map-chart').getBoundingClientRect().toJSON(),footer:document.querySelector('.map-destination').getBoundingClientRect().toJSON(),controls:document.querySelector('.map-actions').getBoundingClientRect().toJSON()};}''')
+        fixed_view=fuel_view()
+        page.locator('.map-warp-fuel').focus();page.wait_for_selector('#map-warp-fuel-detail:not([hidden])')
+        assert f"Minimum onboard to jump: {fuel_quote['fuelRequired']} AM" in page.locator('#map-warp-fuel-detail').inner_text()
+        assert fuel_view()==fixed_view,'Focusing the fuel explanation moved the chart'
+        page.locator('[data-action="navigate"]').focus();page.wait_for_selector('#map-warp-fuel-detail',state='hidden')
         denied=page.evaluate('''choice=>{const before=JSON.stringify(__s),r=nativeNavigation.call('course',choice);return {ok:r.ok,error:r.error,unchanged:before===JSON.stringify(__s)};}''',choice)
         assert not denied['ok'] and denied['unchanged'] and str(fuel_quote['fuelShortfall']) in denied['error'],denied
         for width,height in [(390,844),(700,420)]:
@@ -96,15 +107,26 @@ try:
             assert quote_box and quote_box['x']>=0 and quote_box['x']+quote_box['width']<=width and quote_box['y']+quote_box['height']<=height,quote_box
             assert button and button['x']>=0 and button['x']+button['width']<=width and button['y']+button['height']<=height,button
             assert page.evaluate('document.querySelector("#galaxy-map").scrollWidth<=innerWidth')
+            fixed_view=fuel_view()
+            page.evaluate('required=>{__s.antimatter=required;nativeGalaxyMap.refresh();}',fuel_quote['fuelRequired'])
+            assert page.locator('.map-travel-control').get_attribute('data-fuel-state')=='ready'
+            assert page.locator('[data-action="warp"]').is_enabled()
+            assert fuel_view()==fixed_view,'Refuelling resized or moved the map'
+            page.screenshot(path=str(OUT/f'warp-gauge-ready-{width}.png'))
+            page.evaluate('available=>{__s.antimatter=available;nativeGalaxyMap.refresh();}',fuel_quote['available'])
+            assert fuel_view()==fixed_view,'A shortfall resized or moved the map'
             page.screenshot(path=str(OUT/f'warp-fuel-shortfall-{width}.png'))
         page.set_viewport_size({'width':1280,'height':850})
         page.evaluate('required=>{__s.antimatter=required;nativeGalaxyMap.refresh();}',fuel_quote['fuelRequired'])
         assert page.locator('[data-action="warp"]').is_enabled()
-        assert page.locator('[data-warp-fuel="balance"]').inner_text()==f"After warp: {fuel_quote['fuelRequired']-fuel_quote['fuel']} t"
+        assert page.locator('[data-warp-fuel="balance"]').inner_text()=='Ready'
         assert page.locator('.map-warp-fuel').get_attribute('data-shortfall')=='false'
+        page.locator('.map-warp-fuel').focus();page.wait_for_selector('#map-warp-fuel-detail:not([hidden])')
+        assert f"{fuel_quote['fuelRequired']-fuel_quote['fuel']} AM will remain" in page.locator('#map-warp-fuel-detail').inner_text()
+        page.locator('[data-action="navigate"]').focus();page.wait_for_selector('#map-warp-fuel-detail',state='hidden')
         page.evaluate('()=>{__s.antimatter=__fuelBeforePreview;nativeGalaxyMap.refresh();}')
         quote_before_warp=page.evaluate('choice=>nativeNavigation.call("state",choice).selected',choice)
-        assert page.locator('[data-warp-fuel="available"]').inner_text()=='1,000 t'
+        assert page.locator('[data-warp-fuel="available"]').inner_text()=='1,000'
         page.screenshot(path=str(OUT/'warp-fuel-ready.png'))
         page.evaluate('()=>{window.nativeSimulation=__fuelSimulation;nativeSimulationHost.checkpoint();}')
         action('warp');page.wait_for_function('()=>vexedWarp.assetsReady||vexedWarp.phase==="error"',timeout=90000)
@@ -113,7 +135,7 @@ try:
         assert target['report']['destinationBodyId']==choice['body'] and target['body']==choice['body'],target
         assert target['distance']<1500 and target['body']!=target['home'],target
         assert target['report']['fuelUsed']==quote_before_warp['fuel'] and target['report']['fuelRemaining']==1000-quote_before_warp['fuel'],target['report']
-        report['fuelPreview']={'cost':quote_before_warp['fuel'],'have':1000,'minimum':fuel_quote['fuelRequired'],'missing':fuel_quote['fuelShortfall'],'refuelRefresh':True,'matchedActualDebit':True,'responsiveLayouts':2}
+        report['fuelPreview']={'cost':quote_before_warp['fuel'],'have':1000,'minimum':fuel_quote['fuelRequired'],'missing':fuel_quote['fuelShortfall'],'refuelRefresh':True,'matchedActualDebit':True,'responsiveLayouts':2,'fixedMapLayout':True,'compactGauge':True,'focusExplanation':True}
         page.screenshot(path=str(OUT/'selected-star-warp.png'));page.locator('.warp-continue').click();page.wait_for_function('()=>!vexedWarp.active||vexedWarp.phase==="error"',timeout=45000)
         assert page.evaluate('vexedWarp.phase')=='idle';page.wait_for_selector('#cruise-controls:not([hidden])');page.keyboard.press('c')
         assert page.evaluate('!__s.arrivalApproach')

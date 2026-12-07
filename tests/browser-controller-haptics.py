@@ -1,5 +1,4 @@
 """Real shared damage to browser actuator requests, including pause/settings gates."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -25,7 +24,6 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.add_init_script("""(()=>{
@@ -35,7 +33,7 @@ try:
             axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false}))};
           Object.defineProperty(navigator,'getGamepads',{value:()=>{__rumblePolls++;return __rumbleConnected?[__rumblePad]:[];}});
         })();""")
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.locator('[data-menu="dev"]').click()
         page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total', timeout=120000)

@@ -78,7 +78,7 @@
 #ship-inventory[data-fleet-inventory] .mars-tier-bars{display:flex;gap:4px;width:100%;height:6px}
 #ship-inventory[data-fleet-inventory] .mars-tier-bar{display:block;flex:1;min-width:0;height:100%;border:1px solid #6a85916b;border-radius:2px;background:#081821;box-shadow:inset 0 1px 2px #0005}
 #ship-inventory[data-fleet-inventory] .mars-tier-bar.installed{border-color:#b6f6d4;background:linear-gradient(90deg,#78d9b4,#cbffe1);box-shadow:0 0 7px #87edba70}
-#ship-inventory[data-fleet-inventory] .mars-shop-requirements{height:auto;min-height:min-content}
+#ship-inventory[data-fleet-inventory] .mars-shop-requirements{min-height:0}
 #ship-inventory[data-fleet-inventory] .mars-shop-costs td{height:25px;padding:4px 6px}
 #ship-inventory[data-fleet-inventory] .mars-shop-change{font-size:17px}
 #ship-inventory[data-fleet-inventory] .mars-shop-actions{grid-template-columns:minmax(0,1fr) auto}

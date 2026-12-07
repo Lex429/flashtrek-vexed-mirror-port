@@ -1,5 +1,4 @@
 """Exercise Prometheus artwork and MVAM through the actual game owners."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import importlib.util
@@ -19,7 +18,6 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
-    use_legacy_dev_fixture(browser)
     page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
     errors=[]
     def on_error(error):
@@ -85,7 +83,18 @@ with sync_playwright() as p:
     (OUT/'all-damage-stages.png').write_bytes(base64.b64decode(page.evaluate('__mvamPlate')))
     page.screenshot(path=str(OUT/'joined.png'))
     report['activate']=page.evaluate("""()=>{
-      const s=__mvamState,result=nativePrometheus.activate(s);if(!result.ok)throw Error(result.error);
+      const s=__mvamState,before=nativeShipDefinitions.describe(s),pursuer=s.civilianTraffic.ships.find(e=>!e.playerOwned&&e.hull>0);
+      if(!pursuer)throw Error('No existing pursuer fixture');
+      window.__mvamObserverOriginal={pursuer,fields:JSON.parse(JSON.stringify(pursuer)),combat:JSON.parse(JSON.stringify(s.weaponCombat||{}))};
+      nativeShipSystems.relocate(s,pursuer,'civilian',{x:before.x+250,y:before.y},{heading:Math.PI});
+      const weapon=VexedMirrorWeapons.find(w=>w.damage>0&&nativeCombatShots.weaponVisual(w).kind==='torpedo');nativeWeaponLoadout.refit(s,[weapon.id],{holder:pursuer});
+      window.__mvamObserver=nativeShipDefinitions.describe(s,pursuer,{category:'civilian'});
+      const fired=nativeCombatShots.fireFor({state:s,shooter:__mvamObserver,target:before});if(!fired.ok)throw Error(fired.error);
+      const result=nativePrometheus.activate(s);if(!result.ok)throw Error(result.error);
+      if(!fired.event.unguided||!fired.event.lockBroken||fired.event.cancelled)throw Error('Incoming guidance survived separation');
+      for(const target of [nativeShipDefinitions.describe(s),...s.prometheus.sections.map(e=>nativeShipDefinitions.describe(s,e,{category:'prometheus'}))]){
+        if(nativeCombatShots.firingStatus(s,__mvamObserver,target).reason!=='tracking')throw Error('Pursuer relocked a section');
+      }
       const sum=field=>s[field]+s.prometheus.sections.reduce((n,e)=>n+e[field],0);
       if(Math.abs(sum('hull')-__mvamInitial.hull)>1e-6||Math.abs(sum('shields')-__mvamInitial.shields)>1e-6)throw Error('Separation changed vitals');
       if(nativeShipDefinitions.describe(s).shipType!==3702)throw Error('Player did not become Beta');
@@ -93,7 +102,12 @@ with sync_playwright() as p:
       return nativePrometheus.snapshot(s);
     }""")
     page.evaluate('__mvamStep(.8)');page.screenshot(path=str(OUT/'separating.png'))
+    assert page.evaluate('nativeCombatShots.firingStatus(__mvamState,__mvamObserver,nativeShipDefinitions.describe(__mvamState)).reason')=='tracking'
     page.evaluate('__mvamStep(8)');page.screenshot(path=str(OUT/'deployed.png'))
+    assert page.evaluate('nativeCombatShots.canTrack(__mvamState,__mvamObserver,nativeShipDefinitions.describe(__mvamState))')
+    report['reacquisition']={'priorLockBroken':True,'allSectionsProtectedFromRelock':True,'reacquiresAfterSixSeconds':True}
+    # End the separate observer fixture before the existing docking/artwork tour.
+    page.evaluate('''()=>{const s=__mvamState,{pursuer,fields,combat}=__mvamObserverOriginal;for(const key of Object.keys(pursuer))if(!(key in fields))delete pursuer[key];Object.assign(pursuer,fields);s.weaponCombat=combat;nativeNpcLives.invalidateMembership(s);nativeShipSystems.invalidate(s);}''')
     report['deployed']=page.evaluate('()=>{const result=nativePrometheus.snapshot(__mvamState);window.__formationBefore=result.sections;return result;}')
     report['combat']=page.evaluate("""()=>{
       const s=__mvamState,enemy={id:'mvam-enemy',shipType:35,system:s.system,x:s.x,y:s.y-350,heading:Math.PI/2,hull:10000,shields:0,phase:'flight'};
@@ -121,7 +135,7 @@ with sync_playwright() as p:
       if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Save/reload changed the deployed group');
       return {restored:true,mode:after.mode,sections:after.sections.length};
     }""")
-    report['recall']=page.evaluate("""()=>{nativePrometheus.recall(__mvamState);__mvamStep(40);return nativePrometheus.snapshot(__mvamState)}""")
+    report['recall']=page.evaluate("""()=>{nativePrometheus.recall(__mvamState);let elapsed=0;while(__mvamState.prometheus.mode!=='joined'&&elapsed<60){__mvamStep(1);elapsed++;}return {...nativePrometheus.snapshot(__mvamState),settlingSeconds:elapsed};}""")
     if report['recall']['mode']!='joined':
       print(page.evaluate("""()=>{const s=__mvamState,lead={x:s.x,y:s.y,heading:s.angle,vx:s.vx,vy:s.vy,omega:s.motionAngularVelocity||0};return {mode:s.prometheus.mode,dockingAt:s.prometheus.dockingAt,sections:s.prometheus.sections.map(e=>({type:e.shipType,relative:nativeShipMotion.framePose(e,{from:lead,to:lead}),goal:e.approachTarget,phase:e.phase,hull:e.hull,heading:e.heading,omega:e.motionAngularVelocity,avoid:e.actuatedAvoidance}))};}"""),flush=True)
       raise AssertionError('Manual combat recall failed')

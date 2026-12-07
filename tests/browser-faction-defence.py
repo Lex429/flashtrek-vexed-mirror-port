@@ -2,7 +2,6 @@
 
 Controlled simulation steps test behavior; they do not qualify display FPS.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -14,8 +13,8 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850});page.set_default_timeout(60000)
-  page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));page=browser.new_page(viewport={'width':1280,'height':850});page.set_default_timeout(60000)
+  page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeWorldBootstrap.diagnostics().ready||nativeWorldBootstrap.diagnostics().error',timeout=120000)
   assert page.evaluate('nativeWorldBootstrap.diagnostics().ready')
   page.evaluate('()=>{window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();startNativeDevGame();}')
@@ -139,7 +138,7 @@ try:
    const insideOrders=s.factionDefence.orders.length,region=nativeManualFlight.currentRegion(s),row=nativeManualFlight.boundaries().find(row=>row.id===1),position=nativeManualFlight.position(s),angle=Math.atan2((position.y-row.y)/row.ry,(position.x-row.x)/row.rx),outside={x:row.x+Math.cos(angle)*(row.rx+2),y:row.y+Math.sin(angle)*(row.ry+2)};
    s.x+=outside.x-position.x;s.y+=outside.y-position.y;s.previousX=s.x;s.previousY=s.y;nativeShipSystems.refreshShip(s,s,'player');nativeManualFlight.initializeRegion(s);__policyTick(30);
    if(nativeManualFlight.currentRegion(s).system===1)throw Error('Exit fixture did not cross the physical boundary');
-   if(s.factionDefence.orders.some(order=>order.targetId==='player'))throw Error('Coordinated pursuit survived actual escape from the system');
+   if(s.factionDefence.orders.length)throw Error('Coordinated pursuit survived actual escape from the system');
    return {elapsedSeconds:nativeSimulation.seconds(s)-began-.5,insideSystem:region.system,offscreenSeconds:sleepingSamples*.5,longestOffscreenSeconds:longestSleep,continuedAfterReload:restored,insideOrders,endedAtBoundary:true,population:s.civilianTraffic.ships.length};
   }''')
   lethal=page.evaluate('''()=>{

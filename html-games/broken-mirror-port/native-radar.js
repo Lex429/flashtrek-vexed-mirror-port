@@ -48,19 +48,19 @@
   const centerX = 80, centerY = 57, unitsPerPixel = 25;
   let lastLabel = '';
   let hitMarkers = [];
-  let lastState = null;
   let clickTimer;
+  let mapSelection=null,paintedRocks=[];
 
   function pointedMarker(event) {
     const bounds = canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * 160 / bounds.width;
     const y = (event.clientY - bounds.top) * 120 / bounds.height;
-    return hitMarkers.map(marker => ({marker, distance:Math.hypot(marker.x-x, marker.y-y)})).filter(entry => entry.distance <= 5).sort((a,b) => a.distance-b.distance)[0]?.marker;
+    return hitMarkers.map(marker => ({marker, distance:Math.hypot(marker.x-x, marker.y-y)})).filter(entry => entry.distance <= (entry.marker.selected?7:5)).sort((a,b) => a.distance-b.distance||Number(b.marker.selected)-Number(a.marker.selected))[0]?.marker;
   }
   canvas.addEventListener('pointermove', event => {
     const marker = pointedMarker(event);
     canvas.style.cursor = marker ? 'pointer' : 'zoom-in';
-    canvas.title = marker ? `Click to ${['shipyard','heavy-shipyard'].includes(marker.kind) ? 'contact' : marker.kind === 'planet' ? 'select' : 'target'} ${marker.name}; double-click to open map [M]` : 'Double-click to open map [M]';
+    canvas.title = marker ? `Click to ${marker.remote||['planet','asteroid','system','collectible'].includes(marker.kind)?'select':['shipyard','heavy-shipyard'].includes(marker.kind)?'contact':'target'} ${marker.name}; double-click to open map [M]` : 'Double-click to open map [M]';
   });
   canvas.addEventListener('click', event => {
     clearTimeout(clickTimer);
@@ -69,13 +69,16 @@
     if (!marker) return;
     clickTimer = setTimeout(() => {
       if (canvas.hidden) return;
+      if(marker.reference){
+        const selected=window.nativeNavigation.call('map-select',marker.reference);if(!selected.ok)return;
+        if(marker.remote||['planet','asteroid','system','collectible'].includes(marker.kind))return;
+      }
       if (marker.kind === 'heavy-shipyard') {
         window.nativeShipConstructionUI?.open();
       } else if (marker.kind === 'shipyard') {
         window.nativeShipyardServices?.select();
       } else if (marker.kind === 'planet') {
-        window.nativeManualFlight?.clearTracking?.();
-        window.vexedSolFlight?.setTarget(marker.id,lastState.system);
+        return;
       } else {
         window.nativeAsteroidCombat?.deselect();
         window.nativeSolEconomy?.select(marker.kind === 'tug' ? marker.id : null);
@@ -98,10 +101,20 @@
     openMap();
   });
 
-  function radarPoint(x, y) {
+  function radarPoint(x, y,reachX=69,reachY=35) {
     const dx = x / unitsPerPixel, dy = y / unitsPerPixel;
-    const scale = Math.min(1, 69 / Math.max(.001, Math.abs(dx)), 35 / Math.max(.001, Math.abs(dy)));
+    const scale = Math.min(1, reachX / Math.max(.001, Math.abs(dx)), reachY / Math.max(.001, Math.abs(dy)));
     return {x:centerX + dx * scale, y:centerY + dy * scale, edge:scale < 1};
+  }
+  function chartMarker(dx,dy,icon,options={}){
+    const point=radarPoint(dx,dy,options.selected?64:69,options.selected?31:35),scale=icon==='asteroid'?.5:icon==='planet'||icon==='star'||icon==='system'?.5:.48;
+    ctx.save();ctx.translate(point.x,point.y);
+    if(options.selected&&point.edge)destinationArrow(dx,dy,false,true);
+    ctx.scale(scale,scale);window.nativeMapMarkers.paint(ctx,icon,options);
+    if(options.selected){const pixels=canvas.width/(160*Math.min(window.devicePixelRatio||1,2));window.nativeMapMarkers.ring(ctx,icon==='asteroid'?12:icon==='planet'||icon==='star'||icon==='system'?13:15,Math.max(1.3,1.15/(scale*pixels)));}
+    ctx.restore();
+    if(options.reference)hitMarkers.push({...options,...point,icon,selected:!!options.selected});
+    return point;
   }
 
   function marker(x, y, selected, id, name) {
@@ -155,16 +168,16 @@
     ctx.restore();
   }
 
-  function destinationArrow(dx, dy, combatTarget = false) {
+  function destinationArrow(dx, dy, combatTarget = false,sharedSelection=false) {
     if (Math.hypot(dx, dy) < 1) return;
     const scale = Math.min(64 / Math.abs(dx || .001), 31 / Math.abs(dy || .001));
     ctx.save();
-    ctx.translate(centerX + dx * scale, centerY + dy * scale);
+    if(!sharedSelection)ctx.translate(centerX + dx * scale, centerY + dy * scale);
     ctx.rotate(Math.atan2(dy, dx));
-    ctx.shadowColor = combatTarget ? '#ffce5e' : '#72e6f5';
+    ctx.shadowColor = sharedSelection?window.nativeMapMarkers.selectionColor:combatTarget ? '#ffce5e' : '#72e6f5';
     ctx.shadowBlur = 7;
-    ctx.fillStyle = combatTarget ? '#ffdc78' : '#9af0f8';
-    ctx.strokeStyle = combatTarget ? '#fff3c8' : '#e2ffff';
+    ctx.fillStyle = sharedSelection?window.nativeMapMarkers.selectionColor:combatTarget ? '#ffdc78' : '#9af0f8';
+    ctx.strokeStyle = sharedSelection?window.nativeMapMarkers.selectionColor:combatTarget ? '#fff3c8' : '#e2ffff';
     ctx.lineWidth = .8;
     ctx.beginPath();
     ctx.moveTo(7, 0);
@@ -244,8 +257,7 @@
   function paint(state, active) {
     canvas.hidden = !active || !state || state.landed;
     if (canvas.hidden) return;
-    lastState = state;
-    hitMarkers = [];
+    hitMarkers = [];mapSelection=null;paintedRocks=[];
     if(window.nativeView?.fit)window.nativeView.fit(canvas,ctx);
     else {
       const bounds=canvas.getBoundingClientRect(),density=Math.min(window.devicePixelRatio||1,2);
@@ -265,6 +277,7 @@
     const manual = stationGoal?.ok?stationGoal:!cruiseBody && window.nativeManualFlight?.guidance(state);
     const player = state.system === 1 ? window.vexedSolFlight.shipPosition(state) : state;
     const galaxyPosition = window.nativeManualFlight.position(state);
+    const shared=window.nativeMapSelection?.resolve(state);
     const coordinates = `X: ${coordinate(galaxyPosition.x)}  Y: ${coordinate(galaxyPosition.y)}`;
     const tugTarget = state.system === 1 ? window.nativeSolEconomy?.target(state) : null;
     const civilianTarget = window.nativeCivilianTraffic?.target(state);
@@ -272,6 +285,7 @@
     const targetKind = tugTarget ? 'tug' : 'civilian';
     const nearby = [];
     const addContact = (ship, kind, name) => {
+      if(window.nativeShipCloak?.canTrack(state,{id:'player',entity:state},{id:ship.id,entity:ship})===false)return;
       if (!Number.isFinite(ship.x) || !Number.isFinite(ship.y)) return;
       if (!(shipTarget && kind === targetKind && ship.id === shipTarget.id) && radarPoint(ship.x-player.x, ship.y-player.y).edge) return;
       // Radar needs only this small presentation record, never a copy of the
@@ -294,10 +308,12 @@
     if (window.vexedSolFlight) {
       const ship = player;
       for (const body of window.vexedSolFlight.forSystem(state)) {
-        if(body.render===false)continue;
+        if(body.render===false||body.occludedBy)continue;
         const x = body.x - 220 - ship.x, y = body.y + 75 - ship.y;
-        const selected = !manual && body.id === window.vexedSolFlight.targetId;
-        marker(x, y, selected, body.id, body.name);
+        const selected = !shared&&!manual && body.id === window.vexedSolFlight.targetId;
+        const same=shared?.reference.body===body.id&&window.nativeSystemCatalog?.sameSystem(shared.reference.system,state.system);
+        const icon=['station','starbase','outpost'].includes(body.kind)?'station':body.kind==='star'?'star':'planet';
+        if(!same)chartMarker(x,y,icon,{bodyId:body.id,kind:'planet',id:body.id,name:body.name,reference:{system:state.system,body:body.id},selected});
         if (selected) target = {name:body.name, dx:x, dy:y};
         contactCount++;
       }
@@ -317,35 +333,46 @@
         let at=distances.length;while(at>0&&distances[at-1]>distance)at--;
         if(at>=5)continue;distances.splice(at,0,distance);asteroids.splice(at,0,rock);if(asteroids.length>5){asteroids.pop();distances.pop();}
       }
-      ctx.save();ctx.fillStyle='#b5bdc4';ctx.strokeStyle='#638394';ctx.lineWidth=.6;
+      const scanned=new Set((state.asteroidSurvey?.contacts||[]).map(row=>row.id)),knownTypes=new Set([...(state.asteroidKnowledge?.knownTypes||[]),...(state.asteroidSurvey?.contacts||[]).filter(row=>row.chart).map(row=>row.ore)]);
       for(const rock of asteroids){
         const x=centerX+(rock.x-player.x)/unitsPerPixel,y=centerY+(rock.y-player.y)/unitsPerPixel;
         if(x<9||x>151||y<21||y>94)continue;
-        ctx.beginPath();ctx.moveTo(x,y-2);ctx.lineTo(x+2,y);ctx.lineTo(x,y+2);ctx.lineTo(x-2,y);ctx.closePath();ctx.fill();ctx.stroke();
+        paintedRocks.push(rock.slotId);if(shared?.reference.asteroid===rock.slotId)continue;
+        chartMarker(rock.x-player.x,rock.y-player.y,'asteroid',{id:rock.slotId,kind:'asteroid',name:'Asteroid',type:knownTypes.has(rock.oreType)?rock.oreType:'unknown',...(scanned.has(rock.slotId)?{reference:{system:state.system,asteroid:rock.slotId}}:{})});
       }
-      ctx.restore();
     if(manual){
       routeLine(manual.dx,manual.dy);
-      marker(manual.dx,manual.dy,true);
-      target={name:manual.name,dx:manual.dx,dy:manual.dy};
+      if(!shared){marker(manual.dx,manual.dy,true);target={name:manual.name,dx:manual.dx,dy:manual.dy};}
+    }
+    for(const row of window.nativeCollectibleNavigation?.snapshot(state).contacts||[]){
+      if(shared?.reference.collectible===row.id)continue;
+      const dx=row.x-galaxyPosition.x,dy=row.y-galaxyPosition.y;
+      // Unselected leads stay local; a chosen distant lead gets the shared edge pointer.
+      if(Math.abs(dx)>64*unitsPerPixel||Math.abs(dy)>31*unitsPerPixel)continue;
+      chartMarker(dx,dy,'collectible',{id:row.id,kind:'collectible',name:row.name,reference:{system:row.system,collectible:row.id}});
     }
     const yard=window.nativeMarsShipyard?.definitionFor(state),yardPosition=yard&&window.nativeMarsShipyard.position(state);
     if(yardPosition){
-      const point=radarPoint(yardPosition.x-player.x,yardPosition.y-player.y);
-      ctx.strokeStyle='#f5cd7c';ctx.lineWidth=1;ctx.strokeRect(point.x-3,point.y-3,6,6);
-      ctx.fillStyle='#f5cd7c';ctx.fillRect(point.x-1,point.y-1,2,2);
-      hitMarkers.push({kind:'shipyard',id:yard.id,name:yard.name,x:point.x,y:point.y});
+      if(shared?.reference.station!=='yard:'+yard.id)chartMarker(yardPosition.x-player.x,yardPosition.y-player.y,'shipyard',{kind:'shipyard',id:yard.id,name:yard.name,reference:{system:state.system,station:'yard:'+yard.id}});
     }
     const heavy=window.nativeShipConstruction?.position(state);
-    if(heavy){const point=radarPoint(heavy.x-player.x,heavy.y-player.y);ctx.strokeStyle='#ffdc8e';ctx.lineWidth=1.5;ctx.strokeRect(point.x-4,point.y-4,8,8);hitMarkers.push({kind:'heavy-shipyard',id:'earth-heavy-shipyard',name:'Earth Heavy Shipyard',x:point.x,y:point.y});}
+    if(heavy&&shared?.reference.station!=='earth-heavy-shipyard')chartMarker(heavy.x-player.x,heavy.y-player.y,'construction',{kind:'heavy-shipyard',id:'earth-heavy-shipyard',name:'Earth Heavy Shipyard',reference:{system:state.system,station:'earth-heavy-shipyard'}});
     const selectedShip = nearby.find(ship => shipTarget && ship.kind === targetKind && ship.id === shipTarget.id);
     for (const ship of nearby) if (ship !== selectedShip) shipMarker(ship, player, false);
     if (selectedShip) {
       shipMarker(selectedShip, player, true);
       target = {name:selectedShip.name, dx:selectedShip.x-player.x, dy:selectedShip.y-player.y, combat:true};
     }
+    factionEmblem(faction);
+    if(shared){
+      const dx=shared.x-galaxyPosition.x,dy=shared.y-galaxyPosition.y,reference=shared.reference;
+      const kind=shared.kind==='station'?shared.icon==='construction'?'heavy-shipyard':'shipyard':shared.kind==='body'?'planet':shared.kind;
+      const point=chartMarker(dx,dy,shared.icon,{...shared,id:reference.collectible??reference.asteroid??reference.station??reference.body??reference.system,kind,reference,selected:true,remote:!window.nativeSystemCatalog.sameSystem(reference.system,state.system)});
+      mapSelection={reference:{...reference},name:shared.name,icon:shared.icon,color:window.nativeMapMarkers.color(shared.icon,shared),ringColor:window.nativeMapMarkers.selectionColor,x:point.x,y:point.y,edge:point.edge};
+      if(!target?.combat)target={name:shared.name,dx,dy,map:true};
+    }
     if (target) {
-      destinationArrow(target.dx, target.dy, target.combat);
+      if(!target.map)destinationArrow(target.dx, target.dy, target.combat);
       const distance = Math.round(Math.hypot(target.dx, target.dy));
       ctx.font = '600 9px system-ui';
       ctx.fillStyle = target.combat ? '#ffdc78' : '#dbf6f9';
@@ -356,12 +383,11 @@
       ctx.textAlign = 'left';
     }
     playerMarker(state.angle);
-    factionEmblem(faction);
-    const label = `${factionNames[faction]} local radar. Galactic coordinates ${coordinates}. Your ship is at the center, heading ${Math.round((Number(state.angle) || 0) * 180 / Math.PI)} degrees. ${contactCount} planet markers. ${nearby.length} ship contacts: green civilians, blue faction vessels and red hostile faction vessels; your targeted ship has a gold box and direction pointer. ${yardPosition?`Gold service square: ${yard.name}, ${Math.round(Math.hypot(yardPosition.x-player.x,yardPosition.y-player.y)).toLocaleString()} units away. Click to contact the shipyard. `:''}${target?.combat ? 'Targeted ship' : 'Destination'}: ${target?.name || 'None'}, ${Math.round(Math.hypot(target?.dx || 0, target?.dy || 0)).toLocaleString()} units away. Click a ship to target it or a planet dot to select it; double-click the radar to open map, same as M.`;
+    const label = `${factionNames[faction]} local radar. Galactic coordinates ${coordinates}. Your ship is at the center, heading ${Math.round((Number(state.angle) || 0) * 180 / Math.PI)} degrees. ${contactCount} planet markers. ${nearby.length} ship contacts: green civilians, blue faction vessels and red hostile faction vessels; your targeted ship has a gold box and direction pointer. ${yardPosition?`Shipyard symbol: ${yard.name}, ${Math.round(Math.hypot(yardPosition.x-player.x,yardPosition.y-player.y)).toLocaleString()} units away. Click to contact the shipyard. `:''}${mapSelection?`Shared map selection: ${mapSelection.name}${mapSelection.edge?', at the radar edge':''}. `:''}${target?.combat ? 'Targeted ship' : 'Destination'}: ${target?.name || 'None'}, ${Math.round(Math.hypot(target?.dx || 0, target?.dy || 0)).toLocaleString()} units away. Click a ship to target it or a charted object to select it on both maps; double-click the radar to open map, same as M.`;
     if (label !== lastLabel) {
       canvas.setAttribute('aria-label', label);
       lastLabel = label;
     }
   }
-  window.nativeRadar = {paint,snapshot:()=>({...counters,backdropBytes:backdrop.width*backdrop.height*4})};
+  window.nativeRadar = {paint,snapshot:()=>({...counters,backdropBytes:backdrop.width*backdrop.height*4,asteroids:[...paintedRocks],selection:mapSelection?{...mapSelection,reference:{...mapSelection.reference}}:null,markers:hitMarkers.filter(marker=>marker.reference).map(({x,y,kind,id,name,reference,selected})=>({x,y,kind,id,name,reference:{...reference},selected}))})};
 })();

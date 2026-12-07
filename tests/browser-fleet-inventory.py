@@ -105,7 +105,7 @@ with shop('fleet-inventory') as (page,report,out):
  }''',subject)
  page.locator(f'#ship-inventory [data-fleet-select="{subject}"]').click();page.locator('#ship-inventory [data-fleet-stage="orders"]').click();page.locator('#ship-inventory [data-fleet-mission="follow"]').click();page.locator('#ship-inventory [data-fleet-assign]').click()
  start=page.evaluate('''id=>{const s=__gearState,h=nativeFleetOutfitting.find(s,id);return {ship:{x:h.x,y:h.y},player:nativeManualFlight.position(s)};}''',subject)
- page.locator('#ship-inventory .inventory-close').click();page.locator('#space').focus()
+ assert page.locator('#ship-inventory').is_hidden();page.locator('#space').focus()
  page.keyboard.down('ArrowUp');page.wait_for_timeout(4000);page.keyboard.up('ArrowUp');page.wait_for_timeout(2000)
  flight=page.evaluate('''([id,before])=>{const s=__gearState,h=nativeFleetOutfitting.find(s,id),p=nativeManualFlight.position(s);return {shipMoved:Math.hypot(h.x-before.ship.x,h.y-before.ship.y),flagshipMoved:Math.hypot(p.x-before.player.x,p.y-before.player.y),order:h.fleetOrder.mode,phase:h.task?.phase};}''',[subject,start])
  assert flight['shipMoved']>20 and flight['flagshipMoved']>20 and flight['order']=='follow',flight

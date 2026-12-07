@@ -1,5 +1,4 @@
 """Exercise the live map through real pointer, wheel and keyboard input."""
-from browser_fixture_support import use_legacy_dev_fixture
 from pathlib import Path
 import functools
 import http.server
@@ -29,7 +28,6 @@ with sync_playwright() as playwright:
         **({'channel':os.environ.get('BROWSER_CHANNEL','msedge')} if os.environ.get('BROWSER_CHANNEL','msedge') else {}),
         headless=True,
     )
-    use_legacy_dev_fixture(browser)
     page = browser.new_page(viewport={'width': 1440, 'height': 900})
     page.set_default_timeout(10000)
     errors = []

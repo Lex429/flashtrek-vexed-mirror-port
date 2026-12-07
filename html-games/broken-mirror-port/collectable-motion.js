@@ -5,7 +5,7 @@
   const runtime=new WeakMap(),clock=s=>Math.max(0,Number(s.shipSimulation?.seconds)||0);
   const eligible=s=>s&&!!window.nativeManualFlight.anchor(s.system);
   const valid=p=>p&&['x','y','heading','vx','vy','angularVelocity','at'].every(k=>Number.isFinite(p[k]));
-  const owner=s=>s.collectableMotion?.version===3&&s.collectableMotion.layout===window.nativeCollectableSites.version?s.collectableMotion:null;
+  const owner=s=>s.collectableMotion?.version===3&&Number.isInteger(s.collectableMotion.layout)&&s.collectableMotion.layout>=1&&s.collectableMotion.layout<=window.nativeCollectableSites.version?s.collectableMotion:null;
   const motion=()=>window.nativeShipMotion;
   const settling=Object.freeze({driftRate:.8,spinRate:1,speedFloor:.04,spinFloor:.001});
   // Saved contacts retain finite settling; new sites keep their gentle drift.
@@ -25,23 +25,26 @@
       {maxSpeed:Infinity,damping:0,turnRate:Math.abs(pose.angularVelocity)},dt);
   }
   function sample(state,item,seed){
-    const saved=owner(state)?.items?.[item.id],at=clock(state);
+    const root=owner(state),saved=root&&root.layout>=(item.site.revision||1)?root.items?.[item.id]:null,at=clock(state);
     const pose=valid(saved)?{...saved}:{...seed,vx:item.physics.vx,vy:item.physics.vy,angularVelocity:item.physics.spin,at};
     integrate(pose,Math.max(0,at-pose.at),item);
     return {...pose,roll:pose.heading+Math.PI/2};
   }
   function initialize(state){
     if(!eligible(state))return null;
+    const previous=owner(state),layout=previous?.layout||0;
     const available=window.nativeCollectables.available(state);
     // Versions 1/2 were the Earth-only Dev exhibit. Only unowned pickups are
     // relocated; the saved ownership manifest and original IDs stay intact.
-    if(!owner(state))state.collectableMotion={version:3,layout:window.nativeCollectableSites.version,items:{}};
+    if(!previous)state.collectableMotion={version:3,layout:window.nativeCollectableSites.version,items:{}};
     const records=state.collectableMotion.items||={};
-    for(const item of available)if(!valid(records[item.id]))records[item.id]={x:item.gx,y:item.gy,heading:item.heading,
+    // Relocate only revised sites. Keep other pushed/coasting relics and all ownership intact.
+    for(const item of available)if(!valid(records[item.id])||layout<(item.site.revision||1))records[item.id]={x:item.gx,y:item.gy,heading:item.heading,
       vx:item.physics.vx,vy:item.physics.vy,angularVelocity:item.physics.spin,settling:false,at:clock(state)};
     for(const item of available)records[item.id].settling??=wasBumped(records[item.id],item);
     const remaining=new Set(available.map(i=>i.id));
     for(const id of Object.keys(records))if(!remaining.has(id))delete records[id];
+    state.collectableMotion.layout=window.nativeCollectableSites.version;
     return state.collectableMotion;
   }
   function data(state){let rt=runtime.get(state);if(!rt){rt={at:-1,contacts:new Map(),history:[]};runtime.set(state,rt);}return rt;}
@@ -122,7 +125,7 @@
     const rt=data(state);for(const [key,at] of rt.contacts)if(clock(state)-at>1)rt.contacts.delete(key);
   }
   function presentation(state,item){
-    const entity=owner(state)?.items?.[item.id];if(!entity)return item;
+    const root=owner(state),entity=root&&root.layout>=(item.site.revision||1)?root.items?.[item.id]:null;if(!entity)return item;
     const pose=window.nativeSimulationFrame?.renderPose(state,{...item,entity})||item;
     return {...item,x:pose.x,y:pose.y,roll:pose.heading+Math.PI/2};
   }

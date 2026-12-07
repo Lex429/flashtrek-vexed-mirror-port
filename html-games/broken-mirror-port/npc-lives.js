@@ -603,7 +603,7 @@
     else if(shipment)actor.localContracts=actor.localContracts.filter(job=>job!==shipment);
     else if(player){actor.solFreightHold||={};actor.solFreightHold[good]=held+(buy?tons:-tons);}
     else if(repairSupplies){actor.repairDeuranium=finite(actor.repairDeuranium)+tons;actor.repairSupplySpent=finite(actor.repairSupplySpent)+payment;}
-    else if(buy)actor.cargo={...cargo,good,tons,owner:actor.id,purchasedFor:payment};
+    else if(buy)actor.cargo={...cargo,good,tons,owner:actor.id,purchasedFor:payment,purchasedBy:actor.id};
     else if(held===tons)actor.cargo=null;else actor.cargo.tons-=tons;
     return {ok:true,payment,tons};
   }
@@ -784,7 +784,7 @@
     const source=market(state,fromSystem,fromPort),destination=market(state,toSystem,toPort),unitBuyPrice=buyPrice(source,good),unitSellPrice=sellPrice(destination,good),tons=Math.floor(Math.min(finite(options.tons,8),capacity(ship),available(source,good),demand(destination,good),Math.floor(ship.credits/unitBuyPrice),Math.floor(availableFunds(destination)/unitSellPrice)));
     if(tons<=0)return {ok:false,error:'No affordable unreserved stock, purchasing funds or unmet demand.'};
     if(ship.task?.status==='active')release(state,ship);
-    const job=task(state,ship,ship.role==='trading'?'trade':'freight',options.reason||`${toSystem===1?window.nativeSolEconomy.names[toPort]:system(toSystem)?.name||toSystem} needs ${window.nativeSolEconomy.goods[good]}; available stock and payment verified`,{system:fromSystem,port:fromPort},{system:toSystem,port:toPort},{good,tons,credits:tons*buyPrice(source,good)},at);
+    const job=task(state,ship,ship.playerOwned&&ship.fleetOrder?.mode==='cargo'?'fleet-cargo':ship.role==='trading'?'trade':'freight',options.reason||`${toSystem===1?window.nativeSolEconomy.names[toPort]:system(toSystem)?.name||toSystem} needs ${window.nativeSolEconomy.goods[good]}; available stock and payment verified`,{system:fromSystem,port:fromPort},{system:toSystem,port:toPort},{good,tons,credits:tons*buyPrice(source,good)},at);
     source.reserved[good]=finite(source.reserved[good])+tons;
     const payment=tons*unitSellPrice;destination.incoming[good]+=tons;destination.fundsReserved+=payment;
     job.agreement={version:1,unitBuyPrice,unitSellPrice,payment,acceptedAt:at};
@@ -792,30 +792,34 @@
     approachDock(state,ship,fromPort,at,'loading');
     return {ok:true,shipId:ship.id,taskId:job.id,tons,good,origin:job.origin,destination:job.destination};
   }
-  function chooseDelivery(state,ship,at){
+  function chooseDelivery(state,ship,at,{autonomous=false}={}){
     if(!inhabited(state,ship.system))return {ok:false};
     const life=initialize(state),from=ship.system,port=portFor(state,from,ship.port);
     const allowed=new Set(life.config.connectedSystems),routes=minerals()?minerals().neighbors(from,6).filter(id=>allowed.has(id)):life.config.connectedSystems;
-    const focus=runtime.get(state)?.activityFocus,course=focus&&at<=focus.until?focus.route:null;
+    const focus=autonomous?null:runtime.get(state)?.activityFocus,course=focus&&at<=focus.until?focus.route:null;
     const preferred=course?(from===course.from?course.to:from===course.to?course.from:null):null;
     const distant=[];
     if(window.nativeTravelCorridors?.enabled(state)&&ship.id%5===0){const markets=life.config.connectedSystems.filter(id=>id!==from&&inhabited(state,id)),start=(Math.floor(ship.id/5)+finite(ship.legs)*7)%Math.max(1,markets.length);for(let i=0;i<4&&i<markets.length;i++)distant.push(markets[(start+i*11)%markets.length]);}
     const activity=focus&&at<=focus.until&&at>=(ship.nextActivityAt||0)&&activityRoom(state,'trade');
-    const source=market(state,from,port),connected=[...new Set([from,...routes,...distant,...(preferred?[preferred]:[]),...(activity?focus.homes:[]),ship.operatingBase??ship.homeBase.system])],corridors=window.nativeTravelCorridors,offers=new Map();let best=null,localOffer=null;
-    for(const to of connected){if(!system(to)||!inhabited(state,to))continue;
-      for(const toPort of portsIn(state,to,ship)){
-        if(to===from&&toPort===port)continue;
-        const destination=market(state,to,toPort),a=docking().center(from,port),b=docking().center(to,toPort);
-        const distance=Math.hypot(anchor(to).x+b.x-anchor(from).x-a.x,anchor(to).y+b.y-anchor(from).y-a.y);
-        const crossing=activity?activityTradeScore(state,ship,from,to,port,toPort,at):null;
-        for(let good=0;good<costs.length;good++){
-          const tons=Math.floor(Math.min(16,capacity(ship),available(source,good),demand(destination,good),ship.credits/buyPrice(source,good),availableFunds(destination)/sellPrice(destination,good)));
-          if(tons<=0)continue;
-          const baseDistance=minerals()?minerals().distance(to,ship.operatingBase??from)*1000:0;
-          const score=tons*(sellPrice(destination,good)-buyPrice(source,good)+2)/(1+distance/(minerals()?25000:100000))/(1+baseDistance/80000);
-          if(!best||score>best.score)best={to,toPort,good,tons,score};
-          if(crossing&&sellPrice(destination,good)>buyPrice(source,good)&&(!localOffer||crossing.score*score>localOffer.crossing.score*localOffer.score))localOffer={to,toPort,good,tons,score,crossing};
-          if(corridors?.enabled(state)&&to!==from&&(corridors.linked(from,to)||to===preferred||distant.includes(to))&&sellPrice(destination,good)>=buyPrice(source,good)&&(!offers.has(to)||score>offers.get(to).score))offers.set(to,{to,toPort,good,tons,score});
+    const connected=[...new Set([from,...routes,...distant,...(preferred?[preferred]:[]),...(activity?focus.homes:[]),ship.operatingBase??ship.homeBase.system])],corridors=window.nativeTravelCorridors,offers=new Map();let best=null,localOffer=null;
+    for(const sourcePort of autonomous?portsIn(state,from,ship):[port]){
+      const source=market(state,from,sourcePort);
+      for(const to of connected){if(!system(to)||!inhabited(state,to))continue;
+        for(const toPort of portsIn(state,to,ship)){
+          if(to===from&&toPort===sourcePort)continue;
+          const destination=market(state,to,toPort),a=docking().center(from,sourcePort),b=docking().center(to,toPort);
+          const distance=Math.hypot(anchor(to).x+b.x-anchor(from).x-a.x,anchor(to).y+b.y-anchor(from).y-a.y);
+          const crossing=activity?activityTradeScore(state,ship,from,to,port,toPort,at):null;
+          for(let good=0;good<costs.length;good++){
+            if(autonomous&&sellPrice(destination,good)<=buyPrice(source,good))continue;
+            const tons=Math.floor(Math.min(16,capacity(ship),available(source,good),demand(destination,good),ship.credits/buyPrice(source,good),availableFunds(destination)/sellPrice(destination,good)));
+            if(tons<=0)continue;
+            const baseDistance=minerals()?minerals().distance(to,ship.operatingBase??from)*1000:0;
+            const score=tons*(sellPrice(destination,good)-buyPrice(source,good)+2)/(1+distance/(minerals()?25000:100000))/(1+baseDistance/80000);
+            if(!best||score>best.score)best={fromPort:sourcePort,to,toPort,good,tons,score};
+            if(crossing&&sellPrice(destination,good)>buyPrice(source,good)&&(!localOffer||crossing.score*score>localOffer.crossing.score*localOffer.score))localOffer={fromPort:sourcePort,to,toPort,good,tons,score,crossing};
+            if(corridors?.enabled(state)&&to!==from&&(corridors.linked(from,to)||to===preferred||distant.includes(to))&&sellPrice(destination,good)>=buyPrice(source,good)&&(!offers.has(to)||score>offers.get(to).score))offers.set(to,{fromPort:sourcePort,to,toPort,good,tons,score});
+          }
         }
       }
     }
@@ -823,7 +827,7 @@
     // Existing funded work is never rerouted and an unfunded lane offers no job.
     if(offers.size&&(corridors?.enabled(state)?(ship.id+finite(ship.legs))%3!==0:(ship.id+finite(ship.legs))%3===1)){const choices=[...offers.values()].sort((a,b)=>a.to-b.to);best=offers.get(preferred)||choices[(Math.floor(ship.id/3)+finite(ship.legs))%choices.length];}
     if(localOffer)best=localOffer;
-    const chosenAt=localOffer?Math.max(at,now(state)):at,result=best?startDelivery(state,ship.id,{fromSystem:from,fromPort:port,toSystem:best.to,toPort:best.toPort,good:best.good,tons:best.tons,at:chosenAt}):{ok:false};
+    const chosenAt=localOffer?Math.max(at,now(state)):at,result=best?startDelivery(state,ship.id,{fromSystem:from,fromPort:best.fromPort,toSystem:best.to,toPort:best.toPort,good:best.good,tons:best.tons,at:chosenAt}):{ok:false};
     if(result.ok&&best===localOffer){rememberActivity(state,ship,'trade',localOffer.crossing,chosenAt);if(localOffer.crossing.departureAt>chosenAt)ship.task.requirements.departureAt=localOffer.crossing.departureAt;}return result;
   }
   function observeCourse(state,from,to){
@@ -1069,7 +1073,16 @@
     release(state,ship);
     job.deliveredAt=at;job.deliveredTons=cargo.tons;job.payment=payment;job.transactionId=`unload:${job.id}`;ship.deliveries=finite(ship.deliveries)+1;
     event(state,ship,'delivered',`Delivered ${cargo.tons} t ${window.nativeSolEconomy.goods[cargo.good]} and received ${payment} credits`,at,{transactionId:job.transactionId,stock:destination.stock[cargo.good]});
-    ship.cargo=null;if(ship.playerOwned)window.nativeFleetMissions?.paid(state,ship,payment);finish(state,ship,at);
+    const cargoCost=window.nativeFleetMissions?.cargoCost(ship,cargo)||0;
+    ship.cargo=null;
+    if(ship.playerOwned){
+      window.nativeFleetMissions?.paid(state,ship,payment,{cost:cargoCost});
+      if(job.kind==='mining'){
+        ship.fleetStats||={};ship.fleetStats.miningEarnings=finite(ship.fleetStats.miningEarnings)+payment;
+        window.nativeShipyardRefits?.upgradeMiner(state,ship);
+      }
+    }
+    finish(state,ship,at);
   }
   function recoverPayment(state,ship,at){
     const life=initialize(state),job=ship.task,cargo=ship.cargo;
@@ -1149,8 +1162,8 @@
     if(reason==='disabled'||reason==='destroyed'){ship.phase=reason;delete ship.journey;ship.nextActionAt=null;(reason==='destroyed'?window.nativeShipMotion.stop:window.nativeShipMotion.powerOff)(ship);updateTransit(runtime.get(state),ship);}
     else{ship.phase='docked';schedule(state,ship,at+initialize(state).config.idleSeconds);}
   }
-  function seizeCargo(state,ship,field,tons){
-    if(!ship||ship.phase!=='disabled'||!(ship.hull>0)||!['cargo','oreHold','repairDeuranium'].includes(field))return {ok:false,error:'Cargo is available only from a disabled ship.'};
+  function seizeCargo(state,ship,field,tons,{surrender=false}={}){
+    if(!ship||ship.phase!=='disabled'&&!surrender||!(ship.hull>0)||!['cargo','oreHold','repairDeuranium'].includes(field))return {ok:false,error:'Cargo is available only from a disabled ship.'};
     const cargo=field==='cargo'?ship.cargo:null,available=field==='cargo'?finite(cargo?.tons):finite(ship[field]),good=field==='cargo'?cargo?.good:field==='oreHold'?0:7;
     if(!Number.isFinite(tons)||tons<=0||tons>available||!Number.isInteger(good)||good<0||good>=costs.length)return {ok:false,error:'That cargo is no longer aboard.'};
     const life=initialize(state),job=ship.task,reservation=life.reservations[job?.id],reservationBefore=reservation?{...reservation}:null,markets=[];
@@ -1161,7 +1174,7 @@
       // The old buyer must not pay for goods now owned by the player. Keep the
       // casualty's repair mission running while releasing its freight agreement.
       release(state,ship);delete ship.combatInterruption;delete ship.combatReturn;
-      if(job?.status==='active'){job.status='failed';job.phase='interrupted';job.failedAt=now(state);job.failureReason='Cargo stolen';}
+      if(job?.status==='active'){job.status='failed';job.phase='interrupted';job.failedAt=now(state);job.failureReason=surrender?'Cargo surrendered after a threat':'Cargo stolen';}
       if(tons===available)ship.cargo=null;else cargo.tons-=tons;
     }else ship[field]=available-tons;
     ledger.seizedByPlayer||=costs.map(()=>0);ledger.seizedByPlayer[good]=finite(previous)+tons;
@@ -1252,12 +1265,7 @@
       }else schedule(state,ship,at+.01);
       return true;
     }
-    delete ship.combatInterruption;interrupt(state,ship,reason,at);
-    // Recovered crews outside inhabited space must retain a physical return
-    // journey immediately, including before the next access audit or save.
-    if(!inhabited(state,ship.system))returnToBase(state,ship,ship.operatingBase,at);
-    else schedule(state,ship,at+.01);
-    return true;
+    delete ship.combatInterruption;interrupt(state,ship,reason,at);schedule(state,ship,at+.01);return true;
   }
   function returnPaidRepair(state,ship,at){
     const recovery=ship.combatReturn,berth=docking().request(state,ship,ship.system,recovery.port);
@@ -1299,7 +1307,7 @@
     }
     end();
   }
-  function chooseMining(state,ship,at,{oreType,medicalSupply=false,activity=false,assignedSystem}={}){
+  function chooseMining(state,ship,at,{oreType,medicalSupply=false,activity=false,assignedSystem,autonomous=false}={}){
     if(activity)at=Math.max(at,now(state));
     const tool=window.nativeAsteroidCombat.miningProfile(state,ship);
     if(!tool||(!medicalSupply&&!ship.playerOwned&&!permits(ship,'mining'))||(!minerals()&&ship.system!==1)||(!ship.playerOwned&&access()?.blocked(ship.system))||capacity(ship)<1||stats(ship).capabilities.canMine===false)return false;
@@ -1307,12 +1315,22 @@
     const refineries=new Map(),noBuyers=[];
     const buyersFor=rock=>{
       if(rock.devSample||!permitted(state,ship,rock.system??ship.system)||!window.nativeAsteroidCombat.canMineWith(rock,tool))return noBuyers;
-      const buyerSystem=inhabited(state,rock.system??ship.system)?rock.system??ship.system:ship.operatingBase,good=oreGood(rock.oreType),key=buyerSystem+':'+rock.oreType;
-    if(!refineries.has(key))refineries.set(key,portsIn(state,buyerSystem,ship).map(id=>market(state,buyerSystem,id)).filter(m=>medicalSupply||demand(m,good)>=Math.min(4,capacity(ship))&&availableFunds(m)>=sellPrice(m,good,rock.oreType)*Math.min(4,capacity(ship))));
+      const region=rock.system??ship.system,buyerSystem=inhabited(state,region)?region:ship.operatingBase,good=oreGood(rock.oreType),key=region+':'+rock.oreType;
+      if(!refineries.has(key)){
+        const systems=autonomous?[...new Set([buyerSystem,ship.operatingBase,...(minerals()?.neighbors(region,world.systems.length)||[])])]:[buyerSystem];
+        let buyers=[];
+        for(const id of systems){
+          if(!system(id)||!inhabited(state,id)||!permitted(state,ship,id)||autonomous&&access()?.blocked(id))continue;
+          buyers=portsIn(state,id,ship).map(port=>market(state,id,port)).filter(m=>medicalSupply||demand(m,good)>=Math.min(4,capacity(ship))&&availableFunds(m)>=sellPrice(m,good,rock.oreType)*Math.min(4,capacity(ship)));
+          if(buyers.length)break;
+        }
+        refineries.set(key,buyers);
+      }
       return refineries.get(key);
     };
     let regions=[ship.system];
-    if(assignedSystem!=null)regions=[Number(assignedSystem)];
+    if(autonomous)regions=[ship.system,...(minerals()?.neighbors(ship.system,world.systems.length)||[])].filter(id=>permitted(state,ship,id)&&!access()?.blocked(id));
+    else if(assignedSystem!=null)regions=[Number(assignedSystem)];
     else if(access()&&minerals()){
       const remote=minerals().neighbors(ship.system,world.systems.length).filter(id=>!access().blocked(id)&&(medicalSupply||!inhabited(state,id)&&access().distance(ship.system,id)<=100)).slice(0,medicalSupply?world.systems.length:3);
       regions=medicalSupply?[ship.system,...remote]:(ship.id+finite(ship.miningTrips))%3===0?[...remote,ship.system]:[ship.system,...remote];
@@ -1347,13 +1365,14 @@
       if(rock)break;
     }
     if(!rock)return false;
-    const miningSystem=rock.system??ship.system,buyerSystem=inhabited(state,miningSystem)?miningSystem:ship.operatingBase;
+    const miningSystem=rock.system??ship.system;let buyerSystem=inhabited(state,miningSystem)?miningSystem:ship.operatingBase;
     let port=1;
     if(minerals()){
       const buyers=buyersFor(rock);
+      if(buyers.length)buyerSystem=buyers[0].system;
       const source=anchor(miningSystem),buyer=anchor(buyerSystem),distance=m=>{const p=docking().center(buyerSystem,m.port);return Math.hypot(buyer.x+p.x-source.x-rock.x,buyer.y+p.y-source.y-rock.y);};
       buyers.sort((a,b)=>distance(a)-distance(b));
-      if(!buyers.length)return false;port=buyers[0].port;
+      if(!buyers.length)return false;port=buyers[0].port;buyerSystem=buyers[0].system;
     }
     if(!opportunity)docking().release(state,ship);
     const job=task(state,ship,'mining',medicalSupply?'Mine deuranium and refine it into owned medical rescue supplies':`Reserved ${rock.oreLabel||'ore'} asteroid; deliver to an inhabited refinery`,{system:miningSystem,port:miningSystem===ship.system?ship.port:0},{system:buyerSystem,port},{rockId:rock.slotId,oreType:rock.oreType,miningSystem,...(rock.corridor?{corridorSite:rock.site}:{}),capacity:capacity(ship),...(medicalSupply?{medicalSupply:true}: {})},at);
@@ -1494,7 +1513,13 @@
       ship.lastJourney={...journey,progress:1,arrivedAt:at};delete ship.journey;delete ship.destinationSystem;
       ship.phase='holding';ship.legs=finite(ship.legs)+1;indexMove(runtime.get(state),ship,old);
     }
-    const destination=order.mode==='follow'?Number(state.system):Number(order.system);
+    if(order.mode==='cargo'&&!inhabited(state,ship.system)){
+      const home=[ship.operatingBase,...initialize(state).config.connectedSystems].find(id=>system(id)&&inhabited(state,id)&&permitted(state,ship,id));
+      if(home!=null){task(state,ship,'fleet-cargo','Travel to an inhabited market for cargo work',{system:ship.system,port:ship.port},{system:home,port:home===1?3:0},{returning:true},at);depart(state,ship,at);return;}
+      ship.fleetActivity='Waiting for an accessible cargo market';schedule(state,ship,at+15);return;
+    }
+    if(ship.cargo&&ship.cargo.purchasedBy==null&&window.nativeFleetMissions?.cargoCost(ship)>0)ship.cargo.purchasedBy=ship.id;
+    const destination=order.mode==='follow'?Number(state.system):['mine','cargo'].includes(order.mode)?ship.system:Number(order.system);
     const player=playerPosition(state),offset=160+(ship.id%5)*65,angle=(ship.id%8)*Math.PI/4;
     const goal=['protect','raid'].includes(order.mode)&&window.nativeFleetMissions?window.nativeFleetMissions.patrol(state,ship,docking().center(destination,destination===1?3:0)):order.mode==='follow'?{x:player.x+(order.followOffset?.x??Math.cos(angle)*offset),y:player.y+(order.followOffset?.y??Math.sin(angle)*offset)}:
       order.mode==='travel'?docking().center(destination,destination===1?3:0):{x:order.x,y:order.y};
@@ -1506,15 +1531,20 @@
       delete ship.localLeg;docking().release(state,ship);const journey=createJourney(state,ship,destination,at);
       ship.task.phase='fleet-transit';schedule(state,ship,journey.arrivalAt);return;
     }
-    if(ship.cargo?.tons>0&&['mine','raid'].includes(order.mode)){
+    if(ship.cargo?.tons>0&&['mine','raid','cargo'].includes(order.mode)){
       const cargo=ship.cargo,home=cargo.toSystem??ship.operatingBase??1,port=cargo.toPort??(home===1?3:0);
       cargo.toSystem=home;cargo.toPort=port;
       task(state,ship,'fleet-haul','Deliver recovered cargo to a funded refinery',{system:ship.system,port:ship.port},{system:home,port},{fleetCargo:true},at);
       if(home!==ship.system)depart(state,ship,at);else approachDock(state,ship,port,at,'unloading');return;
     }
     if(order.mode==='mine'){
-      if(chooseMining(state,ship,at,{assignedSystem:destination})){delete ship.fleetActivity;return;}
+      if(chooseMining(state,ship,at,{autonomous:true})){order.system=ship.task.requirements.miningSystem;delete ship.fleetActivity;return;}
       ship.phase='holding';ship.fleetActivity='Waiting for an unclaimed asteroid and a funded refinery';schedule(state,ship,at+15);return;
+    }
+    if(order.mode==='cargo'){
+      const result=chooseDelivery(state,ship,at,{autonomous:true});
+      if(result.ok){order.system=ship.task.destination.system;delete ship.fleetActivity;return;}
+      ship.phase='holding';ship.fleetActivity=ship.credits<1?'Waiting for cargo funds':'Waiting for a profitable funded cargo job';schedule(state,ship,at+15);return;
     }
     if(['protect','raid'].includes(order.mode)&&window.nativeFleetMissions){
       window.nativeFleetMissions.orders(state);
@@ -1565,7 +1595,7 @@
     if(ship.factionResponse&&!window.nativeFactionDefence?.engagement(state,ship)){resumeWork(state,ship,'System defence contact ended');return;}
     if(ship.navigationRequest){if(ship.navigationRequest.taskId===job?.id&&(job.status==='active'||ship.navigationRequest.phase==='parking'&&ship.dockingMove)){advanceNavigation(state,ship,at);return;}delete ship.navigationRequest;runtime.get(state)?.navigation?.delete(ship);}
     if(ship.factionResponse){const target=window.nativeFactionDefence?.engagement(state,ship);if(target)respondToThreat(state,ship,target,at);else resumeWork(state,ship,'System defence contact ended');return;}
-    if(ship.playerOwned&&!(job?.status==='active'&&['mining','fleet-haul'].includes(job.kind))){playerFleetAction(state,ship,at);return;}
+    if(ship.playerOwned&&!(job?.status==='active'&&['mining','fleet-haul','fleet-cargo','freight','trade'].includes(job.kind))){playerFleetAction(state,ship,at);return;}
     if(ship.travelResume){if(ship.localLeg&&!arriveLeg(state,ship,at))return;localTravelLeg(state,ship,at);return;}
     if(job?.phase==='mining-departure'){
       if(at<job.requirements.departureAt){schedule(state,ship,job.requirements.departureAt);return;}
@@ -1801,7 +1831,8 @@
     const ore=minerals()?.ores[type],amount=Number(tons);
     if(!ore||!Number.isSafeInteger(amount)||amount<1)return {ok:false,error:'Choose a valid mineral amount.'};
     const m=market(state,state.system,port),good=oreGood(type),unit=minerals().orePrice(state.system,type),payment=unit*amount;
-    return {ok:true,type,name:ore.name,good,tons:amount,unit,total:payment,held:minerals().held(state,type),funded:availableFunds(m)>=payment,room:m.stock[good]+m.incoming[good]+amount<=9999};
+    const held=minerals().held(state,type),maximum=Math.max(0,Math.floor(Math.min(held,availableFunds(m)/unit,9999-m.stock[good]-m.incoming[good])));
+    return {ok:true,type,name:ore.name,good,tons:amount,unit,total:payment,held,maximum,funded:availableFunds(m)>=payment,room:m.stock[good]+m.incoming[good]+amount<=9999};
   }
   function sellMineral(state,type,port,tons=1){
     const quote=mineralQuote(state,type,port,tons);if(!quote.ok)return quote;
@@ -1837,5 +1868,56 @@
     ship.localLeg=leg;schedule(state,ship,following?Math.min(due,ship.nextActionAt??Infinity,now(state)+.25):due);return true;
   }
   window.nativeNpcLives={buyPlayerFreightPermit,playerFreightQuote,loadPlayerFreight,deliverPlayerFreight,initialize,prepare,advance,interactive(state,enabled=true){initialize(state);runtime.get(state).interactive=!!enabled;},descriptors,find,members,mobile,controlled,mining,observeMotion,observeCourse,activity(state){const value=state?.civilianTraffic?.life?.activity;return value?{...value,current:value.current?{...value.current}:undefined,assigned:{...value.assigned},assignments:value.assignments.map(a=>({...a,point:{...a.point}})),timing:{...runtime.get(state)?.activityMetrics},course:runtime.get(state)?.activityFocus?{x:runtime.get(state).activityFocus.x,y:runtime.get(state).activityFocus.y,ux:runtime.get(state).activityFocus.ux,uy:runtime.get(state).activityFocus.uy,speed:runtime.get(state).activityFocus.speed,route:runtime.get(state).activityFocus.route?{...runtime.get(state).activityFocus.route}:null}:null}:null;},ready:state=>!!runtime.get(state)&&!runtime.get(state).initializing,revision:membershipRevision,invalidateMembership,transits,queryTransits,travelHeading,systems:state=>{initialize(state);return Array.from(runtime.get(state).bySystem.keys());},galaxyPosition,pose:localPose,detail,inspect,metrics,promoteJourney,resumeJourney,social,registerRole,configure,visit,startDelivery,startDemo,interrupt,reassignBase,transfer,retire,seizeCargo,suspendCombat,respondToThreat,resumeWork,escapeRoute,market,exchange,refreshLocation,availableFunds,demand,mineralQuote,sellMineral,refineDeuranium,upgradeMinerals,reroute,startRescue,
-    followFrame,scheduled:state=>{initialize(state);return runtime.get(state).heap.length;}};
+    takeCommsOffer,tradeWithPlayer,tradePrices:Object.freeze(costs.slice()),followFrame,scheduled:state=>{initialize(state);return runtime.get(state).heap.length;}};
+  function takeCommsOffer(state,ref,id,save){
+    const offer=window.nativeShipComms.offerStatus(state,ref,id);if(!offer.ok)return offer;
+    const holder=offer.target.entity,stages=[],owner=window.nativeShipEquipment,oldContacts=state.shipCommunications;
+    const layouts=[state,holder].map(h=>({h,layout:h.inventoryLayout===undefined?undefined:JSON.parse(JSON.stringify(h.inventoryLayout))}));
+    const refresh=()=>{window.nativeShipSystems?.refreshShip(state,state,'player');window.nativeShipSystems?.refreshShip(state,holder,ref.category);};
+    const rollback=()=>{for(const stage of stages.reverse())stage.undo();state.shipCommunications=oldContacts;for(const {h,layout}of layouts){if(layout===undefined)delete h.inventoryLayout;else h.inventoryLayout=layout;}refresh();};
+    try{
+      if(offer.quantity>0){
+        const row=offer.row;let stage;
+        if(row.surrenderField){
+          stage=ref.category==='tug'?window.nativeSolEconomy.surrenderCargo(state,holder,row.surrenderField,offer.quantity):seizeCargo(state,holder,row.surrenderField,offer.quantity,{surrender:true});
+          if(!stage.ok)throw Error(stage.error);
+          const [kind,key]=(row.destinationKey||row.key).split(':'),field=kind==='mineral'?'minerals':kind==='freight'?'solFreightHold':null,had=field?Object.hasOwn(state,field):true;
+          const destination=field?(state[field]||={}):state,before=destination[key],undo=stage.undo;
+          destination[key]=finite(before)+offer.quantity;
+          stage={ok:true,undo(){undo();const current=field?state[field]:state;if(before===undefined)delete current[key];else current[key]=before;if(field&&!had)delete state[field];}};
+        }else stage=window.nativeFleetTransfers.stage(state,holder,state,row.key,offer.quantity);
+        if(!stage.ok)throw Error(stage.error);stages.push(stage);
+      }
+      if(offer.credits>0){const stage=window.nativeFleetTransfers.stage(state,holder,state,'supply:latinum',offer.credits);if(!stage.ok)throw Error(stage.error);stages.push(stage);}
+      const contacts=JSON.parse(JSON.stringify(oldContacts)),contact=contacts.contacts[`${ref.category}:${ref.id}:${ref.generation||0}`];
+      const remainder=offer.offer.item?offer.offer.item.quantity-offer.quantity:0;
+      contact.extortionOffer=remainder>0?{...offer.offer,item:{...offer.offer.item,quantity:remainder},credits:0}:null;
+      contact.acceptedDemands=finite(contact.acceptedDemands)+1;contact.lastTakenAt=now(state);
+      const goods=offer.quantity>0?`${Number(offer.quantity.toFixed(3)).toLocaleString()}${offer.row.unit||''} ${offer.row.name}`:'',money=offer.credits>0?`${Number(offer.credits.toFixed(3)).toLocaleString()} latinum`:'';
+      const message=`Taken ${[goods,money].filter(Boolean).join(' and ')}. No payment made.${remainder>0?' The rest stays in their offer until you have cargo space.':''}`;
+      contacts.history.push({at:now(state),ship:`${ref.category}:${ref.id}:${ref.generation||0}`,name:holder.name,action:'take-offer',text:message});contacts.history=contacts.history.slice(-40);state.shipCommunications=contacts;
+      owner.inventoryLayout(state);owner.inventoryLayout(state,holder);refresh();
+      const written=(save||(()=>window.nativeSaveStorage.write(state)))();if(!written?.ok)throw Error(written?.error||'Unable to save the surrendered goods.');
+      return {ok:true,message,quantity:offer.quantity,credits:offer.credits,partial:remainder>0};
+    }catch(error){rollback();return {ok:false,error:error.message};}
+  }
+  // Voluntary peer trade settles against actual holders, never a fabricated
+  // port market. Quoting protects active cargo and unspent job commitments.
+  function tradeWithPlayer(state,ref,options,save){
+    const offer=window.nativeShipComms.quote(state,ref,options);if(!offer.ok)return offer;
+    const holder=offer.holder,oldMoney={player:state.latinum,npc:holder.credits};
+    const result=window.nativeFleetTransfers.stage(state,offer.from,offer.to,offer.row.key,offer.quantity);
+    if(!result.ok)return result;
+    const refresh=()=>{window.nativeShipSystems?.refreshShip(state,state,'player');window.nativeShipSystems?.refreshShip(state,holder,ref.category);};
+    try{
+      const payment=offer.direction==='buy'?offer.total:-offer.total;
+      state.latinum=finite(oldMoney.player)-payment;holder.credits=finite(oldMoney.npc)+payment;
+      refresh();const written=(save||(()=>window.nativeSaveStorage.write(state)))();
+      if(!written?.ok)throw Error(written?.error||'Unable to save this trade.');
+      return {ok:true,destinationKey:result.destinationKey,quantity:offer.quantity,total:offer.total,message:`${offer.direction==='buy'?'Bought':'Sold'} ${offer.quantity.toLocaleString()}${offer.row.unit||''} ${offer.row.name} for ${Number(offer.total.toFixed(3)).toLocaleString()} latinum.`};
+    }catch(error){
+      result.undo();if(oldMoney.player===undefined)delete state.latinum;else state.latinum=oldMoney.player;if(oldMoney.npc===undefined)delete holder.credits;else holder.credits=oldMoney.npc;refresh();
+      return {ok:false,error:error.message};
+    }
+  }
 })();

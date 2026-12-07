@@ -18,8 +18,7 @@ const danubeScale=w=>w.nativeShipScale.createScale(w.nativeShipScale.roster().fi
 
 test('the atlas reads every live Federation hull and actual current flight dimensions',()=>{
  const w=model(),rows=w.nativeShipScale.roster();
- assert.equal(rows.length,w.nativeFederationShips.ids.length);assert.equal(rows.length,46);
- assert.ok(rows.some(row=>row.id===450),'Crossfield is included in the live Federation roster');
+ assert.equal(rows.length,w.nativeFederationShips.ids.length);assert.equal(rows.length,45);
  assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
  for(const row of rows){
   assert.deepEqual(plain(row.dimensions),plain(w.nativeShipDefinitions.get(row.id).dimensions));
@@ -27,7 +26,7 @@ test('the atlas reads every live Federation hull and actual current flight dimen
  }
  assert.equal(rows.find(row=>row.id===439).dimensions.height,w.nativeShipScaleSettings.gameplayShips[439].dimensions.height);
  assert.equal(rows.find(row=>row.id===426).dimensions.height,w.nativeShipScaleSettings.gameplayShips[426].dimensions.height);
- assert.equal(w.VexedMirrorWorld.ships.length,83);
+ assert.equal(w.VexedMirrorWorld.ships.length,82);
 });
 
 test('one Danube-based conversion corrects the Enterprise, Voyager and Galaxy ratios',()=>{
@@ -95,7 +94,7 @@ test('new estimates and parent hull evidence never turn an uncertain conversion 
   const row=get(id);assert.equal(row.status,'unverified');assert.equal(row.reference,null);
   assert.equal(api.geometry(row,{width:1,height:1},{width:1,height:1},danubeScale(w)).corrected,null);
  }
- assert.equal(rows.filter(row=>!row.reference&&!row.parentReferences.length).length,10);
+ assert.equal(rows.filter(row=>!row.reference&&!row.parentReferences.length).length,9);
  assert.equal(rows.filter(row=>row.parentReferences.length).length,3);
  assert.equal(rows.filter(row=>row.status==='provisional').length,4);
  assert.ok(api.references.ambassador.supportingSources.length);

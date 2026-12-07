@@ -42,7 +42,9 @@ test('independent NPC groups have stable identities and cannot hit their own sec
  assert.equal(w.nativePrometheus.isSource(a.id),false);assert.equal(w.nativeFactionDefence.sourceId({source:'ai',sourceId:a.id}),ship.id);
  const shots=Object.values(ship.shipEquipment.instances).map(v=>v.readyAt),result=w.nativeCombatShots.fireFor({state:s,shooter:d(a),target:d(ship),holder:a});assert.equal(result.ok,false);assert.deepEqual(Object.values(ship.shipEquipment.instances).map(v=>v.readyAt),shots);
  assert.equal(w.nativeWeaponRules.sameOwner({id:a.id},{id:ship.id}),true,'Saved in-flight shots retain the owner without a live section');
- ship.playerOwned=true;for(const file of ['constitution-ships.js','federation-ships.js','sol-traffic.js','ship-construction.js'])vm.runInContext(fs.readFileSync(`${__dirname}/../html-games/broken-mirror-port/${file}`,'utf8'),f.context);
+ ship.playerOwned=true;
+ // Construction uses the same finished hull catalog as the live entry point.
+ for(const file of ['federation-ships.js','ship-construction.js'])vm.runInContext(fs.readFileSync(`${__dirname}/../html-games/broken-mirror-port/${file}`,'utf8'),f.context);
  assert.match(w.nativeShipConstruction.takeCommand(s,ship.id,()=>({ok:true})).error,/rejoin/);
 });
 test('NPC sections recall after combat, pause exactly, survive Continue and retain cargo and owned equipment',async()=>{

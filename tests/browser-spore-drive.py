@@ -43,10 +43,12 @@ def main():
    if not args.baseline:
     measure_jumps(page,restore,report)
     (OUT/'latest-measurement.json').write_text(json.dumps(report,indent=2),encoding='utf8')
-    if not args.visual_baseline:run_gameplay(page,restore,report)
+    if not args.visual_baseline:
+     measure_controlled_phase(page,restore,report)
+     run_gameplay(page,restore,report)
    report['errors']=errors;assert not errors,errors
    (OUT/('baseline.json' if args.baseline else 'visual-baseline.json' if args.visual_baseline else 'report.json')).write_text(json.dumps(report,indent=2),encoding='utf8')
-   print(json.dumps({k:v for k,v in report.items() if k not in ['frames','gameplay','liveJumpFrames']}|{'gameplayChecks':list(report.get('gameplay',{})),'liveJumpFrames':{k:v for k,v in report.get('liveJumpFrames',{}).items() if k!='raw'}}))
+   print(json.dumps({k:v for k,v in report.items() if k not in ['frames','gameplay','liveJumpFrames','heldPhaseFrames']}|{'gameplayChecks':list(report.get('gameplay',{})),'liveJumpFrames':{k:v for k,v in report.get('liveJumpFrames',{}).items() if k!='raw'},'heldPhaseFrames':{k:v for k,v in report.get('heldPhaseFrames',{}).items() if k!='raw'}}))
    browser.close()
  finally:server.shutdown()
 
@@ -54,16 +56,29 @@ def measure_jumps(page,restore,report):
  restore();page.locator('#space').focus();page.wait_for_timeout(1000)
  page.evaluate('''()=>{window.__jumpRaf={active:true,rows:[]};let previous=null;
   function frame(at){const s=__sporeState,last=s.sporeDrive?.last,age=last?nativeSimulation.seconds(s)-last.at:Infinity;
-   if(previous!==null)__jumpRaf.rows.push({ms:at-previous,jumping:age>=0&&age<.65,sequence:s.sporeDrive?.sequence||0});
+   if(previous!==null)__jumpRaf.rows.push({ms:at-previous,jumping:age>=0&&age<(nativeSporeJumpView.duration||.65),sequence:s.sporeDrive?.sequence||0});
    previous=at;if(__jumpRaf.active)requestAnimationFrame(frame);}requestAnimationFrame(frame);}''')
  for i in range(3):
   page.wait_for_function('()=>nativeSporeDrive.status(__sporeState).ok',timeout=20000)
   page.keyboard.press('v')
   page.wait_for_function(f'()=>__sporeState.sporeDrive?.sequence==={i+1}')
-  page.wait_for_function('()=>nativeSimulation.seconds(__sporeState)-__sporeState.sporeDrive.last.at>.75')
+  page.wait_for_function('()=>nativeSimulation.seconds(__sporeState)-__sporeState.sporeDrive.last.at>(nativeSporeJumpView.duration||.65)+.1')
  page.evaluate('__jumpRaf.active=false')
  frames=page.evaluate('__jumpRaf.rows');active=sorted(f['ms'] for f in frames if f['jumping'])
  report['liveJumpFrames']={'population':840,'jumps':3,'raw':frames,'medianMs':active[len(active)//2],'p95Ms':active[int(len(active)*.95)],'worstMs':max(active),'over25Ms':sum(v>25 for v in active)}
+
+def measure_controlled_phase(page,restore,report):
+ restore();page.locator('#space').focus();page.wait_for_timeout(1200)
+ prepared=page.evaluate('nativeSporeDissolve.snapshot()')
+ page.keyboard.down('b');page.wait_for_function('()=>nativeSporeDrive.active(__sporeState)')
+ rows=page.evaluate('''()=>new Promise(resolve=>{const rows=[];let before=null;
+  function tick(at){if(before!==null)rows.push(at-before);before=at;if(rows.length<240)requestAnimationFrame(tick);else resolve(rows);}requestAnimationFrame(tick);})''')
+ during=page.evaluate('({active:nativeSporeDrive.active(__sporeState),physical:!!nativeShipSystems.resolve(__sporeState,"player"),prepared:nativeSporeDissolve.snapshot(),clock:nativeSimulation.seconds(__sporeState)})')
+ assert during['active'] and not during['physical'],during
+ assert during['prepared']['uploads']==prepared['uploads'] and during['prepared']['readbacks']==prepared['readbacks'],during
+ page.keyboard.up('b');assert not page.evaluate('nativeSporeDrive.active(__sporeState)')
+ ordered=sorted(rows);report['heldPhaseFrames']={'population':len(page.evaluate('__sporeState.civilianTraffic.ships.map(s=>s.id)')),'samples':len(rows),'raw':rows,
+  'medianMs':ordered[len(rows)//2],'p95Ms':ordered[int(len(rows)*.95)],'worstMs':max(rows),'over25Ms':sum(v>25 for v in rows),'prewarmed':True,'simulationAdvanced':True}
 
 def run_gameplay(page,restore,report):
  # The baseline/after samples above use the complete live 840-crew simulation.
@@ -106,8 +121,9 @@ def run_gameplay(page,restore,report):
  tracking=page.evaluate('nativeCombatShots.firingStatus(__sporeState,nativeShipDefinitions.describe(__sporeState,__sporeEnemy,{category:"civilian"}),nativeShipDefinitions.describe(__sporeState)).reason')
  assert tracking=='tracking',tracking
  page.evaluate('__sporeTick(1)')
+ assert not page.evaluate('nativeSporeDrive.canTrack(__sporeState,{id:98741},nativeShipDefinitions.describe(__sporeState))')
+ page.evaluate('__sporeTick(5)')
  assert page.evaluate('nativeSporeDrive.canTrack(__sporeState,{id:98741},nativeShipDefinitions.describe(__sporeState))')
- page.evaluate('__sporeTick(2)')
  # Shift+V retains the selected ship instead of triggering Shift's target cycle.
  page.keyboard.press('Shift+v')
  escape=page.evaluate('({mode:__sporeState.sporeDrive.last.mode,sequence:__sporeState.sporeDrive.sequence,lock:nativeCivilianTraffic.target(__sporeState)?.id,drive:__sporeState.sporeDrive})')

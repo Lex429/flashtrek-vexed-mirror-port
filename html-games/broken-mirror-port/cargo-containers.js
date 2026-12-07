@@ -1,11 +1,12 @@
 /* Persistent player storage in space. Transactions own cargo; views only sample. */
 (() => {
   'use strict';
-  const range=350,qty=n=>Math.max(0,Number(n)||0),equipment=()=>window.nativeShipEquipment;
+  const range=350,selectionRange=1800,qty=n=>Math.max(0,Number(n)||0),equipment=()=>window.nativeShipEquipment;
   const art=Object.freeze({equipment:'assets/cargo-containers/equipment-container.png',cargo:'assets/cargo-containers/resource-container.png'});
   const clock=s=>window.nativeSimulation.seconds(s);
   const records=s=>s?.cargoContainers?.version===1&&Array.isArray(s.cargoContainers.items)?s.cargoContainers.items:[];
   const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:3});
+  const definition=Object.freeze({hull:3,shields:0,damageStages:[],capabilities:Object.freeze({disableRatio:0}),geometry:Object.freeze({hull:Object.freeze({width:.45,height:.45})})});
   function flightError(s){
     if(!s||!(s.hull>0)||s.phase==='destroyed'||s.landed||s.journey||s.localCruise||s.arrivalApproach||window.vexedWarp?.active)return 'Launch and return to local flight to use the cargo transporter.';
     if(!window.nativeManualFlight.position(s))return 'Cargo transport is unavailable at these coordinates.';
@@ -41,7 +42,14 @@
   function available(s){
     const origin=s&&window.nativeManualFlight.anchor(s.system);if(!origin)return [];
     return records(s).map(pod=>{const pose=sample(s,pod);return {id:pod.id,name:pod.name,key:pod.key,amount:pod.amount,equipment:!!pod.holder,art:pod.holder?art.equipment:art.cargo,
-      gx:pose.x,gy:pose.y,x:pose.x-origin.x,y:pose.y-origin.y,roll:pose.heading,system:pod.system};});
+      gx:pose.x,gy:pose.y,x:pose.x-origin.x,y:pose.y-origin.y,roll:pose.heading,system:pod.system,hull:pod.hull??definition.hull,maxHull:definition.hull};});
+  }
+  function target(s,id,system=s.system){
+    const key=String(id).replace(/^cargo-container:/,''),pod=records(s).find(p=>p.id===key),origin=window.nativeManualFlight.anchor(system);
+    if(!pod||!origin)return null;
+    const pose=sample(s,pod),dimensions={width:18,height:30},radii=window.nativeShipDefinitions.surfaceRadii(dimensions,false,definition);
+    return {state:s,id:'cargo-container:'+pod.id,containerId:pod.id,category:'cargo-container',system,x:pose.x-origin.x,y:pose.y-origin.y,heading:pose.heading-Math.PI/2,
+      vx:pose.vx,vy:pose.vy,previousX:pose.x-origin.x,previousY:pose.y-origin.y,dimensions,radii,hull:pod.hull??definition.hull,shields:0,definition,targetable:true};
   }
   function room(s,key){
     const capacity=window.nativeShipDefinitions.forEntity(s).cargo,free=Math.max(0,capacity-equipment().cargoUsed(s));
@@ -69,6 +77,7 @@
       undos.push(()=>{if(had)s.inventoryLayout=old;else delete s.inventoryLayout;});equipment().inventoryLayout(s);
       const written=(save||window.nativeSaveStorage?.write)?.(s);
       if(written?.ok!==true)throw Error(written?.error||'Unable to save the cargo transport.');
+      window.nativeShipSystems?.refreshDestructibles?.(s);
       return result;
     }catch(error){for(const undo of undos.reverse())undo();return {ok:false,error:error.message};}
   }
@@ -93,6 +102,7 @@
     },save);
   }
   function recover(s,id,{save}={}){
+    if(window.nativeShipDefinitions?.isPhased?.(s))return {ok:false,error:'Release B before recovering cargo.'};
     const current=status(s,id);if(!current.ok)return current;
     const pod=records(s).find(p=>p.id===id),amount=current.quantity;
     return transaction(s,(set,undos)=>{
@@ -109,5 +119,29 @@
       return {ok:true,item:pod,quantity:amount,remaining,message:`${fmt(amount)} ${pod.name} transported aboard.${remaining>0?' '+fmt(remaining)+' remains in the container.':''}`};
     },save);
   }
-  window.nativeCargoContainers=Object.freeze({range,art,quote,available,status,drop,recover});
+  function hit(s,id,amount,impact={},options={}){
+    const current=target(s,id);if(!current)return {ok:false,error:'This container is no longer in space.'};
+    if(!Number.isFinite(amount)||!(amount>0))return {ok:false,error:'Damage must be positive.'};
+    const before={hull:current.hull,shields:0,phase:'flight'},body={...before};
+    const damage=window.nativeShipDamage.apply({...current,entity:body},amount,impact,{publish:false,feedback:false,hardware:false});
+    if(!damage.ok||!(damage.amount>0))return damage;
+    const result=transaction(s,set=>{
+      const root=s.cargoContainers,items=records(s).flatMap(p=>p.id!==current.containerId?[p]:damage.destroyed?[]:[{...p,hull:damage.hull}]);
+      set(s,'cargoContainers',{...root,items,...(damage.destroyed?{destroyed:(root.destroyed||0)+1}:{})});
+      return damage;
+    },options.save);
+    if(result.ok){
+      // Reuse shared hull sparks, blast and sound; no replacement cargo or ore.
+      const descriptor={...current,entity:before};
+      window.nativeShipEffects?.visualImpact(s,descriptor,{...impact,damage:result.hullDamage,energy:result.destroyed?1.2:.65});
+      window.nativeGameSounds?.impact(descriptor,result,impact);
+      if(result.destroyed)window.nativeEnvironmentalImpacts?.explode(s,{...current,size:30},{radius:70,duration:650,sourceKey:current.id});
+    }
+    return result;
+  }
+  window.nativeCargoContainers=Object.freeze({range,selectionRange,art,quote,available,status,target,drop,recover,hit});
+  window.nativeShipSystems?.register('cargo-container',{destructible:true,
+    collect:(s,system)=>records(s).map(p=>target(s,p.id,system)).filter(Boolean),
+    resolve:(s,id,system)=>String(id).startsWith('cargo-container:')?target(s,id,system):null,
+    hit:(s,t,amount,impact)=>hit(s,t.id,amount,impact)});
 })();

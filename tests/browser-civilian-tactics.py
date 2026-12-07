@@ -1,5 +1,4 @@
 """Real active-entry regressions for shared-shot awareness and civilian survival."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -27,7 +26,6 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.add_init_script("""(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>{if(callback.name==='draw')window.__tacticsDraw=callback;return raf(timestamp=>{if(callback.name==='draw'){if(window.__freezeTactics)return;window.__tacticsFrameTime=timestamp;}return callback(timestamp);});};})()""")
         page.on('pageerror', lambda error: errors.append(str(error)))

@@ -1,5 +1,4 @@
 """Actual map containment at two window sizes, cruise migration and reload."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -25,14 +24,13 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1600, 'height': 1100}, reduced_motion='reduce')
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: errors.append(f'{response.status} {response.url}') if response.status >= 400 else None)
         base = f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/'
 
         def boot(resume=False):
-            page.goto(base+'index.html?devFleet=off')
+            page.goto(base+'index.html')
             page.wait_for_function('()=>window.nativeCombatShots?.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
             page.evaluate('''resume=>{
               const ensure=nativeShipEquipment.ensure;

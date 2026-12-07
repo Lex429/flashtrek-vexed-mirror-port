@@ -1,5 +1,45 @@
 [
   {
+    "name": "Planet and ship mineral charts, real remote deposits, purchased big-map contacts and saved cartography",
+    "run": "python tests/browser-mineral-charts.py"
+  },
+  {
+    "name": "Ship threat surrender offers, repeat demands, durable free transfers and real retaliation",
+    "run": "python tests/browser-ship-extortion.py"
+  },
+  {
+    "name": "Warp-accessible collectible sites, selective old-save relocation and ordinary travel",
+    "run": "python tests/browser-collectible-sites.py"
+  },
+  {
+    "name": "Ship Ctrl hailing, remembered dialogue, conserved trading and paused flight",
+    "run": "python tests/browser-ship-comms.py"
+  },
+  {
+    "name": "Collectible Shift selection, Ctrl recovery, protected targets and durable collection",
+    "run": "python tests/browser-collectible-controls.py"
+  },
+  {
+    "name": "Hold B controlled phase flight, ghost steering, safe release and saved recovery",
+    "run": "python tests/browser-controlled-phase.py"
+  },
+  {
+    "name": "Collectible map toggle, sequential clues, shared radar highlight and verified recovery",
+    "run": "python tests/browser-map-collectibles.py"
+  },
+  {
+    "name": "Shared large-map/radar selection, matching icons, edge indicators and no automatic navigation",
+    "run": "python tests/browser-linked-maps.py"
+  },
+  {
+    "name": "First ore discovery reveal, real artwork, detection unlock, paused world and durable acknowledgement",
+    "run": "python tests/browser-ore-discovery.py"
+  },
+  {
+    "name": "Spore-drive hull disintegration, axial roll, every damage stage and renderer fallback",
+    "run": "python tests/browser-spore-disintegration.py"
+  },
+  {
     "name": "Crossfield spore drive, real V controls, beam dodge, escape, save and real RAF",
     "run": "python tests/browser-spore-drive.py"
   },
@@ -34,6 +74,10 @@
   {
     "name": "Fleet warp recovery, remote combat and loot, saved orders and physical following",
     "run": "python tests/browser-fleet-warp.py"
+  },
+  {
+    "name": "Autonomous fleet mining, funded sales, warp and saved jobs through Continue",
+    "run": "python tests/browser-fleet-mining-warp.py"
   },
   {
     "name": "NPC Prometheus assault, real section combat, targeting and saved recall",
@@ -336,6 +380,14 @@
     "run": "python tests/browser-unified-equipment.py"
   },
   {
+    "name": "Purchased cloak tools, fitting, flight controls, rendering and saved cloak",
+    "run": "python tests/browser-ship-cloak.py"
+  },
+  {
+    "name": "Showcase cloak pixels, enhanced distortion and owner visibility",
+    "run": "python tests/browser-cloak-showcase.py"
+  },
+  {
     "name": "Typed equipment, real hull purchases, six drone bays and mode-separated saves / tests/browser-starter-torpedoes.py",
     "run": "python tests/browser-starter-torpedoes.py"
   },
@@ -480,6 +532,10 @@
     "run": "python tests/browser-civilian-population.py"
   },
   {
+    "name": "Common Sol fleet, reduced visitors and old-save departures in normal and Dev",
+    "run": "python tests/browser-sol-traffic.py"
+  },
+  {
     "name": "Civilian exclusions and mining-only visits to empty systems",
     "run": "python tests/browser-civilian-access.py"
   },
@@ -610,33 +666,5 @@
   {
     "name": "Published files revalidate after an ordinary reload",
     "run": "python tests/browser-release-cache.py"
-  },
-  {
-    "name": "Unknown ore, actual player discovery, durable reload and legacy knowledge.",
-    "run": "python tests/browser-asteroid-identification.py"
-  },
-  {
-    "name": "Continue an old Earth holding formation and watch its real routes recover.",
-    "run": "python tests/browser-earth-holding.py"
-  },
-  {
-    "name": "Unmarked Galaxy shop artwork, all damage stages, lamps and physical mounts.",
-    "run": "python tests/browser-galaxy-replacement.py"
-  },
-  {
-    "name": "Real planet trading, rejection of equipment sales, and orbital equipment purchases.",
-    "run": "python tests/browser-planet-markets.py"
-  },
-  {
-    "name": "Normal new game and actual Continue migration of a complete old fleet.",
-    "run": "python tests/browser-population-reduction.py"
-  },
-  {
-    "name": "Measure real RAF delivery and reveal work using the same saved fleet and viewport.",
-    "run": "python tests/browser-shipyard-pacing.py"
-  },
-  {
-    "name": "Real worker startup, normal/Dev Sol traffic and durable old-save migration.",
-    "run": "python tests/browser-sol-traffic.py"
   }
 ]

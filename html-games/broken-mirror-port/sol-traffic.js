@@ -47,7 +47,8 @@
     const destination=alternative(s,h);if(destination!=null)lives.reassignBase(s,h,destination);
    }
    if(permits(s,h,1))continue;
-   const leaving=h.task?.status==='active'&&h.task.destination?.system!==1&&(h.journey||h.travelResume||h.task.requirements?.solTransfer);
+   const travellingTo=h.journey?.destination??h.travelResume?.journey?.destination;
+   const leaving=h.task?.status==='active'&&(travellingTo!=null?travellingTo!==1:h.task.requirements?.solTransfer&&h.task.destination?.system!==1);
    const incoming=h.journey?.destination===1||h.task?.status==='active'&&(h.task.destination?.system===1||h.task.requirements?.miningSystem===1);
    if(leaving||h.system!==1&&!incoming||protectedCrew(s,h))continue;
    const destination=based(h)!==1&&window.nativeCivilianAccess.inhabited(s,based(h))?based(h):alternative(s,h);

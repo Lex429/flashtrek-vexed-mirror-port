@@ -15,16 +15,14 @@
     if(parts&&parts!==ownedParts){ownedParts=parts;ownedIds=new Set(['player',...parts.map(part=>'prometheus:'+part.key)]);}
     return ownedIds.has(a)&&ownedIds.has(b);
   }
-  const canHit=(source,target)=>!!target&&!sameOwner(source,target);
+  const canHit=(source,target)=>!!target&&!source?.phased&&!target.phased&&!sameOwner(source,target);
   // Captain ownership is separate from physical assembly identity: allied
   // hulls still block shots, but may never become deliberate fleet targets.
   function playerOwned(state,ship){
     if(!ship)return false;const e=ship.entity||ship,id=ship.id??e.id;
     if(e===state||id==='player'||ownedIds.has(id)||e.playerOwned||ship.playerOwned||e.carrier?.category==='player')return true;
     const match=/^prometheus:npc:([^:]+):(top|middle|bottom)$/.exec(String(id)),parent=e.carrier?.category==='civilian'?e.carrier.id:match?decodeURIComponent(match[1]):id;
-    const ships=state?.civilianTraffic?.ships;if(!Array.isArray(ships))return false;
-    const lives=window.nativeNpcLives,owner=lives?.ready?.(state)?lives.find(state,parent):ships.find(e=>String(e.id)===String(parent));
-    return !!owner?.playerOwned;
+    return !!state&&!!window.nativeNpcLives?.find?.(state,parent)?.playerOwned;
   }
   const sameFleet=(state,a,b)=>playerOwned(state,a)&&playerOwned(state,b);
   const velocity=ship=>({x:Number.isFinite(ship.vx)?ship.vx:Math.cos(ship.heading||0)*(Number(ship.speed)||0),y:Number.isFinite(ship.vy)?ship.vy:Math.sin(ship.heading||0)*(Number(ship.speed)||0)});

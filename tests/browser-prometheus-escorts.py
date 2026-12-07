@@ -1,5 +1,4 @@
 """Observe real escort piloting through acceleration, both turns and braking."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64
 import functools
 import http.server
@@ -16,10 +15,9 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(module.
 threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,channel='msedge')
-    use_legacy_dev_fixture(browser)
     page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+    page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
     page.wait_for_function('()=>!!window.nativePrometheusEffects')
     page.evaluate("""()=>{
       const traffic=nativeCivilianTraffic;window.nativeCivilianTraffic={...traffic,initialize(s,...args){window.__escortState=s;return traffic.initialize(s,...args);}};
@@ -32,12 +30,10 @@ with sync_playwright() as p:
       await nativeShipEffects.prepare(37,'player');await nativePrometheus.preload(s);resumeNativeGame('dev',JSON.parse(JSON.stringify(s)));nativePrometheus.updateUi(__escortState,true);
       window.__escortSamples=[];window.__escortPhase='setup';window.__forceProof={steps:0,maximumVelocityError:0,maximumSpinError:0};
       const mvam=nativePrometheus;window.nativePrometheus={...mvam,advance(state,dt){
-       const beforeMode=state.prometheus?.mode,before=(state.prometheus?.sections||[]).map(e=>({id:e.id,vx:e.vx,vy:e.vy,omega:e.motionAngularVelocity||0,actuation:e.motionActuation,external:!!(e.motionKick||e.motionFlow||e.motionSpin)}));
+       const before=(state.prometheus?.sections||[]).map(e=>({id:e.id,vx:e.vx,vy:e.vy,omega:e.motionAngularVelocity||0}));
        mvam.advance(state,dt);
-       for(const e of state.prometheus?.sections||[]){const b=before.find(v=>v.id===e.id),a=e.motionActuation;if(!b||!a||a===b.actuation||b.external||e.motionKick||e.motionFlow||e.motionSpin)continue;
-        const error=Math.hypot(e.vx-b.vx-a.ax*dt,e.vy-b.vy-a.ay*dt);
-        if(error>__forceProof.maximumVelocityError)__forceProof.maximumStep={id:e.id,beforeMode,mode:state.prometheus?.mode,staleActuation:a===b.actuation,dt,actuationDt:a.dt,before:{vx:b.vx,vy:b.vy},after:{vx:e.vx,vy:e.vy},acceleration:{x:a.ax,y:a.ay}};
-        __forceProof.steps++;__forceProof.maximumVelocityError=Math.max(__forceProof.maximumVelocityError,error);__forceProof.maximumSpinError=Math.max(__forceProof.maximumSpinError,Math.abs(e.motionAngularVelocity-b.omega-a.alpha*dt));}
+       for(const e of state.prometheus?.sections||[]){const b=before.find(v=>v.id===e.id),a=e.motionActuation;if(!b||!a||e.motionKick||e.motionFlow||e.motionSpin)continue;
+        __forceProof.steps++;__forceProof.maximumVelocityError=Math.max(__forceProof.maximumVelocityError,Math.hypot(e.vx-b.vx-a.ax*dt,e.vy-b.vy-a.ay*dt));__forceProof.maximumSpinError=Math.max(__forceProof.maximumSpinError,Math.abs(e.motionAngularVelocity-b.omega-a.alpha*dt));}
        if(state.prometheus?.mode!=='deployed')return;
        const at=nativeSimulation.seconds(state);if(__escortSamples.length&&at-__escortSamples.at(-1).at<.08)return;
        const anchor=state.prometheus.lastLead,frame={from:anchor,to:anchor},fx=nativePrometheusEffects.snapshot(state);

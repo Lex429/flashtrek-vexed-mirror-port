@@ -1,5 +1,4 @@
 """Equip both new hulls through Dev tools, then fly, fire and reload real saves."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,json,os,tempfile,threading,sys
 from pathlib import Path
 from http.server import ThreadingHTTPServer
@@ -20,7 +19,6 @@ with tempfile.TemporaryDirectory(prefix='constitution-flight-') as storage:
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
-            use_legacy_dev_fixture(browser)
             page=browser.new_page(viewport={'width':1440,'height':1000})
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)

@@ -1,5 +1,4 @@
 """Exercise normal upgrade-dock approaches with the compact fleet."""
-from browser_fixture_support import use_legacy_dev_fixture
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -9,7 +8,6 @@ OUT=ROOT/'test-results/compact-ship-docking';OUT.mkdir(parents=True,exist_ok=Tru
 errors=[];rows=[]
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,channel='msedge')
-    use_legacy_dev_fixture(browser)
     page=browser.new_page(viewport={'width':1440,'height':1000})
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto('http://127.0.0.1:7790/html-games/broken-mirror-port/index.html',wait_until='domcontentloaded')

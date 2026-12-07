@@ -1,5 +1,4 @@
 """Real keyboard ram, saved slowdown, finite rest and transport after a bump."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,math,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,10 +9,10 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[]
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
-  url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off';page.goto(url);page.locator('[data-menu="dev"]').click(timeout=120000)
+  url=f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html';page.goto(url);page.locator('[data-menu="dev"]').click(timeout=120000)
   page.wait_for_function('()=>nativeNpcDev.getState()?.collectableMotion?.items&&nativeSolAsteroids.placements.length',timeout=120000)
   def capture_state():
    page.evaluate('''()=>{window.__relicState=null;const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(s){window.__relicState=s;return restore(s);};}''')
@@ -62,6 +61,7 @@ try:
   for field in ['x','y','roll','vx','vy','spin']:assert rest[field]==stopped[field],(field,rest,stopped)
   page.screenshot(path=str(OUT/'settled-after-impact.png'))
   box=page.locator('[data-collectable-id="earth-roadster"]').bounding_box();page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+  page.keyboard.press('ControlLeft')
   page.wait_for_timeout(250)
   if page.locator('#collectable-reveal').is_hidden():
    page.screenshot(path=str(OUT/'activation-failed.png'))

@@ -1,12 +1,16 @@
 /* Read-only defense console. Damage notifications come from the shared hit owner. */
 (() => {
   'use strict';
-  const root=document.createElement('section');root.id='ship-vitals';root.hidden=true;root.setAttribute('aria-label','Ship defenses');
+  const root=document.createElement('section');root.id='ship-vitals';root.hidden=true;root.setAttribute('aria-label','Ship status');
   const icons={shield:'M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6z',hull:'M12 2 5 9v11h14V9zM9 10h6v7H9z'};
   const icon=kind=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="${icons[kind]}"/></svg>`;
   root.innerHTML=`<div class="vitals-console"><div class="vitals-meters">${['shield','hull'].map(kind=>`<div class="vitals-meter" data-vital="${kind}"><div class="vitals-meter-heading">${icon(kind)}<span>${kind==='shield'?'SHIELDS':'HULL'}</span><strong class="vitals-percent"></strong></div><div class="vitals-track" role="meter" aria-label="${kind==='shield'?'Shield energy':'Hull integrity'}" aria-valuemin="0"><span class="vitals-loss" aria-hidden="true"></span><span class="vitals-fill" aria-hidden="true"><span class="vitals-scan"></span></span><span class="vitals-hit-ripple" aria-hidden="true"></span><svg class="vitals-hit-arcs" viewBox="0 0 240 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7 14 5 23 9 34 2 44 7 55 4 63 9 76 3 87 6 99 2 109 8 119 4 132 10 144 3 154 7 168 2 181 8 192 4 206 9 220 3 230 7 240 5"/><path d="m28 7 12 4 8-5m43 0 9 5 12-4m40 0 10 4 11-5m35 1 9-5 7 3"/></svg></div><span class="vitals-hit-flash" aria-hidden="true"></span><div class="vitals-readout"><span></span></div></div>`).join('')}</div></div>`;
   document.querySelector('#game').append(root);
   const find=selector=>root.querySelector(selector);
+  const drive=document.createElement('div');drive.className='vitals-drive';drive.hidden=true;
+  drive.innerHTML='<span class="vitals-drive-label"><kbd>V/B</kbd><span>SPORE</span></span><div class="vitals-drive-track" role="progressbar" aria-label="Spore drive recharge" aria-valuemin="0" aria-valuemax="100"><span class="vitals-drive-fill" aria-hidden="true"></span></div><span class="vitals-drive-status" aria-hidden="true"></span>';
+  find('.vitals-meters').append(drive);
+  const driveTrack=drive.querySelector('.vitals-drive-track'),driveFill=drive.querySelector('.vitals-drive-fill'),driveStatus=drive.querySelector('.vitals-drive-status');
   const meters=Object.fromEntries(['shield','hull'].map(kind=>{const node=find(`[data-vital="${kind}"]`);return [kind,{node,track:node.querySelector('.vitals-track'),fill:node.querySelector('.vitals-fill'),loss:node.querySelector('.vitals-loss'),flash:node.querySelector('.vitals-hit-flash'),ripple:node.querySelector('.vitals-hit-ripple'),arcs:node.querySelector('.vitals-hit-arcs'),percent:node.querySelector('.vitals-percent'),label:node.querySelector('.vitals-readout span')}];}));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)'),animations=new Map(),pausedAnimations=new Set();
   const numberFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
@@ -39,6 +43,18 @@
     attr(m.track,'aria-valuemax',Math.max(1,maximum));attr(m.track,'aria-valuenow',Math.min(maximum,value));attr(m.track,'aria-valuetext',`${fmt(value)} of ${fmt(maximum)}. ${label}`);data(m.node,'level',level);
     return m.last={value,maximum,ratio,label,level};
   }
+  function spore(state,definition){
+    if(!definition.capabilities.sporeDrive||!window.nativeSporeDrive){drive.hidden=true;return null;}
+    drive.hidden=false;
+    const status=window.nativeSporeDrive.status(state),remaining=number(status.remaining),ratio=Math.max(0,Math.min(1,status.reason==='phased'?1-number(state.sporeDrive.phase.distance)/status.spec.maxRange:1-remaining/status.spec.cooldown));
+    const phase=status.reason==='phased'?'phased':status.ok?'ready':remaining>0?'cooldown':status.reason==='fuel'?'fuel':'offline';
+    const label=phase==='phased'?(ratio<.001?'RANGE':'PHASE'):phase==='ready'?'READY':phase==='cooldown'?remaining.toFixed(1)+'s':phase==='fuel'?'FUEL':'—',transform=`scaleX(${ratio})`;
+    if(driveFill.style.transform!==transform)driveFill.style.transform=transform;
+    put(driveStatus,label);data(drive,'state',phase);
+    attr(driveTrack,'aria-valuenow',Math.round(ratio*100));
+    attr(driveTrack,'aria-valuetext',`${status.message||'Ready.'} V: jump behind a targeted ship. Shift+V: escape. Hold B to steer a phase preview; release B to reappear.`);
+    return {phase,remaining,ratio};
+  }
   function update(state,{dt=0,visible=true,paused:isPaused=false,safeBottom=0}={}){
     if(!state||!visible){hide();return;}
     const fresh=state!==observed||previous?.type!==state.shipType;
@@ -54,7 +70,7 @@
     data(meters.shield.node,'recovery',recovering);data(meters.hull.node,'recovery',repairing);
     const shieldLabel=!shieldMax?'NOT FITTED':!capacity?'GENERATOR OFFLINE':condition<100?'GEN '+fmt(condition)+'%':shields<=0?'DEPLETED':recovering?(shields>=capacity?'RESTORED':'RECHARGING'):'ONLINE';
     const hullLabel=state.phase==='destroyed'||hull<=0?'DESTROYED':state.phase==='disabled'?'DISABLED':hull<=hullMax*.25?'CRITICAL':repairing?(hull>=hullMax?'RESTORED':'REPAIRING'):hull<hullMax?'DAMAGED':'NOMINAL';
-    values={shield:meter('shield',shields,shieldMax,shieldLabel),hull:meter('hull',hull,hullMax,hullLabel),shieldCapacity:capacity,shieldCondition:condition};
+    values={shield:meter('shield',shields,shieldMax,shieldLabel),hull:meter('hull',hull,hullMax,hullLabel),shieldCapacity:capacity,shieldCondition:condition,spore:spore(state,d)};
     const critical=state.phase==='disabled'||hull<=hullMax*.25;
     data(root,'critical',critical);data(root,'shieldDown',shields<=0||capacity<=0);
     if(clock>=impactUntil)data(root,'impact','none');

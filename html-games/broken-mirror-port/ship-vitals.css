@@ -35,6 +35,16 @@
 .vitals-scan { width: 36%; background: linear-gradient(90deg,transparent,#deffff35,transparent); transform: translateX(-110%); animation: vitals-scan 5s linear infinite; }
 .vitals-readout { display: contents; }
 .vitals-readout > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vitals-drive { --drive-color: #79dace; display: grid; grid-template-columns: 57px minmax(0,1fr) 30px; column-gap: 5px; align-items: center; min-height: 12px; color: var(--drive-color); }
+.vitals-drive[hidden] { display: none; }
+.vitals-drive-label { display: flex; gap: 4px; align-items: center; font-size: 8px; font-weight: 600; letter-spacing: .04em; }
+.vitals-drive-label kbd { display: grid; place-items: center; width: 16px; height: 11px; box-sizing: border-box; border: 1px solid #79dace55; border-radius: 2px; font: 7px/1 Arial,sans-serif; }
+.vitals-drive-track { height: 3px; overflow: hidden; border-radius: 1px; background: #020e15; }
+.vitals-drive-fill { display: block; height: 100%; transform-origin: left; background: var(--drive-color); transition: transform 80ms linear; }
+.vitals-drive-status { text-align: right; font-size: 8px; font-variant-numeric: tabular-nums; }
+.vitals-drive[data-state=cooldown] { --drive-color: #a294d5; }
+.vitals-drive[data-state=fuel] { --drive-color: #d9b37d; }
+.vitals-drive[data-state=offline] { --drive-color: #718a99; }
 .vitals-meter[data-level=critical] .vitals-track,
 #ship-vitals[data-critical=true] [data-vital=hull] .vitals-track { animation: vitals-warning 1.4s ease-in-out infinite; }
 [data-vital=shield][data-level=low] .vitals-track { border-color: #edc36e88; }
@@ -49,6 +59,8 @@
   .vitals-console { padding: 4px 6px; }
   .vitals-meters { gap: 4px; }
   .vitals-meter { grid-template-columns: 42px minmax(0,1fr) 25px; column-gap: 4px; min-height: 14px; }
+  .vitals-drive { grid-template-columns: 42px minmax(0,1fr) 25px; column-gap: 4px; }
+  .vitals-drive-label { gap: 3px; font-size: 7px; letter-spacing: 0; }
   .vitals-meter-heading svg { display: none; }
   .vitals-meter-heading > span { padding-left: 0; }
   .vitals-meter-heading strong { font-size: 10px; }

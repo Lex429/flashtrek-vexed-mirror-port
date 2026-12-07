@@ -4,3 +4,7 @@
 #ship-inventory .outfit-loadout{overflow:auto;scrollbar-width:thin;scrollbar-color:#42616a transparent}#ship-inventory .outfit-loadout>.inventory-drone-bays{padding-bottom:2px}#ship-inventory .outfit-loadout+.inventory-drone-controls{flex:none;margin-top:0}
 .outfit-loadout .inventory-drone-grid{grid-template-columns:repeat(6,minmax(0,1fr));max-width:424px}
 .outfit-loadout .inventory-drone-grid>.inventory-dot-slot,.outfit-loadout .inventory-drone-grid>.outfit-mount{width:100%;height:auto;aspect-ratio:1;min-height:0}
+.port-item,.hub-service-actions strong.port-item{display:flex;align-items:center;gap:8px;min-width:0}
+.port-item>img{display:block;flex:none;width:32px;height:32px;object-fit:contain}
+.port-item>div,.port-item>span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:620px){.port-item{gap:6px}.port-item>img{width:26px;height:26px}}

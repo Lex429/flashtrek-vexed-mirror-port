@@ -35,6 +35,12 @@
       add('oreHold',goods[0],qty(holder.oreHold),{good:0});
     }else if(goods[holder.good])add('tons',goods[holder.good],qty(holder.tons),{good:holder.good});
     add('repairDeuranium','Repair deuranium',qty(holder.repairDeuranium),{supply:'deuranium',good:7,cargo:!state.devMode});
+    for(const row of window.nativeFleetTransfers?.items(state,holder)||[]){
+      if(row.equipment||row.key!=='supply:latinum'&&!Object.hasOwn(holder.fleetStores?.stacks||{},row.key)||row.key==='supply:deuranium')continue;
+      const [kind,id]=(row.destinationKey||row.key).split(':');
+      add(row.key,row.name,row.amount,{transferKey:row.key,cargo:row.mass>0,unit:row.unit,
+        supply:kind==='supply'?id:null,mineral:kind==='mineral'?id:null,good:kind==='freight'?Number(id):null});
+    }
     const equipmentOrder=new Set([...equipment.kinds.flatMap(kind=>bank.slots[kind]),...bank.locker,...Object.keys(bank.instances)]);
     for(const id of equipmentOrder){
       const item=bank.instances[id];if(!item)continue;
@@ -56,7 +62,9 @@
     const holder=current.target.entity,equipment=window.nativeShipEquipment;
     const oldMinerals=state.minerals,oldFreight=state.solFreightHold;
     let result,dest,field,previous,hadField;
-    if(row.equipment)result=equipment.transfer(state,{from:holder,id:key.slice(10)});
+    const prior=row.transferKey?window.nativeFleetTransfers.items(state).find(item=>item.key===row.transferKey)?.amount||0:0;
+    if(row.transferKey)result=window.nativeFleetTransfers.stage(state,holder,state,row.transferKey,tons);
+    else if(row.equipment)result=equipment.transfer(state,{from:holder,id:key.slice(10)});
     else{
       const owner=ref.category==='tug'?window.nativeSolEconomy:window.nativeNpcLives;
       result=owner.seizeCargo(state,holder,key,tons);
@@ -72,15 +80,15 @@
     const oldLog=state.shipLoot;
     state.shipLoot={version:1,transfers:(oldLog?.transfers||0)+1,history:[{at:window.nativeSimulation.seconds(state),from:{...ref},item:key,name:row.name,quantity:tons},...(oldLog?.history||[])].slice(0,40)};
     const rollback=()=>{
-      if(dest){if(hadField)dest[field]=previous;else delete dest[field];}
+      if(dest){const destination=dest===state?state:row.mineral?state.minerals:state.solFreightHold;if(hadField)destination[field]=previous;else delete destination[field];}
       if(oldMinerals===undefined)delete state.minerals;if(oldFreight===undefined)delete state.solFreightHold;
       result.undo();if(oldLog===undefined)delete state.shipLoot;else state.shipLoot=oldLog;
       window.nativeShipSystems.refreshShip(state,holder,ref.category);window.nativeShipSystems.refreshShip(state,state,'player');
     };
     window.nativeShipSystems.refreshShip(state,holder,ref.category);window.nativeShipSystems.refreshShip(state,state,'player');
     window.nativeShipRepairs?.observe(state,holder,ref.category);
-    const destinationKey=row.equipment?'equipment:'+result.instance.id:row.supply?'supply:'+row.supply:row.mineral==='dilithium'?'supply:dilithium':row.mineral?'mineral:'+row.mineral:'freight:'+row.good;
-    return {ok:true,name:row.name,quantity:tons,equipment:!!row.equipment,sourceKey:key,destinationKey,beforeQuantity:row.equipment?0:qty(previous),afterQuantity:row.equipment?1:dest[field],undo:rollback};
+    const destinationKey=row.transferKey?result.destinationKey:row.equipment?'equipment:'+result.instance.id:row.supply?'supply:'+row.supply:row.mineral==='dilithium'?'supply:dilithium':row.mineral?'mineral:'+row.mineral:'freight:'+row.good;
+    return {ok:true,name:row.name,quantity:tons,equipment:!!row.equipment,sourceKey:key,destinationKey,beforeQuantity:row.transferKey?prior:row.equipment?0:qty(previous),afterQuantity:row.transferKey?prior+tons:row.equipment?1:dest[field],undo:rollback};
   }
   const receipt=({undo,...result})=>result;
   function commitStages(stages,commit){

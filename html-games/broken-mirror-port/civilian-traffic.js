@@ -311,7 +311,7 @@
   }
   const tacticallyDetailed=(state,ship)=>window.nativeShipDetail?window.nativeShipDetail.isDetailed(state,ship):window.nativeNpcLives?window.nativeNpcLives.detail(state,ship)==='detailed':ship?.system===state.system;
   function conflictTarget(state,id,system){
-    if(id==='player')return state.system===system&&state.hull>0?window.nativeShipDefinitions.describe(state,state,{category:'player'}):null;
+    if(id==='player')return state.system===system&&state.hull>0&&!window.nativeShipDefinitions.isPhased(state)?window.nativeShipDefinitions.describe(state,state,{category:'player'}):null;
     const category=typeof id==='string'&&id.startsWith('tug:')?'tug':'civilian';
     const entity=category==='tug'?window.nativeSolEconomy.find?.(state,id.slice(4))||state.solEconomy?.freighters.find(ship=>ship.id===Number(id.slice(4))):find(state,id);
     if(entity)return window.nativeShipDefinitions.describe(state,entity,{category});
@@ -358,8 +358,10 @@
       if(traffic.clock>=dispute.nextB)dispute.nextB=traffic.clock+fireDisputeShot(state,dispute,b,victim(b)||a);
     }
   }
-  function retaliate(state,ship,sourceId,{factionAlert=false}={}){
+  function retaliate(state,ship,sourceId,{factionAlert=false,reason='attack'}={}){
     const traffic=state.civilianTraffic;
+    if(sourceId==='player'&&reason==='attack')window.nativeShipComms?.breakCeasefire(state,ship);
+    if(sourceId==='player'&&window.nativeShipComms?.ceasefireFor(state,ship))return;
     if(window.nativeDevLootDemo?.isPractice(state,ship))return;
     if(!operational(ship)||sourceId==null||sourceId===ship.id)return;
     if(!tacticallyDetailed(state,ship))return;
@@ -375,7 +377,50 @@
     traffic.retaliations.push(retaliation);ship.retaliationId=retaliation.id;
     combat.begin(ship,'defender',traffic.clock);ship.combatAI.lastHitAt=traffic.clock;ship.phase='fighting';ship.miningRockSlot=null;miningVisuals.delete(ship.id);
     window.nativeNpcLives?.observeMotion?.(state,ship);
-    hail(state,ship,military?'Hostile fire confirmed. Intercepting and engaging.':stats(ship).npcPolicy.combat.survivalFirst||stats(ship).npcPolicy.combat.protectCargo&&ship.cargo?'Watch your fire! Breaking contact and protecting our crew and cargo.':'Watch your fire! Returning fire on the ship that hit us.');
+    hail(state,ship,reason==='extortion'?'We will not be intimidated. Weapons ready. Engaging your ship!':military?'Hostile fire confirmed. Intercepting and engaging.':stats(ship).npcPolicy.combat.survivalFirst||stats(ship).npcPolicy.combat.protectCargo&&ship.cargo?'Watch your fire! Breaking contact and protecting our crew and cargo.':'Watch your fire! Returning fire on the ship that hit us.');
+  }
+  function advanceCommsThreats(state){
+    const data=state.shipCommunications;if(!data?.combatPending?.length)return;
+    const remaining=[];
+    for(const ref of data.combatPending){const ship=ref.category==='civilian'?find(state,ref.id):null,intent=ship?.commsHostility;
+      if(!ship||(ship.lifeGeneration||0)!==(ref.generation||0)||!intent?.pending||intent.until<=window.nativeSimulation.seconds(state))continue;
+      if(!operational(ship)||!tacticallyDetailed(state,ship)){remaining.push(ref);continue;}
+      retaliate(state,ship,intent.sourceId,{reason:'extortion'});
+      if(ship.retaliationTargetId===intent.sourceId){intent.pending=false;intent.startedAt=state.civilianTraffic.clock;}else remaining.push(ref);
+    }
+    data.combatPending=remaining;
+  }
+  function applyCeasefires(state){
+    const data=state.shipCommunications;if(!data?.peacePending?.length)return;
+    const pending=new Set(data.peacePending),scopes=(data.ceasefires||[]).filter(c=>pending.has(c.id)),traffic=state.civilianTraffic;
+    if(!traffic)return;
+    for(const scope of scopes){
+      const ships=scope.participants.map(ref=>({ref,ship:ref.category==='tug'?window.nativeSolEconomy.find(state,ref.id):window.nativeNpcLives.find(state,ref.id)})).filter(({ref,ship})=>ship&&(ship.lifeGeneration||0)===(ref.generation||0));
+      const ids=new Set(ships.map(({ref})=>ref.category==='tug'?'tug:'+ref.id:ref.id));
+      if(scope.government===window.nativeFactionDefence?.government(state,scope.system))window.nativeFactionDefence.clearPlayerAlert(state,scope.system);else window.nativeFactionDefence?.invalidate(state);
+      const allies=['player',...window.nativeNpcLives.members(state).filter(s=>s.playerOwned).map(s=>String(s.id))];
+      window.nativeCombatShots.cancelBetween(state,allies,[...ids],{system:null});
+      const resumed=new Set();
+      for(const record of [...traffic.retaliations]){
+        const ship=find(state,record.a);if(!ship||!ids.has(String(ship.id))||!allies.includes(String(ship.retaliationTargetId??record.b)))continue;
+        endRetaliation(state,record,ship);resumed.add(ship);
+      }
+      for(const {ref,ship}of ships){
+        const active=ship.retaliationTargetId==='player'||ship.factionResponse?.targetId==='player'||ship.commsHostility||ship.combatInterruption;
+        if(ship.retaliationTargetId==='player'){delete ship.retaliationTargetId;delete ship.retaliationUntil;delete ship.retaliationId;}
+        if(ship.factionResponse?.targetId==='player')delete ship.factionResponse;
+        delete ship.commsHostility;
+        if(ship.projectileEvade?.sourceId==='player')delete ship.projectileEvade;
+        if(active&&!ship.disputeId&&ref.category==='civilian'){
+          delete ship.combatAI;if(ship.phase==='fighting'){ship.phase='docked';ship.timer=5;}
+          if(!resumed.has(ship))window.nativeNpcLives.resumeWork(state,ship,'Apology accepted; cease fire');
+        }
+        window.nativeShipSystems.refreshShip(state,ship,ref.category);
+      }
+      data.combatPending=(data.combatPending||[]).filter(r=>!ids.has(r.category==='tug'?'tug:'+r.id:r.id));
+      data.engagements=(data.engagements||[]).filter(r=>!ids.has(r.category==='tug'?'tug:'+r.id:r.id));
+    }
+    data.peacePending=[];
   }
   function advanceFactionDefence(state){
     const defence=window.nativeFactionDefence;if(!defence)return;
@@ -542,6 +587,7 @@
   }
   function advance(state,dt){
     const traffic=initialize(state);if(window.nativeSimulation.blocked()||dt<=0)return;traffic.clock=window.nativeSimulation.seconds(state);
+    applyCeasefires(state);
     const lives=window.nativeNpcLives;
     if(lives)lives.advance(state,dt);
     advanceFactionDefence(state);
@@ -587,6 +633,7 @@
     if(lives)lives.social?.(state);
     advanceDisputes(state,dt);
     advanceProjectileAwareness(state,dt);
+    advanceCommsThreats(state);
     advanceRetaliations(state,dt);
     window.nativeNpcPrometheus?.advance(state,dt);
     window.nativeFleetMissions?.advanceFollowers(state,dt);
@@ -692,5 +739,5 @@
   // Explicit diagnostic warm-up, never ordinary visibility. A cached base plate
   // is not proof that the optional damage effects are warm for a benchmark.
   const effectsReady=()=>{const ready=type=>window.nativeShipEffects.optionalReady?.(type,'civilian')??window.nativeShipEffects.ready(type,'civilian');for(const type of types)if(!ready(type))window.nativeShipEffects.prepare(type,'civilian');return types.every(ready);};
-  window.nativeCivilianTraffic={hail,initialize,advance,paint,paintMining,miningVisuals:miningVisualsFor,miningIds,isMiningRock,startDispute,startMiningDemo,startOreDisputeDemo,select,clearTarget,target,hitTest,fire,hit,visualImpact,snapshot,localShips,combatScene,effectsReady,retaliate};
+  window.nativeCivilianTraffic={hail,initialize,advance,paint,paintMining,miningVisuals:miningVisualsFor,miningIds,isMiningRock,startDispute,startMiningDemo,startOreDisputeDemo,select,clearTarget,target,hitTest,fire,hit,visualImpact,snapshot,localShips,combatScene,effectsReady,retaliate,applyCeasefires};
 })();

@@ -278,10 +278,24 @@ save failures restore both its equipment and the command resources. Inventory
 can be opened while the flagship is docked, retaining its docking state.
 
 Assignments are **Protect a system**, **Mine resources**, **Raid shipping**,
-**Follow me**, **Hold position** and **Travel to a system**. Protection patrols
+**Follow me**, **Hold position** and **Travel to a system**. A successful saved
+assignment closes Inventory and plays the confirmation cue. Failed assignments
+stay open with their error and a rejection cue. Protection patrols
 the selected system and engages hostile ships through shared combat. Mining
-requires a fitted mining laser and cargo capacity; it claims real asteroids and
-sells the ore through funded refinery deliveries. Raiding requires a weapon,
+requires a fitted mining laser and cargo capacity, with no destination selection.
+Each miner chooses available asteroids, relocates when a field is depleted, and
+finds a funded refinery, including buyers outside the mining system. It claims
+real asteroids and sells the ore through funded refinery deliveries. Old saved
+mining orders retain active work and use autonomous selection on their next job.
+After a real mining sale at a refinery berth, the shared refit owner can buy and
+fit the next mining laser or faster engine, choosing the cheapest next tier.
+Spending is capped by that ship's recorded mining earnings minus its previous
+upgrade spending and the command account's available latinum. Other earnings
+cannot increase that budget. Sale proceeds reach the command account; refit
+costs use the existing shipyard ledger, and replaced equipment stays aboard in
+the locker. `fleetStats.miningEarnings`, `upgradeSpending`, `upgrades` and
+`lastUpgrade` persist through Continue. Failed refit saves restore the earned
+funds and equipment. Raiding requires a weapon,
 disables civilian shipping and transports finite cargo and latinum within range.
 Cargo respects the raider's hold capacity and returns to a refinery; local law
 can retaliate, including against a raider of its own faction. Real sale proceeds
@@ -371,6 +385,7 @@ python tests/browser-shipyard-progression.py
 python tests/browser-shipyard-first-rank.py
 python tests/browser-inventory-fleet.py
 python tests/browser-fleet-warp.py
+python tests/browser-fleet-mining-warp.py
 python tests/browser-construction-visibility.py
 python tests/browser-shipyard.py
 python tests/browser-shipyard-order-panel.py

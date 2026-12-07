@@ -18,6 +18,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, channel=os.environ.get('BROWSER_CHANNEL', 'msedge'))
     page = browser.new_page(viewport={'width': 1280, 'height': 850})
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script(path=str(ROOT / "tests" / "ore-discovery-ack.js"))
     page.add_init_script('''(()=>{
       window.__miningStrokes=[];
       const stroke=CanvasRenderingContext2D.prototype.stroke;

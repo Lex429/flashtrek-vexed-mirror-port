@@ -15,6 +15,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, channel=os.environ.get('BROWSER_CHANNEL', 'msedge'))
     page = browser.new_page(viewport={'width': 1280, 'height': 850})
     page.on('pageerror', lambda error: errors.append(str(error)))
+    page.add_init_script(path=str(ROOT / "tests" / "ore-discovery-ack.js"))
 
     def ready():
         page.wait_for_function('()=>window.nativeCombatShots?.isReady()&&document.querySelector("#startup").hidden', timeout=90000)

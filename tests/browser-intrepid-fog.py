@@ -1,5 +1,4 @@
 """Real Intrepid drift, nacelle inflow, conservative wake refill and artwork alignment."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64
 import argparse
 import functools
@@ -39,7 +38,6 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850}, reduced_motion='no-preference')
         # This fixture drives keyboard coasting; attached hardware must not add
         # a second source of steering during the released-controls assertions.

@@ -307,3 +307,13 @@ test('cargo receipt audio obeys mute, hidden tabs and current game ownership',as
   assert.equal(f.api.payment(f.state),false);
   assert.equal(f.api.snapshot().played.payment,1);
 });
+
+test('ore discovery uses one recorded unlock chime while the world is paused and obeys mute',async()=>{
+ const f=await fixture();f.block(true);
+ f.event('native-orediscoverychange',{active:true,type:'iridium'});
+ assert.equal(f.api.snapshot().played.yardUnlock,1);
+ assert.equal(f.api.snapshot().recent.at(-1).group,'ui');
+ f.event('native-orediscoverychange',{active:false});assert.equal(f.api.snapshot().played.yardUnlock,1);
+ f.mute(true);f.tick();f.event('native-orediscoverychange',{active:true,type:'aetherium'});
+ assert.equal(f.api.snapshot().played.yardUnlock,1);
+});

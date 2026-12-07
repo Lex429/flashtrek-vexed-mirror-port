@@ -11,6 +11,8 @@
   dilithium:{name:'Dilithium',icon:'assets/inventory-ores/dilithium.png'},gallicite:{name:'Gallicite',icon:'assets/inventory-ores/gallicite.png'},
   benamite:{name:'Benamite',icon:'assets/inventory-ores/benamite.png'},deuranium:{name:'Deuranium ore',icon:'assets/inventory-ores/deuranium.png'},latinum:{name:'Latinum',icon:'startup/resources/latinum.png'}
  });
+ const resources=Object.freeze({antimatter:'startup/resources/antimatter.png',dilithium:minerals.dilithium.icon,deuranium:'startup/resources/deuranium.png',food:'assets/ui/food.svg',latinum:minerals.latinum.icon});
+ const resourceIcon=name=>{const key=String(name).toLowerCase();return `<img class="outfit-resource-icon" data-resource-icon="${safe(key)}" src="${resources[key]||'assets/ui/freight.svg'}" alt="" aria-hidden="true">`;};
  const icon=kind=>`<svg class="outfit-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[upgrades[kind]||kind]||paths.utility}"></path></svg>`;
  const mineralIcon=key=>`<img class="outfit-mineral-icon" data-mineral-icon="${safe(key)}" src="${minerals[key]?.icon||window.nativeRegionalMinerals?.ores[key]?.icon||'assets/ui/mineral.svg'}" alt="" aria-hidden="true">`;
  const art=data=>data?.icon?`<img src="${safe(data.icon)}" alt="">`:data?.id==='basic-dot'?'<img src="../flashtrek-broken-mirror/showcase-assets/dot-basic.png" alt="">':typeof data?.id==='number'?`<img src="../flashtrek-broken-mirror/showcase-assets/weapon-icon-remastered-${data.visualId??data.id}.png" alt="">`:icon(data?.category||'ability');
@@ -84,5 +86,5 @@
    };p.frame=requestAnimationFrame(paint);
   }).catch(()=>{if(!p.cancelled)canvas.setAttribute('aria-label','Ship preview unavailable');});
  }
- window.nativeOutfittingView=Object.freeze({minerals,labels,icon,mineralIcon,material,cost,art,deviceCondition,slot,rig,inventoryCell,inventoryStack,inventoryCount,preview,stopPreview});
+ window.nativeOutfittingView=Object.freeze({minerals,resources,labels,icon,resourceIcon,mineralIcon,material,cost,art,deviceCondition,slot,rig,inventoryCell,inventoryStack,inventoryCount,preview,stopPreview});
 })();

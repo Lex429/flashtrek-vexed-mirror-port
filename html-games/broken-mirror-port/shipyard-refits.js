@@ -29,7 +29,7 @@
   [1009,'Transphasic Torpedo Launcher',18,48,100,700,6,26000,{benamite:10,trellium:18,dilithium:42},'Experimental heavy launcher with a very long reload.']
  ].map(([id,name,visualId,damage,recharge,range,power,price,materials,description])=>Object.freeze({id,name,visualId,damage,recharge,range,power,price,materials,description,category:'weapon',shipyardOnly:true}));
  const models=new Map([...weapons,...shields].map(m=>[String(m.id),m]));
-  const tools=Object.freeze([...['mining-laser','mining-laser-focused','mining-laser-industrial','mining-laser-plasma','mining-laser-quantum','standard-engine','upgraded-engine','advanced-engine','standard-shield','upgraded-shield','advanced-shield'].map(id=>window.nativeShipEquipment.model(id)),...(window.nativeMiningTransport?[window.nativeMiningTransport.model]:[])]);
+  const tools=Object.freeze([...['mining-laser','mining-laser-focused','mining-laser-industrial','mining-laser-plasma','mining-laser-quantum','standard-engine','upgraded-engine','advanced-engine','standard-shield','upgraded-shield','advanced-shield',22,'phase-cloak',24].map(id=>window.nativeShipEquipment.model(id)),...(window.nativeMiningTransport?[window.nativeMiningTransport.model]:[])]);
  const integer=n=>Math.max(0,Math.floor(Number(n)||0));
  const base=s=>window.nativeShipDefinitions.get(s.shipType??7);
  const levels=s=>s.shipRefit?.version===1&&Number(s.shipRefit.hullType)===Number(s.shipType)?s.shipRefit.levels||{}:{};
@@ -82,17 +82,22 @@
   }
   return {ok:true};
  }
- function atomic(s,action,save,{atPort=false,holder=s}={}){
-  if(holder!==s){const allowed=serviceStatus(s,holder);if(!allowed.ok)return allowed;}
-  if(!docked(s)&&!atPort)return {ok:false,error:'Complete docking at a shipyard first.'};
-  const fields=['latinum','dilithium','minerals','shipyardLedger','shipRefit','shipThrusters','shipEquipment','weaponLoadout','weapons','weaponInventory','repairBay','miningTool','miningTransport','hull','shields','inventoryLayout'];
+ function atomic(s,action,save,{atPort=false,holder=s,miningRefinery=false}={}){
+  if(miningRefinery){
+   const berth=window.nativePortDocking?.inspect(s,holder,false),job=holder.task;
+   if(!holder.playerOwned||!s.civilianTraffic?.ships.includes(holder)||holder.fleetOrder?.mode!=='mine'||!(holder.hull>0)||holder.journey||holder.cargo||job?.kind!=='mining'||!Number.isFinite(job.deliveredAt)||berth?.kind!=='berth'||berth.system!==holder.system||berth.port!==holder.port||Math.hypot(holder.x-berth.x,holder.y-berth.y)>1e-5)return {ok:false,error:'Finish a mining delivery at a refinery before upgrading.'};
+  }else{
+   if(holder!==s){const allowed=serviceStatus(s,holder);if(!allowed.ok)return allowed;}
+   if(!docked(s)&&!atPort)return {ok:false,error:'Complete docking at a shipyard first.'};
+  }
+  const fields=['latinum','dilithium','minerals','shipyardLedger','shipRefit','shipThrusters','shipEquipment','weaponLoadout','weapons','weaponInventory','repairBay','miningTool','miningTransport','hull','shields','cloak','inventoryLayout'];
   const snapshot=JSON.stringify(Object.fromEntries(fields.filter(k=>Object.hasOwn(s,k)).map(k=>[k,s[k]])));
   const other=holder!==s?JSON.stringify(holder):null;
   try{
    const result=action();if(!result.ok)throw Error(result.error);
    const saved=(save||(()=>window.nativeSaveStorage.write(s)))();if(!saved?.ok)throw Error(saved?.error||'Save failed. Purchase cancelled.');
    window.nativeShipSystems?.invalidate(s);return result;
-  }catch(e){const restored=JSON.parse(snapshot);for(const key of fields)delete s[key];Object.assign(s,restored);window.nativeShipEquipment.ensure(s);if(!Object.hasOwn(restored,'shipThrusters'))delete s.shipThrusters;if(other){for(const key of Object.keys(holder))delete holder[key];Object.assign(holder,JSON.parse(other));window.nativeShipEquipment.ensure(s,holder);}window.nativeShipSystems?.invalidate(s);return {ok:false,error:e.message};}
+  }catch(e){const restored=JSON.parse(snapshot);for(const key of fields)delete s[key];Object.assign(s,restored);if(!miningRefinery)window.nativeShipEquipment.ensure(s);if(!Object.hasOwn(restored,'shipThrusters'))delete s.shipThrusters;if(other){for(const key of Object.keys(holder))delete holder[key];Object.assign(holder,JSON.parse(other));window.nativeShipEquipment.ensure(s,holder);}window.nativeShipSystems?.invalidate(s);return {ok:false,error:e.message};}
  }
  function charge(s,offer){
   const held=k=>window.nativeRegionalMinerals.held(s,k);
@@ -141,7 +146,7 @@
   return {ok:true,message:'Refit removed. Overflow equipment is retained in your locker. Materials are not refunded.'};
  },save);}
  function buy(s,id,save){return atomic(s,()=>{
-  const offer=models.get(String(id))||tools.find(model=>model.id===String(id))||(id==='basic-dot'?window.nativeShipEquipment.model(id):null);if(!offer)return {ok:false,error:'Unknown shipyard equipment.'};
+  const offer=models.get(String(id))||tools.find(model=>String(model.id)===String(id))||(id==='basic-dot'?window.nativeShipEquipment.model(id):null);if(!offer)return {ok:false,error:'Unknown shipyard equipment.'};
   if(offer.id==='mining-transport'){
    if(window.nativeMiningTransport.owned(s))return {ok:false,error:'Mining Transport is already owned.'};
    const paid=charge(s,offer);return paid.ok?window.nativeMiningTransport.install(s):paid;
@@ -149,6 +154,27 @@
   const paid=charge(s,offer);if(!paid.ok)return paid;const result=window.nativeShipEquipment.grant(s,offer.id);
   return {...result,message:(window.nativeWeaponGrades?.model(offer)?.name||offer.name)+' added to your locker. Fit it in Equipment.'};
  },save);}
+ // Autonomous miners can spend only their own recorded mining proceeds, after
+ // a real refinery settlement. Shared fitting retains the replaced equipment.
+ function upgradeMiner(s,holder,save=()=>window.nativeSaveStorage?.write(s)||{ok:true}){
+  if(!holder?.playerOwned||holder.fleetOrder?.mode!=='mine')return {ok:false};
+  const equipment=window.nativeShipEquipment,eq=equipment.ensure(s,holder),budget=Math.min(integer(s.latinum),Math.max(0,Number(holder.fleetStats?.miningEarnings)||0)-(Number(holder.fleetStats?.upgradeSpending)||0)),candidates=[];
+  for(const [category,metric]of [['ability',m=>m?.mining?.tier||0],['engineering',m=>m?.speedMultiplier||0]]){
+   const slots=eq.slots[category],best=Math.max(0,...slots.map(id=>metric(equipment.forInstance(eq.instances[id]))));
+   const next=tools.filter(m=>m.category===category&&metric(m)>best).sort((a,b)=>metric(a)-metric(b)||a.price-b.price)[0];
+   if(!next||next.price>budget)continue;
+   const slot=slots.findIndex(id=>metric(equipment.forInstance(eq.instances[id]))===best);if(slot>=0)candidates.push({model:next,slot});
+  }
+  const offer=candidates.sort((a,b)=>a.model.price-b.model.price)[0];if(!offer)return {ok:false};
+  return atomic(s,()=>{
+   const paid=charge(s,offer.model);if(!paid.ok)return paid;
+   const fitted=equipment.grant(s,offer.model.id,{holder,location:'slot',slot:offer.slot});if(!fitted.ok)return fitted;
+   holder.fleetStats.upgradeSpending=(Number(holder.fleetStats.upgradeSpending)||0)+offer.model.price;
+   holder.fleetStats.upgrades=(Number(holder.fleetStats.upgrades)||0)+1;
+   holder.fleetStats.lastUpgrade={modelId:offer.model.id,price:offer.model.price,at:window.nativeSimulation.seconds(s)};
+   return {...fitted,message:offer.model.name+' installed from mining earnings.'};
+  },save,{holder,miningRefinery:true});
+ }
  function weaponQuote(s,id,{holder=s}={}){
   const entry=window.nativeShipEquipment.ownedWeapons(s,holder).find(value=>value.instance.id===id);
   if(!entry)return null;
@@ -174,7 +200,7 @@
   const eq=window.nativeShipEquipment.ensure(s);return window.nativeShipEquipment.move(s,{category:kind,fromType:'slot',fromIndex:Number(slot),toType:'locker',toIndex:eq.locker.length});
  },save);}
  function advance(s,dt){
-  const shield=installedShield(s);if(!shield||s.hull<=0||s.phase==='disabled')return;
+  const shield=installedShield(s);if(!shield||s.hull<=0||s.phase==='disabled'||window.nativeShipCloak?.active(s))return;
   const now=window.nativeSimulation.seconds(s),last=Number(s.shieldResponse?.lastHit??-Infinity);
   if(now-last>=shield.delay){const max=window.nativeShipDefinitions.forEntity(s).shields;s.shields=Math.min(max,(Number(s.shields)||0)+max*shield.regen*dt);}
  }
@@ -185,6 +211,6 @@
   const adapted=shield.id==='fed-adaptive'&&family!=='unknown'&&previous?.family===family&&now-previous.lastHit<=8;
   s.shieldResponse={lastHit:now,family};return adapted?Math.max(0,amount-Math.min(amount,Math.max(0,Number(s.shields)||0)/.8)*.2):amount;
  }
- window.nativeShipyardRefits=Object.freeze({upgrades,weapons,shields,tools,model:id=>models.get(String(id)),level,budget,slots,stats,quote,preview,validateFit,docked,serviceStatus,upgrade,upgradeThrusters,remove,buy,weaponQuote,upgradeWeapon,fit,unfit,advance,shieldHit,
+ window.nativeShipyardRefits=Object.freeze({upgrades,weapons,shields,tools,model:id=>models.get(String(id)),level,budget,slots,stats,quote,preview,validateFit,docked,serviceStatus,upgrade,upgradeThrusters,remove,buy,upgradeMiner,weaponQuote,upgradeWeapon,fit,unfit,advance,shieldHit,
   canMineralUpgrade:()=>true});
 })();

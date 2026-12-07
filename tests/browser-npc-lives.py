@@ -4,7 +4,6 @@ The controlled fixture reuses the existing civilian #2, equipment and real Sol
 inventories. It removes unrelated ships only for exact transaction assertions;
 browser-npc-performance.py separately measures the unchanged full population.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -93,14 +92,14 @@ def main():
         with sync_playwright() as playwright:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=playwright.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             # This suite deliberately freezes RAF for exact saved-life samples;
             # reduced motion lets Continue activate without a cinematic RAF.
             page=browser.new_page(viewport={'width':1280,'height':850},reduced_motion='reduce')
             page.add_init_script("""(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>{if(callback.name==='draw')window.__lifeDraw=callback;return raf(timestamp=>{if(callback.name==='draw'){if(window.__freezeLifeFrames)return;window.__lifeFrameTime=timestamp;}return callback(timestamp);});};})()""")
             page.on('pageerror',lambda error:errors.append(str(error)))
+            page.add_init_script(path=str(ROOT / "tests" / "ore-discovery-ack.js"))
             page.on('response',lambda response:failed.append(response.url) if response.status>=400 else None)
-            page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
+            page.goto(base+'/html-games/broken-mirror-port/index.html')
             page.wait_for_function('()=>nativeCombatShots.isReady() && document.querySelector("#startup").hidden',timeout=120000)
             page.evaluate('startNativeDevGame()')
             page.evaluate("nativeShipEffects.prepare(47,'civilian')")

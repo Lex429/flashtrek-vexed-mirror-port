@@ -6,6 +6,9 @@
  function plan(state,entity,target,lead,dt,carrier=state){
   const g=carrier.prometheus,parts=window.nativePrometheusDefinitions.parts,others=parts.filter(p=>p.type!==g.leadType),side=others.findIndex(p=>p.type===entity.shipType)===0?-1:1;
   const actor=window.nativeShipDefinitions.describe(state,entity,{category:'prometheus'}),fitted=window.nativeWeaponLoadout.equipped(state,entity);
+  target=window.nativeCombatShots?.perceivedTarget(state,actor,target)||target;
+  target=window.nativeSporeDrive?.perceivedTarget(state,actor,target)||target;
+  target=window.nativeShipCloak?.perceivedTarget(state,actor,target)||target;
   const weapons=fitted.filter(v=>v.weapon.damage>0).map(v=>({...v,spec:window.nativeWeaponRules.weaponSpec(v.weapon,window.nativeCombatShots.weaponVisual(v.weapon).kind)}));
   const weight=weapons.reduce((n,v)=>n+v.spec.damage,0)||1,range=weapons.length?Math.max(...weapons.map(v=>v.spec.range)):0;
   const preferred=weapons.reduce((n,v)=>n+v.spec.range*v.spec.damage,0)/weight*.63;
@@ -16,7 +19,7 @@
   }
   const damaged=hp<policy.retreatHull||hp<.65&&shield<.12;
   const retreat=damaged||pilot.mode==='recover'&&(hp<policy.recoverHull||shield<.3);
-  const mode=!range?'screen':retreat?'recover':'flank';if(mode!==pilot.mode){pilot.mode=mode;pilot.since=clock;}
+  const mode=!range?'screen':retreat?'recover':target.trackingLost?'search':'flank';if(mode!==pilot.mode){pilot.mode=mode;pilot.since=clock;}
   const minimum=Math.max(90,(target.radius||25)+(actor.radius||20)+45),normal=clamp(preferred,minimum,650);
   pilot.sweep=clamp(pilot.sweep+pilot.direction*policy.sweepRate*dt,-policy.sweep,policy.sweep);
   if(Math.abs(pilot.sweep)>=policy.sweep-1e-8)pilot.direction*=-1;

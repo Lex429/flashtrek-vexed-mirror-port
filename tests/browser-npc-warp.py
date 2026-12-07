@@ -1,5 +1,4 @@
 """Full-fleet NPC departure images, indexed flashes, camera/zoom and pure rendering. No FPS claim."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,7 +9,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[];failed=[]
 try:
     with sync_playwright() as p:
-        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
+        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
         page.add_init_script("""(()=>{const raf=requestAnimationFrame;window.requestAnimationFrame=fn=>{if(fn.name==='draw')window.__npcDraw=fn;return raf(t=>{if(fn.name==='draw'){if(window.__freezeNpcDraw)return;window.__npcStamp=t;}fn(t);});};})()""")
         page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)

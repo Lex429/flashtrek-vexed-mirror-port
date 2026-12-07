@@ -3,7 +3,6 @@
 Compare lamp pixels against the actual verified 665e553 implementation, including
 all seventeen blur phases and integer/fractional raster scales. Evidence is ignored.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import base64
@@ -160,7 +159,6 @@ def main():
             channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
             flags = ['--disable-gpu', '--disable-accelerated-2d-canvas'] if args.cpu else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'] if args.swiftshader else []
             browser = playwright.chromium.launch(headless=True, args=flags, **({'channel': channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             graphics = browser.new_browser_cdp_session().send('SystemInfo.getInfo')
             page = browser.new_page(viewport={'width': 1280, 'height': 850})
             page.on('pageerror', lambda error: errors.append(str(error)))

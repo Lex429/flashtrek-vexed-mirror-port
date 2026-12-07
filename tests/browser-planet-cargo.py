@@ -1,5 +1,4 @@
 """Exercise the planet Cargo controls against the actual game transaction handlers."""
-from browser_fixture_support import use_legacy_dev_fixture
 import json
 import os
 from pathlib import Path
@@ -65,7 +64,6 @@ SETUP = r"""()=>{
 with sync_playwright() as p:
     browser = p.chromium.launch(channel=os.environ.get('BROWSER_CHANNEL', 'msedge'), headless=True,
                                 ignore_default_args=['--hide-scrollbars'])
-    use_legacy_dev_fixture(browser)
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
     page.add_init_script(AUDIO_PROBE)
     page.on('pageerror', lambda e: errors.append(str(e)))

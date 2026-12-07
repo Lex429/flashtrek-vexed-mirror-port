@@ -3,13 +3,7 @@
   'use strict';
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const number=value=>Math.round(value).toLocaleString();
-  const colors={shipyard:'#dfc789',construction:'#9dbfff',station:'#9bd9ce'};
-  // Small chart silhouettes follow the existing 280 / 278 / 274 facility artwork.
-  const shapes={
-    shipyard:`<path class="map-station-frame" d="M -6 -6 -11 -11 M 6 -6 11 -11 M -6 6 -11 11 M 6 6 11 11 M -4 0 H 4 M 0 -4 V 4"/><path class="map-station-glyph" fill-rule="evenodd" d="M -7 -4 -4 -7 H 4 L 7 -4 V 4 L 4 7 H -4 L -7 4 Z M -5 -3 V 3 L -3 5 H 3 L 5 3 V -3 L 3 -5 H -3 Z"/><circle class="map-station-core" r="2.6"/>`,
-    construction:`<path class="map-station-frame" d="M -4 -8 -8 -12 M 4 -8 8 -12 M -5 -5 H -10 M 5 -5 H 10 M -2 0 V 12 H 2 V 0 M -7 4 H 7 M -7 9 H 7"/><path class="map-station-glyph" fill-rule="evenodd" d="M -5 -8 -3 -10 H 3 L 5 -8 V -2 L 3 0 H -3 L -5 -2 Z M -3 -7 V -3 L -2 -2 H 2 L 3 -3 V -7 L 2 -8 H -2 Z"/><path class="map-station-glyph" d="M -8 3 H -4 V 5 H -8 Z M 4 3 H 8 V 5 H 4 Z M -7 8 H -4 V 10 H -7 Z M 4 8 H 7 V 10 H 4 Z"/><circle class="map-station-core" cy="-5" r="1.7"/>`,
-    station:`<g transform="rotate(18)"><path class="map-station-frame" d="M -5 0 H 5 M 0 -5 V 5"/><path class="map-station-glyph" d="M -2 -4 -2 -8 0 -11 2 -8 2 -4 Z M 4 -2 8 -2 11 0 8 2 4 2 Z M 2 4 2 8 0 11 -2 8 -2 4 Z M -4 2 -8 2 -11 0 -8 -2 -4 -2 Z"/><circle class="map-station-core" r="2.7"/></g>`
-  };
+  const colors=window.nativeMapMarkers.colors.facilities;
   function create({root,redraw,onSelect,getSelection,isMarked}){
     const container=root.querySelector('.map-asteroids'),rail=container.querySelector('.map-layer-rail');
     const button=document.createElement('button');button.type='button';button.className='map-category-toggle map-station-toggle';
@@ -32,7 +26,8 @@
       redraw();
     }
     function refresh(){
-      if(!enabled)return;
+      if(!enabled&&!selected())return;
+      if(selected())enabled=true;
       const result=call('station-state');if(!result?.ok)return;data=result;
       const counts={all:data.stations.length};for(const row of data.stations)counts[row.type]=(counts[row.type]||0)+1;
       const options=[{id:'all',name:'All stations'},...data.types],signature=JSON.stringify([counts,filters&&[...filters]]);
@@ -68,7 +63,7 @@
         if(p.x<-18||p.x>width+18||p.y<-18||p.y>height+18)continue;
         const active=row.id===selected(),tracked=row.id===data.target,marked=isMarked?.(row.id);
         if(camera.span>95)markup+=`<path class="map-station-leader" d="M ${point.x} ${point.y} L ${p.x} ${p.y}"/>`;
-        markup+=`<g class="map-station-node${active?' selected':''}${tracked?' tracked':''}" data-station="${escape(row.id)}" role="button" tabindex="0" aria-label="${escape(row.name)} · ${escape(row.services)} · ${number(row.distance)} units" aria-pressed="${active}" transform="translate(${p.x},${p.y})" style="--station-color:${colors[row.type]}"><circle class="map-station-hit" r="16"/><g class="map-station-silhouette" data-marker-shape="${row.type}" aria-hidden="true">${shapes[row.type]||shapes.station}</g>${active||tracked?'<circle class="map-station-selected" r="15"/>':''}${marked?'<path class="map-saved-marker" d="M 8 -14 v -8 h 8 v 5 h -8"/>':''}${active?`<text class="map-label" x="21" y="-12">${escape(row.name)}</text>`:''}</g>`;
+        markup+=`<g class="map-station-node${active?' selected':''}${tracked?' tracked':''}" data-station="${escape(row.id)}" role="button" tabindex="0" aria-label="${escape(row.name)} · ${escape(row.services)} · ${number(row.distance)} units" aria-pressed="${active}" transform="translate(${p.x},${p.y})" style="--station-color:${colors[row.type]}"><circle class="map-station-hit" r="16"/>${window.nativeMapMarkers.svgStation(row.type)}${active||tracked?'<circle class="map-station-selected" r="15"/>':''}${marked?'<path class="map-saved-marker" d="M 8 -14 v -8 h 8 v 5 h -8"/>':''}${active?`<text class="map-label" x="21" y="-12">${escape(row.name)}</text>`:''}</g>`;
       }
       const tracked=rows.find(row=>row.id===data.target);if(tracked&&ship){const start=project(ship),end=project(chart(tracked));markup+=`<path class="map-station-route" d="M ${start.x} ${start.y} L ${end.x} ${end.y}"/>`;}
       return markup;

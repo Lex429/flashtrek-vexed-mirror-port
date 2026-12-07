@@ -20,6 +20,7 @@ try:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
         page=browser.new_page(viewport={'width':1440,'height':1000})
+        page.add_init_script(path=str(ROOT/'tests/ore-discovery-ack.js'))
         page.emulate_media(reduced_motion='reduce')
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
@@ -47,6 +48,7 @@ try:
             category='equipment' if key.startswith('equipment:') else 'freight' if key.startswith('freight:') else 'supplies'
             page.locator(f'[data-inventory-filter="{category}"]').click()
             while not page.locator(f'#ship-inventory [data-item-key="{key}"]').count():
+                assert page.locator('[data-inventory-page="next"]').is_enabled(),{'missing':key,'inventory':page.locator('#ship-inventory').inner_text()[:1200]}
                 page.locator('[data-inventory-page="next"]').click()
             page.locator(f'#ship-inventory [data-item-key="{key}"]').click()
         def drop(key,quantity=None):
@@ -56,6 +58,9 @@ try:
             page.locator('[data-transport-out]').click()
             assert 'transported out' in page.locator('.inventory-arrange-hint').inner_text()
             return page.evaluate('__cargoState.cargoContainers.items.at(-1).id')
+        def recover_container(item_id):
+            page.locator(f'[data-cargo-container="{item_id}"]').click()
+            page.locator('#cargo-transport-action').click()
         inventory()
         select('mineral:trellium')
         page.locator('[data-transport-quantity]').fill('2')
@@ -75,6 +80,10 @@ try:
         sources=page.locator('[data-cargo-container] img').evaluate_all('(images)=>images.map(i=>i.getAttribute("src"))')
         assert all('assets/cargo-containers/' in s for s in sources)
         assert len(set(sources))==2
+        for marker in page.locator('[data-cargo-container]').all():
+            assert marker.inner_text()==''
+            assert marker.get_attribute('title')=='Unidentified object · Shift or click to select'
+            assert marker.get_attribute('aria-label')=='Unidentified object. Select to identify.'
         page.wait_for_timeout(900)
         page.screenshot(path=str(OUT/'containers-floating.png'))
         # The manual containers are outside automatic ore pickup ownership.
@@ -85,22 +94,24 @@ try:
         page.reload()
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate("""()=>{const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(s){window.__cargoState=s;return restore(s);};}""")
-        page.locator('[data-menu="continue"]').click()
+        try:page.locator('[data-menu="continue"]').click()
+        except Exception:
+            print(json.dumps({'continue':page.evaluate('''()=>({normal:!!nativeSaveStorage.read('normal'),dev:!!nativeSaveStorage.read('dev'),containers:nativeSaveStorage.read('normal')?.cargoContainers?.items?.length,normalDisabled:document.querySelector('[data-menu="continue"]').disabled,devDisabled:document.querySelector('[data-menu="continue-dev"]').disabled})'''),'errors':errors}));raise
         page.wait_for_function('()=>window.__cargoState?.cargoContainers?.items.length===3')
         page.evaluate("""()=>{window.__flightBlocked=nativeSimulation.blocked;nativeSimulationHost.checkpoint();window.nativeSimulation={...nativeSimulation,blocked:()=>true};dispatchEvent(new Event('native-flightgatechange'));}""")
         page.wait_for_selector(f'[data-cargo-container="{hardware}"]')
-        page.locator(f'[data-cargo-container="{hardware}"]').click()
+        recover_container(hardware)
         assert page.evaluate('id=>__cargoState.shipEquipment.instances[id]?.condition',stored_id)==31
         assert page.evaluate('Object.values(__cargoState.shipEquipment.instances).some(i=>i.condition===31&&i.upgrades.level===2&&i.readyAt===123.75)')
-        page.locator(f'[data-cargo-container="{food}"]').click()
+        recover_container(food)
         assert page.evaluate('__cargoState.food')==12
         # Partial capacity leaves the uncollected contents in the same container.
         page.evaluate('()=>{const s=__cargoState;s.deuranium=nativeShipDefinitions.forEntity(s).cargo-nativeShipEquipment.cargoUsed(s)-2;}')
-        page.locator(f'[data-cargo-container="{ore}"]').click()
+        recover_container(ore)
         assert page.evaluate('__cargoState.minerals.trellium')==17
         assert page.evaluate('__cargoState.cargoContainers.items[0].amount')==3
         page.evaluate('__cargoState.deuranium-=3')
-        page.locator(f'[data-cargo-container="{ore}"]').click()
+        recover_container(ore)
         page.wait_for_function('()=>__cargoState.cargoContainers.items.length===0')
         assert page.evaluate('__cargoState.minerals.trellium')==20
         # Real animation uses the ore renderer and shared game clock in both directions.
@@ -130,7 +141,35 @@ try:
         assert marker.evaluate('b=>getComputedStyle(b).backgroundColor')=='rgba(0, 0, 0, 0)'
         assert marker.evaluate('b=>getComputedStyle(b).outlineStyle')=='none'
         page.screenshot(path=str(OUT/'container-hover.png'))
-        marker.click()
+        # Actual Shift taps select the container; Ctrl uses the same transporter as clicking.
+        page.evaluate('''id=>{const s=__cargoState,item=nativeCargoContainers.available(s).find(p=>p.id===id),ship=nativeShipDefinitions.describe(s,s,{category:'player'});s.angle=Math.atan2(item.y-ship.y,item.x-ship.x);nativeShipSystems.refreshShip(s,s,'player');}''',animated)
+        page.locator('#space').focus()
+        page.keyboard.press('ShiftLeft')
+        page.wait_for_function('id=>nativeTargetingActions.snapshot().lock==="cargo-container:"+id',arg=animated)
+        page.wait_for_function('id=>document.querySelector(`[data-cargo-container="${id}"]`)?.dataset.targeted==="true"',arg=animated)
+        assert page.locator('#cargo-transport-action').inner_text()=='TELEPORT [CTRL]'
+        assert 'Food × 1' in marker.get_attribute('aria-label')
+        assert 'Food' in marker.get_attribute('title')
+        page.keyboard.down('ShiftLeft')
+        page.wait_for_timeout(550)
+        page.keyboard.up('ShiftLeft')
+        assert page.evaluate('nativeTargetingActions.snapshot().lock') is None
+        page.wait_for_function('id=>document.querySelector(`[data-cargo-container="${id}"]`)?.getAttribute("aria-label")==="Unidentified object. Select to identify."',arg=animated)
+        page.keyboard.press('ShiftRight')
+        page.wait_for_function('id=>nativeTargetingActions.snapshot().lock==="cargo-container:"+id',arg=animated)
+        # Inventory text fields consume modifier presses without transporting the lock.
+        inventory()
+        select('supply:food')
+        page.locator('[data-transport-quantity]').focus()
+        page.keyboard.press('ControlLeft')
+        assert page.evaluate('__cargoState.food')==11
+        assert page.evaluate('id=>__cargoState.cargoContainers.items.some(p=>p.id===id)',animated)
+        page.locator('[data-equipment-action="cancel"]').click()
+        page.locator('.inventory-close').click()
+        page.locator('#space').focus()
+        page.wait_for_function('id=>document.querySelector(`[data-cargo-container="${id}"]`)?.dataset.targeted==="true"',arg=animated)
+        page.screenshot(path=str(OUT/'container-shift-selected.png'))
+        page.keyboard.press('ControlRight')
         shimmer('in')
         page.screenshot(path=str(OUT/'container-dematerializing.png'))
         page.wait_for_function('()=>!document.querySelector("[data-cargo-transport]")')
@@ -150,6 +189,7 @@ try:
         page.wait_for_selector(f'[data-cargo-container="{phone}"]')
         page.locator(f'[data-cargo-container="{phone}"]').focus()
         page.keyboard.press('Enter')
+        page.locator('#cargo-transport-action').click()
         assert page.evaluate('__cargoState.food')==12
         # Failed durable writes retain both the original item and world container.
         page.set_viewport_size({'width':1440,'height':1000})
@@ -172,10 +212,55 @@ try:
         page.evaluate('resumeNativeGame("normal")')
         page.wait_for_function('()=>window.__cargoState?.devMode===false')
         assert page.evaluate('__cargoState.cargoContainers.items.length')==1
+        # Ctrl retains its mining action when the current lock is an asteroid.
+        mining_rock=page.evaluate('''()=>{
+          const s=__cargoState,rock=nativeSolAsteroids.forSystem(1).find(r=>r.oreType==='trellium'&&!s.minedAsteroids?.includes(r.slotId)&&!s.destroyedAsteroids?.includes(r.slotId));
+          const base=vexedSolFlight.shipPosition({...s,x:0,y:0});
+          Object.assign(s,{system:1,x:rock.x-base.x-180,y:rock.y-base.y,angle:0,speed:0,landed:false,phase:'flight',localCruise:null,arrivalApproach:null});
+          nativeShipMotion.stop(s);nativeShipEquipment.grant(s,'mining-laser-quantum',{location:'slot',slot:0});
+          nativeTargetingActions.clear();nativeAsteroidCombat.select(rock);nativeShipSystems.invalidate(s);
+          nativeSimulationHost.checkpoint();window.nativeSimulation={...nativeSimulation,blocked:__flightBlocked};dispatchEvent(new Event('native-flightgatechange'));
+          return rock.slotId;
+        }''')
+        page.locator('#space').focus()
+        page.keyboard.press('ControlLeft')
+        page.wait_for_function('id=>nativeAsteroidCombat.miningVisual(__cargoState)?.rock.slotId===id||__cargoState.minedAsteroids.includes(id)',arg=mining_rock)
+        page.wait_for_function('id=>__cargoState.minedAsteroids.includes(id)',arg=mining_rock,timeout=20000)
+        assert page.evaluate('__cargoState.cargoContainers.items.length')==1
+        # The ordinary selection square identifies contents; real Space fire destroys them.
+        page.evaluate('''()=>{const s=__cargoState;Object.assign(s,{x:9000,y:9000,angle:0,speed:0});nativeShipMotion.stop(s);nativeManualFlight.initializeRegion(s);nativeShipSystems.refreshShip(s,s,'player');
+          const draw=nativeAsteroidCombat.drawTargetFrame;window.__containerFrame=null;nativeAsteroidCombat.drawTargetFrame=function(ctx,model,...args){if(model.kind==='STORAGE CONTAINER')window.__containerFrame=model;return draw(ctx,model,...args);};}''')
+        inventory()
+        destroyed=drop('equipment:'+stored_id)
+        assert page.evaluate('id=>!__cargoState.shipEquipment.instances[id]',stored_id)
+        page.locator('.inventory-close').click()
+        dead_marker=page.locator(f'[data-cargo-container="{destroyed}"]')
+        dead_marker.wait_for(state='visible')
+        assert dead_marker.get_attribute('title')=='Unidentified object · Shift or click to select'
+        page.evaluate('''id=>{const s=__cargoState,t=nativeCargoContainers.target(s,id),ship=nativeShipDefinitions.describe(s,s,{category:'player'});s.angle=Math.atan2(t.y-ship.y,t.x-ship.x);nativeShipSystems.refreshShip(s,s,'player');}''',destroyed)
+        page.locator('#space').focus()
+        page.keyboard.press('ShiftLeft')
+        page.wait_for_function('id=>nativeTargetingActions.snapshot().lock==="cargo-container:"+id',arg=destroyed)
+        page.wait_for_function('()=>window.__containerFrame?.name==="Standard warp engine × 1"&&__containerFrame.hull===1')
+        page.screenshot(path=str(OUT/'container-normal-target-frame.png'))
+        page.evaluate('''()=>{const fire=nativeCombatShots.fire;window.__containerFireRequests=0;nativeCombatShots.fire=function(...args){__containerFireRequests++;return fire(...args);};}''')
+        page.keyboard.down('Space')
+        page.wait_for_function('id=>!__cargoState.cargoContainers.items.some(p=>p.id===id)',arg=destroyed,timeout=15000)
+        page.wait_for_timeout(300)
+        page.keyboard.up('Space')
+        assert page.evaluate('__containerFireRequests')==1
+        assert page.evaluate('id=>!__cargoState.shipEquipment.instances[id]',stored_id)
+        assert page.evaluate('id=>nativeSaveStorage.read("normal").cargoContainers.items.some(p=>p.id===id)',destroyed) is False
+        page.screenshot(path=str(OUT/'container-destroyed.png'))
+        page.evaluate('resumeNativeGame("normal")')
+        page.wait_for_function('id=>!__cargoState.cargoContainers.items.some(p=>p.id===id)',arg=destroyed)
+        assert page.evaluate('id=>!__cargoState.shipEquipment.instances[id]',stored_id)
         assert not errors,errors
         report={'passed':True,'actualInventoryDrop':True,'generatedContainerArt':sources,'continuePreservesContents':True,
                 'equipmentConditionAndUpgrades':True,'partialCapacity':True,'manualRecovery':True,'phoneAndKeyboard':True,'failedSaveRollback':True,'normalDevSeparation':True,
-                'oreTransportRenderer':True,'materializeAndDematerialize':True,'transparentHover':True,'sharedPauseClock':True,'javascriptErrors':errors}
+                'oreTransportRenderer':True,'materializeAndDematerialize':True,'transparentHover':True,'sharedPauseClock':True,
+                'shiftSelectAndHoldClear':True,'ctrlTeleport':True,'ctrlStillMinesAsteroids':True,'inventoryModifierGuard':True,
+                'contentsHiddenUntilSelected':True,'sharedSelectionFrame':True,'spaceFiresRealWeapon':True,'destructionPersists':True,'heldFireStopsAtDestroyedTarget':True,'javascriptErrors':errors}
         (OUT/'report.json').write_text(json.dumps(report,indent=2))
         print(json.dumps(report))
         browser.close()

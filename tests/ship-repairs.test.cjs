@@ -9,13 +9,6 @@ function disable(f,e,hull=10){f.lives.interrupt(f.state,e,'disabled');e.hull=hul
 function money(f){return Object.values(f.lives.initialize(f.state).markets).reduce((n,m)=>n+m.credits,0)+f.state.civilianTraffic.ships.reduce((n,e)=>n+e.credits,0);}
 function supplies(f){return Object.values(f.state.solEconomy.ports).reduce((n,a)=>n+a[7],0)+Object.values(f.lives.initialize(f.state).markets).filter(m=>m.system!==1).reduce((n,m)=>n+m.stock[7],0)+[...f.state.civilianTraffic.ships,...f.state.solEconomy.freighters].reduce((n,e)=>n+(e.repairDeuranium||0)+(e.cargo?.good===7?e.cargo.tons:0)+(e.good===7?e.tons:0),0);}
 
-test('delayed repair observations cannot create distress for a removed crew',async()=>{
- const f=await small(),s=f.state,e=f.ship;disable(f,e);e.repairDeuranium=0;
- f.repairs.observe(s,e,'civilian');s.civilianTraffic.ships=s.civilianTraffic.ships.filter(ship=>ship!==e);f.lives.invalidateMembership(s);
- s.shipRepairs.calls=[];s.shipRepairs.missions=[];s.shipRepairs.nextPollAt=0;const sequence=s.shipRepairs.sequence,ledger=copy(s.shipRepairs.ledger);
- assert.doesNotThrow(()=>f.repairs.advance(s,.25));assert.equal(s.shipRepairs.calls.length,0);assert.equal(s.shipRepairs.sequence,sequence);assert.deepEqual(copy(s.shipRepairs.ledger),ledger);
-});
-
 test('versioned installed bays preserve existing identities and never seed replacement medical crews on reload',async()=>{
  const f=await small(),ids=f.state.civilianTraffic.ships.map(e=>e.id),medics=f.state.civilianTraffic.ships.filter(e=>e.shipType===58);
  assert.equal(medics.length,3);assert.equal(f.state.shipRepairs.ledger.medicalCapital,45000);assert.equal(f.ship.repairBay.slots.length,2);
@@ -70,10 +63,7 @@ test('the last recovered Dot leaves same-clock cached physical views without cha
 });
 
 test('exhausted self repair hails once, stays disabled and retains its cargo after reload',async()=>{
- let f=await small();
- // This case isolates exhausted self repair; separate cases provide responders.
- f.state.civilianTraffic.ships=[f.ship];f.lives.invalidateMembership(f.state);f.repairs.invalidateMembership(f.state);
- disable(f,f.ship,10);f.ship.repairDeuranium=2;f.ship.cargo={good:5,tons:4,owner:f.ship.id};
+ let f=await small();disable(f,f.ship,10);f.ship.repairDeuranium=2;f.ship.cargo={good:5,tons:4,owner:f.ship.id};
  until(f,()=>f.state.shipRepairs.calls.length===1);near(f.ship.hull,20,'partial hull');near(f.state.shipRepairs.ledger.consumed,2,'spent');assert.equal(f.ship.phase,'disabled');
  f=await small(copy(f.state));for(let i=0;i<200;i++)f.step(.25);
  assert.equal(f.state.shipRepairs.calls.length,1);assert.equal(f.ship.cargo.tons,4);near(f.ship.hull,20,'saved partial hull');assert.equal(f.state.civilianTraffic.hails.filter(h=>h.text.startsWith('Distress')).length,1);

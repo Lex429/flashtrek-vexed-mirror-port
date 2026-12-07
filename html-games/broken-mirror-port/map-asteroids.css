@@ -38,7 +38,7 @@
 #galaxy-map .map-survey-facet{fill:none;stroke:var(--mineral-color);stroke-opacity:.5;stroke-width:.8}
 #galaxy-map .map-survey-crater{fill:#101a20;stroke:var(--mineral-color);stroke-opacity:.6;stroke-width:.65}
 #galaxy-map .map-survey-rock:hover .map-survey-glyph,#galaxy-map .map-survey-rock:focus-visible .map-survey-glyph,#galaxy-map .map-survey-rock.selected .map-survey-glyph{fill:#415951;stroke:#e6fff7;stroke-width:1.6}
-#galaxy-map .map-survey-selected{fill:none;stroke:#b1efdb;stroke-width:1;stroke-dasharray:2 2;pointer-events:none}
+#galaxy-map .map-survey-selected{fill:none;stroke:var(--map-selection-color,#b1efdb);stroke-width:1;stroke-dasharray:2 2;pointer-events:none}
 #galaxy-map .map-survey-cluster{cursor:pointer;outline:none}
 #galaxy-map .map-survey-cluster-badge{fill:#192b25;stroke:#679985;stroke-width:1}
 #galaxy-map .map-survey-cluster-leader{fill:none;stroke:#67998580;stroke-width:1;pointer-events:none}

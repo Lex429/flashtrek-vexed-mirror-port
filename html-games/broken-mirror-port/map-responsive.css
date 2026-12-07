@@ -5,7 +5,7 @@
  #galaxy-map .map-controls{gap:6px}
  #galaxy-map button{font-size:12px;padding:9px 12px}
  #galaxy-map .map-destination{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:13px 14px;min-height:0}
- #galaxy-map .map-actions{justify-content:flex-end}
+ #galaxy-map .map-actions{justify-content:end;width:100%}
  #galaxy-map .map-scale{left:8px;top:8px}
  #galaxy-map .map-help{left:14px;font-size:10px}
  #galaxy-map .map-legend{left:14px;right:14px;gap:5px 12px;font-size:9px}
@@ -21,7 +21,7 @@
  #galaxy-map h2{font-size:18px}
  #galaxy-map .map-controls [data-action="center"]{max-width:64px;white-space:normal;line-height:1.2}
  #galaxy-map .map-destination{padding:11px 12px;gap:10px}
- #galaxy-map .map-actions{justify-content:stretch;gap:6px}
+ #galaxy-map .map-actions{grid-template-columns:38px minmax(0,.9fr) minmax(0,1.1fr);justify-content:stretch;gap:6px}
  #galaxy-map .map-actions button:not(.map-marker){flex:1}
  #galaxy-map .map-marker{width:38px;min-width:38px}
  #galaxy-map h3{font-size:17px}

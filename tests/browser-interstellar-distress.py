@@ -1,5 +1,4 @@
 """Actual flight visibility, shared distress response, inspection and Continue."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -25,7 +24,6 @@ def main():
         with sync_playwright() as p:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             page=browser.new_page(viewport={'width':1440,'height':900})
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)

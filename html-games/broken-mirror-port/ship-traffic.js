@@ -4,7 +4,7 @@
   'use strict';
   const runtimes=new WeakMap(),key=s=>s.category+':'+s.id;
   const motion=()=>window.nativeShipMotion,time=s=>window.nativeSimulation.seconds(s);
-  const eligible=e=>e&&e.hull>0&&!e.journey&&!['destroyed','warp','arriving'].includes(e.phase);
+  const eligible=e=>e&&e.hull>0&&!e.sporeDrive?.phase&&!window.nativeShipCloak?.collisionPhased(e)&&!e.journey&&!['destroyed','warp','arriving'].includes(e.phase);
   function runtime(state){let rt=runtimes.get(state);if(!rt){rt={plannedAt:-Infinity,offscreenAt:time(state),lastPoses:new Map(),contacts:new Map(),history:[],plans:0,checks:0,describedAt:-1,descriptions:new Map(),checkedLegs:new WeakMap()};runtimes.set(state,rt);}return rt;}
   // Independent systems cannot collide with one another. Keep their existing
   // five-Hz work, but phase its admission across the twelve physical steps.
@@ -309,7 +309,7 @@
     }
   }
   function steer(state,ship,command,profile){
-    if(ship.category==='player'||command.trafficHandled||command.hold||command.coast)return command;
+    if(ship.collisionPhased||ship.category==='player'||command.trafficHandled||command.hold||command.coast)return command;
     const reach=Math.max(200,Math.hypot(ship.vx,ship.vy)*6+motion().shipRadius(ship)+80);
     const ships=window.nativeShipSystems.query(state,{system:ship.system,minX:ship.x-reach,minY:ship.y-reach,maxX:ship.x+reach,maxY:ship.y+reach,predictSeconds:6,categories:['player','tug','civilian','repair-drone','prometheus']}).bystanders.filter(s=>eligible(s.entity));
     if(command.velocity){
@@ -411,6 +411,12 @@
         if(seen.has(pairId))continue;seen.add(pairId);
         if(window.nativePrometheus?.ignoreContact(state,a,b))continue;
         const result=motion().shipPairContact(a,b,elapsed);if(!result)continue;
+        // Physical contact reveals ordinary cloaks even at zero closing speed
+        // and without hull damage. Phase cloaks never produce this contact.
+        for(const ship of [a,b])if(window.nativeShipCloak?.active(ship.entity)){
+          window.nativeShipCloak.deactivate(state,ship.entity,'Ship contact revealed the cloak');
+          Object.assign(ship,window.nativeShipDefinitions.describe(state,ship.entity,{category:ship.category}));
+        }
         // Stable history keys are needed only for actual contacts, not every
         // broad-phase candidate and its reverse ordering.
         const pair=[key(a),key(b)].sort().join('|');
@@ -429,5 +435,6 @@
     for(const s of ships)rt.lastPoses.set(key(s),{x:s.x,y:s.y,system:s.system,at});
     for(const [k,t] of rt.contacts)if(at-t>1)rt.contacts.delete(k);
   }
-  window.nativeShipTraffic=Object.freeze({advance,collide,steer,avoidance,clearSpawn,snapshot(state){const rt=runtime(state);return {plans:rt.plans,neighborChecks:rt.checks,neighborCellChecks:rt.neighborCellChecks||0,neighborEntryChecks:rt.neighborEntryChecks||0,contacts:rt.history.map(e=>({...e}))};}});
+  function forgetPose(state,ship){const rt=runtimes.get(state);if(!rt)return;rt.lastPoses.delete(key(ship));rt.descriptions.delete(ship.entity);rt.describedAt=-Infinity;}
+  window.nativeShipTraffic=Object.freeze({advance,collide,steer,avoidance,clearSpawn,forgetPose,snapshot(state){const rt=runtime(state);return {plans:rt.plans,neighborChecks:rt.checks,neighborCellChecks:rt.neighborCellChecks||0,neighborEntryChecks:rt.neighborEntryChecks||0,contacts:rt.history.map(e=>({...e}))};}});
 })();

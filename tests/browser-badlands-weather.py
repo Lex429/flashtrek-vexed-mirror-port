@@ -1,5 +1,4 @@
 """Normal-game Badlands storms, shared tile coordinates and real vortex damage."""
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import http.server
@@ -31,12 +30,11 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport=dict(width=1280, height=800), reduced_motion='no-preference')
         page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
         page.on('pageerror', lambda e: report['errors'].append(str(e)))
         page.on('response', lambda r: report['failedRequests'].append(r.url) if r.status >= 400 else None)
-        page.goto('http://127.0.0.1:7790/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto('http://127.0.0.1:7790/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&nativeBadlandsWeather&&document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate('''()=>{
           const material=nativeNebulaMaterial;window.__weatherMaterial=material;window.nativeNebulaMaterial=Object.create(material,{renderPair:{value:function(...args){if(args[4]?.vortices?.some(v=>v.id.startsWith('badlands-vortex:')))window.__weatherDraw=args;return material.renderPair(...args);}}});
@@ -64,11 +62,7 @@ try:
         report['weather'] = page.evaluate('''()=>{const g=nativeGalaxyFog.snapshot();return {normal:!__weatherState.devMode,storm:g.storm,fire:g.fire,drawVortices:__weatherDraw[4].vortices.map(v=>({id:v.id,radius:v.radius})),cores:g.cores.length};}''')
         assert report['weather']['normal'] and report['weather']['drawVortices']
         assert all(64 <= v['radius'] <= 98 for v in report['weather']['drawVortices'])
-        page.wait_for_function('''()=>{
-          const materials=nativeGalaxyFog.materials();
-          if(!materials.some(m=>m.vortices?.length)||!materials.some(m=>m.sheets?.length)||!nativeGalaxyFog.snapshot().storm.flashes.some(e=>e.kind==='sheet'&&e.glow>.6))return false;
-          window.__weatherTileSimulation=nativeSimulation;window.nativeSimulation={...nativeSimulation,blocked:()=>true};nativeSimulationHost.checkpoint();return true;
-        }''', timeout=45000)
+        page.wait_for_function('()=>nativeGalaxyFog.snapshot().storm.flashes.some(e=>e.kind==="sheet"&&e.glow>.6)', timeout=45000)
         page.screenshot(path=str(OUT / 'normal-game-sheet-lightning.png'))
         report['tiles'] = page.evaluate('''()=>{
           const s=__weatherState,g=nativeGalaxyFog.snapshot(),worldHeat=g.fire.fronts,worldSheets=g.storm.flashes.filter(e=>e.sheet).map(e=>e.sheet);let vortexMatches=0,heatMatches=0,sheetMatches=0;
@@ -90,7 +84,6 @@ try:
           for(let y=2;y<out.height-2;y++)for(let x=2;x<out.width-2;x++){const i=(y*out.width+x)*4;if([i,i-4,i+4,i-out.width*4,i+out.width*4].some(j=>alpha[j+3]<250))continue;samples++;if(rgba[i+3]>2)leaks++;}
           if(samples<5||leaks)throw Error('Production weather covered the ship '+JSON.stringify({samples,leaks}));if(JSON.stringify(__weatherState)!==before)throw Error('Weather painting changed gameplay');return {samples,leaks,drawReadOnly:true};
         }''')
-        page.evaluate('()=>{window.nativeSimulation=__weatherTileSimulation;nativeSimulationHost.checkpoint();}')
         page.keyboard.up('x')
         page.keyboard.press('Escape')
         page.wait_for_function('()=>nativePause.active')

@@ -7,8 +7,21 @@ the inventory tile when empty and releasing their ordinary cargo weight.
 Fitted equipment must first be unequipped; assigned Prometheus weapons and
 delivery-contract cargo remain protected.
 
-Close Inventory to see the containers. Each marker displays its contents and
-quantity; selecting it within 350 global world units transports belongings aboard.
+Close Inventory to see sealed containers with no contents labels. Tap **Shift**
+or click a container to identify it. Selection uses the ordinary ship/asteroid
+target square, contents name, quantity and hull meter. Unselected hover titles
+and accessible labels remain generic. Clearing the lock hides the contents again.
+Press either **Ctrl** key, double-click, or use **TELEPORT [CTRL]** to recover the
+selected container within 350 global world units. Quick Shift taps cycle targets;
+holding Shift clears the lock. Ctrl still mines a selected asteroid. Inventory
+and text fields never activate flight shortcuts.
+
+**Space** fires the actual fitted weapon at a selected container. Containers have
+three hull points and no shields. Firing retains normal range, arc, recharge,
+interception and projectile travel; an intervening object can receive the shot.
+Destroyed containers and all contents are permanently removed after a verified
+save. Destruction grants no ore, money or replacement equipment, and Continue
+cannot respawn the container. Holding Space stops when that target disappears.
 If only part of a stack fits, the remainder stays in that same container.
 Automatic mining transport never collects these deliberately stored belongings.
 Containers do not expire. Their saved global positions survive travel and Continue.
@@ -20,8 +33,18 @@ drones and other equipment; no loose equipment artwork is shown in space.
 name, amount, original system and a global motion pose timestamped with the
 shared simulation clock. A pure sample uses `ship-motion.step` for gentle coast
 and tumble; pause and hidden-tab gates retain the shared clock's behavior.
-Rendering neither integrates saved state nor grants items. Containers are cargo
-pickup markers, not additional ships or NPC encounters.
+Rendering neither integrates saved state nor grants items. Containers register as
+lightweight destructibles through `ship-systems.js`, with pure global pose samples.
+They participate in shared weapon queries without becoming fleet actors, NPC jobs,
+ship physics entries or galaxy inspection rows. `refreshDestructibles` publishes
+membership/health changes without rebuilding ship membership.
+
+`ship-damage.apply` computes damage on a transaction draft with ship hardware,
+publication and feedback disabled. The cargo owner commits hull/contents changes
+through the verified save writer, then requests the existing shared hull sparks,
+explosion and sound. A failed write retains the previous hull and belongings.
+Saved optional per-container `hull` defaults to three for older records; the root
+`destroyed` count records completed losses without changing version-1 compatibility.
 
 Equipment stays in an empty version-2 equipment holder with `storageContainer:true`.
 The shared `weapon-loadout.transfer` owner moves the actual instance and preserves
@@ -64,5 +87,10 @@ capacity rules. `python tests/browser-cargo-containers.py` exercises real Invent
 buttons, both generated images, floating markers, Continue, recovery, partial
 capacity, phone controls, keyboard interaction and failed-save rollback. It also
 checks the shared ore renderer in both directions, actual canvas pixels, transparent
-hover styling and pause/resume with the shared clock. Evidence
+hover styling and pause/resume with the shared clock. Real keypresses cover both
+Shift keys, hold-to-clear, Ctrl teleport, Inventory modifier guards, hidden contents,
+the shared target frame, actual Space fire, destroyed-target hold cancellation and
+destruction persistence. Targeting unit coverage is in
+`tests/player-targeting.test.cjs`; cargo descriptors use shared weapon eligibility
+and collision queries without entering the NPC or ship actor collections. Evidence
 is written under `test-results/cargo-containers/` and is not committed.

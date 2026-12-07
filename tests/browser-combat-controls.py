@@ -1,5 +1,4 @@
 """Real active-entry held controls, target ordering and quiet fitted-weapon checks."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -28,18 +27,21 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         # This fixture advances RAF explicitly. Host admission uses that same
         # clock, so a slow browser round trip cannot invent extra manual steps.
         page.add_init_script("""Object.defineProperty(window,'nativeSimulationFrame',{configurable:true,set(api){delete window.nativeSimulationFrame;window.nativeSimulationFrame={...api,createHostTime:options=>api.createHostTime({...options,now:()=>window.__controlsClock??performance.now()})};}});""")
-        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off',wait_until='domcontentloaded',timeout=120000)
         page.wait_for_function('() => nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate("""() => {
           const advance=nativeCivilianTraffic.advance;
           nativeCivilianTraffic.advance=(state,dt)=>{window.__controlsState=state;return window.__controlFixture?undefined:advance(state,dt);};
+          // These controller fixtures deliberately use two stationary dummy
+          // crews, including hulls excluded from Sol's ordinary fleet policy.
+          const sol=nativeSolTraffic;
+          window.nativeSolTraffic={...sol,reconcile(...args){return window.__controlFixture?{moved:0}:sol.reconcile(...args);},permits(...args){return window.__controlFixture||sol.permits(...args);}};
           startNativeDevGame();
         }""")
         page.wait_for_function('() => window.__controlsState && window.__testPlayerArtReady() && nativeSolAsteroids.placements.length', timeout=120000)
@@ -72,7 +74,9 @@ try:
             // rocks now exist around the old distant fixture coordinates too.
             state.minedAsteroids=nativeSolAsteroids.nearby(1,origin,5000).map(rock=>rock.slotId);
             const target={...clone(template),id:98501,name:'Control target',shipType:47,system:1,phase:'cruise',scriptedDemo:'controls',x:origin.x+distance,y:origin.y,heading:Math.PI/2,speed:0,hull:100000,shields:100000};
-            for(const key of ['localLeg','journey','motionSpin','motionKick','combatAI','disputeId','retaliationId'])delete target[key];
+            // The synthetic target must not inherit a real crew's saved travel
+            // job: query-time route sampling can otherwise warp it out mid-test.
+            for(const key of ['localLeg','lifeLeg','journey','travelResume','task','motionFlow','motionSpin','motionKick','combatAI','disputeId','retaliationId','factionResponse'])delete target[key];
             nativeShipMotion.stop(state);nativeShipMotion.stop(target);
             state.civilianTraffic.ships=[target];
             if(two)state.civilianTraffic.ships.push({...clone(target),id:98502,name:'Attacker',x:origin.x+Math.min(distance,190),y:origin.y-90,retaliationTargetId:'player',retaliationUntil:nativeSimulation.seconds(state)+60});

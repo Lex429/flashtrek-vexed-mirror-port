@@ -6,9 +6,11 @@
     days=Math.max(0,Number(days)||0);
     if(!state||!Number.isFinite(days)||!days||window.nativeSimulation.blocked())return 0;
     if(window.nativeSimulationFrame?.transitionReady&&!window.nativeSimulationFrame.transitionReady(state))return 0;
+    if(window.nativeShipCloak?.active(state))window.nativeShipCloak.deactivate(state,state,'Cloak disengaged for transit');
     const elapsed=window.nativeSimulation.advance(state,days*secondsPerDay);
     if(!elapsed)return 0;
     state.day=(Number(state.day)||0)+days;
+    window.nativeShipCloak?.advance(state,elapsed);
     window.nativeAsteroidMotion?.advance(state,elapsed);
     window.nativePopulation?.advanceDays(state,days,random);
     // Scheduling owners retain any bounded catch-up debt in the save.

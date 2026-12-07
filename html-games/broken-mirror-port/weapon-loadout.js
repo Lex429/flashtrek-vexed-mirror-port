@@ -3,6 +3,7 @@
  'use strict';
  const kinds=['weapon','repairDrone','ability','engineering','shield'];
  const catalog={
+  'phase-cloak':{id:'phase-cloak',category:'ability',name:'Phase Cloaking Device',price:48000,shipyardOnly:true,recharge:130,cloak:{cost:15,drain:2,phase:true,tier:2},icon:'../flashtrek-broken-mirror/showcase-assets/weapon-icon-remastered-22.png',description:'Advanced cloak [K]. Pass through ships and asteroids without revealing yourself. Shields down; costs 15 antimatter to engage and 2 per second. Weapons, mining, hull damage and tachyon scans reveal you. Reappears in clear space; 10s recharge.'},
   'mining-laser':{id:'mining-laser',category:'ability',name:'Basic mining laser',price:120,mining:{tier:1,speed:1,beamColor:'#36c9ff',coreColor:'#d8faff'},icon:'assets/equipment/mining-laser-basic.svg',description:'Tier 1 / 5. 1x mining speed; cuts common ore in 7.15s. Fit in a mining / ability bay. Mines Deuranium, Trellium and Tritanium.'},
   'mining-laser-focused':{id:'mining-laser-focused',category:'ability',name:'Focused mining laser',price:600,mining:{tier:2,speed:1.5,beamColor:'#69df94',coreColor:'#e3ffeb'},icon:'assets/equipment/mining-laser-focused.svg',description:'Tier 2 / 5. 1.5x mining speed; cuts common ore in 4.77s. Fit in a mining / ability bay. Also unlocks Dilithium and Gallicite.'},
   'mining-laser-industrial':{id:'mining-laser-industrial',category:'ability',name:'Industrial mining laser',price:2400,mining:{tier:3,speed:2,beamColor:'#ffbd5c',coreColor:'#fff1d8'},icon:'assets/equipment/mining-laser-industrial.svg',description:'Tier 3 / 5. 2x mining speed; cuts common ore in 3.58s. Fit in a mining / ability bay. Also unlocks Benamite and Iridium.'},
@@ -68,6 +69,7 @@
  }
  function fittingChanged(state,holder){
   if(!state||holder.storageContainer)return;
+  window.nativeShipCloak?.reconcile(state,holder);
   const category=holder===state?'player':state.solEconomy?.freighters?.includes(holder)?'tug':'civilian';
   if(window.nativeShipSystems?.refreshShip)window.nativeShipSystems.refreshShip(state,holder,category);
   else window.nativeShipSystems?.invalidate?.(state,holder.system??state.system);

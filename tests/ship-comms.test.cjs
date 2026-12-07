@@ -1,0 +1,256 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {fixture}=require('./npc-economy-fixture.cjs');
+const copy=v=>JSON.parse(JSON.stringify(v)),save=()=>({ok:true});
+async function setup(options={}){
+ const f=await fixture({full:false,economic:false,regional:true,...options}),w=f.window,s=f.state,h=f.ship;
+ for(const file of ['fleet-transfers.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
+ Object.assign(s,{shipName:'Wayfarer',system:1,x:90000,y:90000,hull:50,phase:'flight',landed:false,latinum:10000,deuranium:0,minerals:{trellium:10},solFreightHold:{5:6},localContracts:[]});
+ Object.assign(h,{system:1,x:90100,y:90000,hull:100,phase:'holding',credits:5000,cargo:{good:5,tons:8},oreHold:0});
+ for(const key of ['localLeg','journey','task','retaliationTargetId','retaliationId','factionResponse'])delete h[key];
+ w.nativeNpcLives.refreshLocation(s,h);w.nativeShipSystems.refreshShip(s,h,'civilian');
+ w.nativeShipEquipment.ensure(s);w.nativeShipEquipment.ensure(s,h);
+ const api=w.nativeShipComms,ref=api.reference(w.nativeShipSystems.resolve(s,h.id,s.system));
+ assert.ok(ref);assert.equal(api.status(s,ref).ok,true);
+ return {...f,api,ref,h,w,s};
+}
+function demandFixture(f,{armed=false,damage=.7,seed=0}={}){
+ const {s,h,w,ref}=f,bank=w.nativeShipEquipment.ensure(s,h),max=w.nativeShipDefinitions.forEntity(s,h).hull;
+ h.hull=max*(1-damage);h.shields=0;h.crewTraits={version:1,caution:.95,aggression:armed?.95:.05};
+ if(!armed)for(const id of bank.slots.weapon.filter(Boolean)){const index=bank.slots.weapon.indexOf(id);w.nativeShipEquipment.move(s,{holder:h,category:'weapon',fromType:'slot',fromIndex:index,toType:'locker',toIndex:bank.locker.length});}
+ s.shipCommunications={version:1,contacts:{[`${ref.category}:${ref.id}:${ref.generation}`]:{threatSeed:seed}},history:[]};
+ w.nativeShipSystems.refreshShip(s,h,'civilian');
+ return f;
+}
+test('hails, greetings, actual work and consent persist; threats refuse trading without erasing hostile orders',async()=>{
+ const {api,ref,s,h,w}=await setup();assert.match(api.opening(s,ref).text,new RegExp(h.name));
+ assert.equal(api.quote(s,ref,{key:'freight:hold'}).ok,false);
+ assert.equal(api.respond(s,ref,'greet',save).ok,true);
+ assert.equal(api.status(s,ref).contact.greeted,true);
+ assert.match(api.respond(s,ref,'work',save).text,/8 t/);
+ assert.equal(api.respond(s,ref,'trade',save).trade,true);
+ assert.equal(api.quote(s,ref,{key:'freight:hold'}).ok,true);
+ assert.equal(api.respond(s,ref,'threaten',save).ok,true);
+ assert.equal(api.respond(s,ref,'trade',save).refused,true);
+ assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/threat/);
+ w.nativeSimulation.advance(s,121);assert.equal(api.respond(s,ref,'trade',save).trade,true);
+ h.retaliationTargetId='player';h.retaliationUntil=w.nativeSimulation.seconds(s)+60;
+ api.respond(s,ref,'greet',save);assert.equal(h.retaliationTargetId,'player');assert.equal(api.respond(s,ref,'trade',save).refused,true);
+ assert.ok(s.shipCommunications.history.length>=6);
+});
+test('buy and sell move actual stock and conserve both balances with a spread',async()=>{
+ const {api,ref,s,h,w}=await setup();api.respond(s,ref,'trade',save);
+ const initial=s.latinum+h.credits,offer=api.quote(s,ref,{key:'freight:hold',quantity:3});assert.equal(offer.ok,true);
+ const result=w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:3},save);
+ assert.equal(result.ok,true);assert.equal(h.cargo.tons,5);assert.equal(s.solFreightHold[5],9);assert.equal(s.latinum+h.credits,initial);
+ assert.equal(s.latinum,10000-offer.total);
+ const back=w.nativeNpcLives.tradeWithPlayer(s,ref,{direction:'sell',key:'freight:5',quantity:2},save);
+ assert.equal(back.ok,true);assert.equal(s.solFreightHold[5],7);assert.equal(h.fleetStores.stacks['freight:5'],2);assert.equal(h.cargo.tons,5);
+ assert.equal(s.latinum+h.credits,initial);assert.ok(back.total<offer.total/3*2);
+ const bought=w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:5',quantity:2},save);assert.equal(bought.ok,true);assert.equal(h.fleetStores.stacks['freight:5'],undefined);assert.equal(s.solFreightHold[5],9);
+});
+test('spare equipment retains identity, wear, upgrades and readiness while fitted equipment stays protected',async()=>{
+ const {api,ref,s,h,w}=await setup();api.respond(s,ref,'trade',save);
+ const item=w.nativeShipEquipment.grant(s,'standard-engine',{holder:h}).instance;Object.assign(item,{condition:31,readyAt:123.75,upgrades:{level:2}});
+ const result=w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'equipment:'+item.id},save);assert.equal(result.ok,true);
+ assert.equal(s.shipEquipment.instances[result.destinationKey.slice(10)],item);assert.equal(item.condition,31);assert.equal(item.readyAt,123.75);assert.equal(item.upgrades.level,2);
+ const fitted=api.rows(s,ref).find(r=>r.fitted);assert.ok(fitted);assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:fitted.key},save).ok,false);
+});
+test('active cargo, repair supplies, player contracts and job purchasing funds remain committed',async()=>{
+ const {api,ref,s,h,w}=await setup();api.respond(s,ref,'trade',save);
+ h.task={id:'retained-job',status:'active',kind:'freight',requirements:{credits:4900}};h.repairDeuranium=3;
+ s.civilianTraffic.life.reservations[h.task.id]={tons:8,credits:100};
+ s.localContracts=[{id:'player-job',good:5,tons:3}];const commitments=copy({task:h.task,reservations:s.civilianTraffic.life.reservations,contract:s.localContracts});
+ for(const key of ['freight:hold','supply:deuranium'])assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key},save).ok,false);
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{direction:'sell',key:'contract:player-job'},save).ok,false);
+ const sold=w.nativeNpcLives.tradeWithPlayer(s,ref,{direction:'sell',key:'mineral:trellium',quantity:1},save);assert.equal(sold.ok,true);
+ assert.deepEqual(copy({task:h.task,reservations:s.civilianTraffic.life.reservations,contract:s.localContracts}),commitments);assert.equal(h.cargo.tons,8);
+ h.cargo=null;assert.ok(api.funds(h)<100);assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{direction:'sell',key:'mineral:trellium',quantity:9},save).ok,false);
+});
+test('out of range, changed generation, missing stock, insufficient funds and full holds never transfer',async()=>{
+ const {api,ref,s,h,w}=await setup();api.respond(s,ref,'trade',save);
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:9},save).ok,false);
+ s.latinum=0;assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/latinum/);s.latinum=10000;
+ s.deuranium=w.nativeShipDefinitions.forEntity(s).cargo-w.nativeShipEquipment.cargoUsed(s);assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/hold/);s.deuranium=0;
+ h.x=s.x+500;w.nativeShipSystems.refreshShip(s,h,'civilian');assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/350/);
+ h.x=s.x+1900;w.nativeShipSystems.refreshShip(s,h,'civilian');assert.equal(api.status(s,ref).ok,false);
+ h.x=s.x+100;h.lifeGeneration=(h.lifeGeneration||0)+1;w.nativeShipSystems.refreshShip(s,h,'civilian');assert.equal(api.status(s,ref).ok,false);
+});
+test('failed verified saves undo money, stacks, layouts, exact equipment and conversation',async()=>{
+ const {api,ref,s,h,w}=await setup();
+ const none=copy(s);assert.equal(api.respond(s,ref,'greet',()=>({ok:false,error:'Quota exceeded'})).ok,false);assert.deepEqual(copy(s),none);
+ api.respond(s,ref,'trade',save);
+ const item=w.nativeShipEquipment.grant(s,'standard-engine',{holder:h}).instance;item.condition=28;
+ // Normalize presentation before taking the transaction snapshot.
+ for(const holder of [s,h])w.nativeShipEquipment.inventoryLayout(s,holder);
+ for(const options of [{key:'freight:hold',quantity:2},{direction:'sell',key:'mineral:trellium',quantity:2},{key:'equipment:'+item.id}]){
+  const before=copy(s),failed=w.nativeNpcLives.tradeWithPlayer(s,ref,options,()=>({ok:false,error:'Disk full'}));
+  assert.equal(failed.ok,false);assert.match(failed.error,/Disk full/);assert.deepEqual(copy(s),before);assert.equal(h.shipEquipment.instances[item.id],item);
+ }
+});
+test('communications pause the shared saved clock',async()=>{
+ const {w,s}=await setup();const before=w.nativeSimulation.seconds(s);w.nativeShipCommsView={active:true};w.nativeSimulation.advance(s,5);assert.equal(w.nativeSimulation.seconds(s),before);w.nativeShipCommsView.active=false;w.nativeSimulation.advance(s,5);assert.equal(w.nativeSimulation.seconds(s),before+5);
+});
+test('company tugs trade their real spare stock and reserve room for assigned freight',async()=>{
+ const {api,s,w}=await setup(),tug=s.solEconomy.freighters[0],capacity=w.nativeShipDefinitions.forEntity(s,tug,{category:'tug'}).cargo;
+ Object.assign(tug,{x:s.x+100,y:s.y,phase:'waiting',hull:100,credits:5000,tons:0,repairDeuranium:0,assignment:{from:3,to:5,good:0,tons:capacity-2},fleetStores:{version:1,stacks:{'freight:5':1}}});
+ delete tug.lifeLeg;w.nativeShipSystems.refreshShip(s,tug,'tug');
+ const ref=api.reference(w.nativeShipSystems.resolve(s,'tug:'+tug.id,1));assert.ok(ref);assert.equal(api.respond(s,ref,'trade',save).trade,true);
+ const offer=api.quote(s,ref,{direction:'sell',key:'mineral:trellium',quantity:2});assert.equal(offer.ok,false);assert.equal(offer.free,1);
+ const original=copy(tug.assignment),total=s.latinum+tug.credits;
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{direction:'sell',key:'mineral:trellium',quantity:1},save).ok,true);
+ assert.deepEqual(copy(tug.assignment),original);assert.equal(tug.fleetStores.stacks['mineral:trellium'],1);assert.equal(s.latinum+tug.credits,total);
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:5'},save).ok,true);assert.equal(tug.fleetStores.stacks['freight:5'],undefined);
+});
+test('a company tug loading after reload leaves its purchased personal goods aboard within capacity',async()=>{
+ const {s,w}=await setup(),t=s.solEconomy.freighters[0],cap=w.nativeShipDefinitions.forEntity(s,t,{category:'tug'}).cargo;
+ Object.assign(t,{port:5,from:5,to:3,phase:'loading',dwell:0,lifeEventAt:w.nativeSimulation.seconds(s),lifeLeg:null,tons:0,repairDeuranium:0,
+  handlingTons:cap,assignment:{from:5,to:3,good:8,tons:cap},fleetStores:{version:1,stacks:{'mineral:trellium':cap-15}}});
+ s.solEconomy.ports[5][8]=1000;s.solEconomy.ports[3][8]=0;
+ const f=await fixture({saved:copy(s),economic:false,regional:true}),live=f.state.solEconomy.freighters.find(h=>h.id===t.id);
+ f.window.nativeSolEconomy.advance(f.state,.1);
+ assert.ok(live.tons>0);assert.ok(live.tons<=15);assert.equal(live.fleetStores.stacks['mineral:trellium'],cap-15);
+ assert.ok(f.window.nativeShipEquipment.cargoUsed(f.state,live)<=cap);
+});
+test('damage and real fitted strength change surrender and attack chances; repeated pressure raises danger',async()=>{
+ const f=await setup(),{s,h,w,api,ref}=f;h.crewTraits={version:1,caution:.6,aggression:.6};h.hull=w.nativeShipDefinitions.forEntity(s,h).hull;h.shields=100;
+ const healthy=api.threatAssessment(s,ref);h.hull*=.3;h.shields=0;
+ const damaged=api.threatAssessment(s,ref);assert.ok(damaged.surrenderChance>healthy.surrenderChance);assert.ok(damaged.attackChance<=healthy.attackChance);
+ demandFixture(f);const weak=api.threatAssessment(s,ref);assert.equal(weak.attackChance,0);
+ const first=api.respond(s,ref,'threaten',save);assert.equal(first.attack,false);assert.ok(api.offerStatus(s,ref).ok);
+ const count=api.status(s,ref).contact.threatCount;assert.equal(count,1);
+});
+test('a saved offer transfers real cargo and credits for free once, then further demands draw from the remainder',async()=>{
+ const f=demandFixture(await setup()),{api,ref,s,h,w}=f,before={cargo:h.cargo.tons,money:s.latinum+h.credits,latinum:s.latinum};
+ assert.equal(api.respond(s,ref,'threaten',save).ok,true);const offer=api.offerStatus(s,ref);assert.equal(offer.ok,true);assert.ok(offer.quantity>0);
+ const saved=copy(s),reload=await fixture({saved,economic:false,regional:true});
+ for(const file of ['fleet-transfers.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ assert.equal(reload.window.nativeShipComms.offerStatus(reload.state,ref).offer.id,offer.offer.id);
+ const taken=w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save);assert.equal(taken.ok,true);assert.equal(s.latinum,before.latinum+offer.credits);assert.equal(s.latinum+h.credits,before.money);
+ assert.equal(h.cargo.tons,before.cargo-offer.quantity);assert.equal(s.solFreightHold[5],6+offer.quantity);
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,false);
+ const again=api.respond(s,ref,'threaten',save);assert.equal(again.ok,true);assert.ok(api.status(s,ref).contact.threatCount>1);
+ const second=api.offerStatus(s,ref);assert.equal(second.ok,true);assert.notEqual(second.offer.id,offer.offer.id);assert.ok(second.quantity<=h.cargo.tons);
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,false);
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,second.offer.id,save).ok,true);assert.equal(s.latinum+h.credits,before.money);
+ assert.equal(h.cargo.tons+s.solFreightHold[5],before.cargo+6);
+});
+test('full holds accept credits first, keep offered cargo pending and never pay the same credits twice',async()=>{
+ const f=demandFixture(await setup()),{api,ref,s,h,w}=f;api.respond(s,ref,'threaten',save);const offer=api.offerStatus(s,ref),money=s.latinum;
+ s.deuranium=w.nativeShipDefinitions.forEntity(s).cargo-w.nativeShipEquipment.cargoUsed(s);
+ const partial=w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save);assert.equal(partial.ok,true);assert.equal(partial.quantity,0);assert.equal(partial.partial,true);assert.equal(s.latinum,money+offer.credits);
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,false);
+ s.deuranium-=offer.quantity;const rest=w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save);assert.equal(rest.ok,true);assert.equal(rest.credits,0);assert.equal(s.latinum,money+offer.credits);
+ assert.equal(api.offerStatus(s,ref).offer,null);
+});
+test('declined or failed saves do not remove goods, reroll the saved threat or arm an unsaved attack',async()=>{
+ const f=demandFixture(await setup()),{api,ref,s,h,w}=f;
+ const before=copy(s);assert.equal(api.respond(s,ref,'threaten',()=>({ok:false,error:'Quota'})).ok,false);assert.deepEqual(copy(s),before);
+ api.respond(s,ref,'threaten',save);const offer=api.offerStatus(s,ref);for(const holder of [s,h])w.nativeShipEquipment.inventoryLayout(s,holder);
+ const pending=copy(s);assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,()=>({ok:false,error:'Disk full'})).ok,false);assert.deepEqual(copy(s),pending);
+ const wrong={...ref,generation:ref.generation+1};assert.equal(w.nativeNpcLives.takeCommsOffer(s,wrong,offer.offer.id,save).ok,false);
+ h.x+=500;w.nativeShipSystems.refreshShip(s,h,'civilian');assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,false);
+});
+test('surrender of funded freight releases its buyer escrow and cannot earn the old delivery payment',async()=>{
+ const f=await setup(),{s,h,w,api,ref}=f;Object.assign(h,{x:250,y:-60,cargo:null,hull:w.nativeShipDefinitions.forEntity(s,h).hull});s.x=0;s.y=0;w.nativeShipSystems.refreshShip(s,h,'civilian');
+ assert.equal(w.nativeNpcLives.startDelivery(s,h.id,{fromSystem:1,fromPort:3,toSystem:2,good:5,tons:8}).ok,true);
+ for(let i=0;i<3000&&!h.cargo;i++)f.step(1/60);assert.ok(h.cargo);
+ Object.assign(h,{system:1,phase:'holding',x:100,y:0});delete h.journey;delete h.localLeg;delete h.warpVisual;s.system=1;s.x=0;s.y=0;w.nativeNpcLives.refreshLocation(s,h);w.nativeShipSystems.refreshShip(s,s,'player');
+ demandFixture(f);const job=h.task,market=w.nativeNpcLives.market(s,2),treasury=market.credits;
+ assert.ok(s.civilianTraffic.life.reservations[job.id]);const response=api.respond(s,ref,'threaten',save);const offer=api.offerStatus(s,ref);assert.equal(offer.ok,true,JSON.stringify({response,offer}));
+ const before=copy(s);assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,()=>({ok:false,error:'Quota'})).ok,false);assert.deepEqual(copy(s),before);
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,true);assert.equal(job.status,'failed');assert.equal(s.civilianTraffic.life.reservations[job.id],undefined);assert.equal(market.credits,treasury);assert.equal(market.fundsReserved,0);
+ assert.ok(s.civilianTraffic.life.economicLedger.seizedByPlayer[5]>0);
+});
+test('an armed crew can answer with real shared combat after the saved threat, with no damage invented by dialogue',async()=>{
+ const f=await setup(),{api,ref,s,h,w}=f;h.hull=w.nativeShipDefinitions.forEntity(s,h).hull;h.shields=100;h.crewTraits={version:1,caution:.1,aggression:.95};s.hull=15;s.shields=0;
+ // Fit an actual weapon, preserving whatever was in the selected bay.
+ const bank=w.nativeShipEquipment.ensure(s,h),gun=w.nativeShipEquipment.grant(s,1,{holder:h}).instance;
+ assert.equal(w.nativeShipEquipment.move(s,{holder:h,category:'weapon',fromType:'locker',fromIndex:bank.locker.indexOf(gun.id),toType:'slot',toIndex:0}).ok,true);
+ s.shipCommunications={version:1,contacts:{[`${ref.category}:${ref.id}:${ref.generation}`]:{threatSeed:0}},history:[]};
+ const before={player:s.hull,npc:h.hull};assert.ok(api.threatAssessment(s,ref).attackChance>.2361);
+ const failed=copy(s);assert.equal(api.respond(s,ref,'threaten',()=>({ok:false,error:'No space'})).ok,false);assert.deepEqual(copy(s),failed);
+ const response=api.respond(s,ref,'threaten',save);assert.equal(response.attack,true);assert.equal(s.hull,before.player);assert.equal(h.hull,before.npc);assert.equal(h.commsHostility.pending,true);
+ for(let i=0;i<180&&!h.combatAI?.shots;i++)f.step(1/60);
+ assert.equal(h.retaliationTargetId,'player');assert.ok(h.combatAI.shots>0);assert.equal(h.commsHostility.pending,false);assert.equal(s.shipCommunications.combatPending.length,0);
+});
+test('surrendered spare equipment retains the same owned instance, upgrades, damage and cooldown',async()=>{
+ const f=demandFixture(await setup()),{s,h,w,api,ref}=f;h.cargo=null;h.oreHold=0;h.credits=0;
+ const item=w.nativeShipEquipment.grant(s,'standard-engine',{holder:h}).instance;Object.assign(item,{condition:27,readyAt:88.75,upgrades:{level:3}});
+ for(const id of [...h.shipEquipment.locker])if(id!==item.id)assert.equal(w.nativeShipEquipment.transfer(s,{from:h,to:s,id}).ok,true);
+ assert.equal(api.respond(s,ref,'threaten',save).ok,true);const offer=api.offerStatus(s,ref);assert.equal(offer.row.instance,item);
+ const before=copy(s);assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,()=>({ok:false,error:'Quota'})).ok,false);assert.deepEqual(copy(s),before);assert.equal(h.shipEquipment.instances[item.id],item);
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,true);assert.ok(Object.values(s.shipEquipment.instances).includes(item));assert.equal(item.condition,27);assert.equal(item.readyAt,88.75);assert.equal(item.upgrades.level,3);
+});
+test('company surrender reduces actual freight and assignment quantities without rounding away partial cargo',async()=>{
+ const {s,w,api}=await setup(),h=s.solEconomy.freighters[0],max=w.nativeShipDefinitions.forEntity(s,h,{category:'tug'}).hull;
+ Object.assign(h,{x:s.x+100,y:s.y,hull:max*.3,shields:0,phase:'waiting',credits:0,tons:10,good:5,repairDeuranium:0,crewTraits:{version:1,caution:.95,aggression:.05},assignment:{from:3,to:5,good:5,tons:10}});delete h.lifeLeg;
+ w.nativeShipSystems.refreshShip(s,h,'tug');const ref=api.reference(w.nativeShipSystems.resolve(s,'tug:'+h.id,1));
+ s.shipCommunications={version:1,contacts:{[`${ref.category}:${ref.id}:${ref.generation}`]:{threatSeed:0}},history:[]};
+ assert.equal(api.respond(s,ref,'threaten',save).ok,true);const offer=api.offerStatus(s,ref);assert.equal(offer.row.key,'assigned-freight');
+ s.deuranium=w.nativeShipDefinitions.forEntity(s).cargo-w.nativeShipEquipment.cargoUsed(s)-1.25;
+ assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).quantity,1.25);assert.equal(h.tons,8.75);assert.equal(h.assignment.tons,8.75);
+ s.deuranium=0;assert.equal(w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save).ok,true);
+ assert.ok(Math.abs(h.tons+s.solFreightHold[5]-16)<1e-9);assert.equal(h.assignment.tons,h.tons);assert.equal(s.solEconomy.flows.seizedByPlayer[5],offer.offer.item.quantity);
+});
+function apologySeed(high=false){for(let seed=0;seed<10000;seed++){const roll=((Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;if(high?roll>.999:roll<.001)return seed;}throw Error('Missing deterministic apology seed');}
+async function battle(){
+ const f=await setup({corridors:true,access:true}),{s,h,w,api,ref}=f;Object.assign(s,{x:4000,y:2000,hull:50,shields:100,localPrestige:{1:-10}});
+ Object.assign(h,{x:4200,y:2000,ownerGovernmentId:1,npcRole:'faction',role:'patrol',hull:100,shields:100,cargo:null});
+ const actors=[];for(const [id,government,y]of [[9101,1,2100],[9102,2,2200]]){
+  const ship={...copy(h),id,name:'Apology test '+id,x:4200,y,ownerGovernmentId:government};
+  for(const key of ['shipEquipment','weaponLoadout','repairBay','equipmentOwner','inventoryLayout','shipThrusters','crewTraits'])delete ship[key];
+  s.civilianTraffic.ships.push(ship);actors.push(ship);
+ }
+ w.nativeNpcLives.invalidateMembership(s);w.nativeShipSystems.invalidateShips(s);w.nativeManualFlight.initializeRegion(s);
+ for(const ship of [h,...actors]){w.nativeShipEquipment.ensure(s,ship);w.nativeWeaponLoadout.refit(s,[15],{holder:ship});w.nativeShipSystems.refreshShip(s,ship,'civilian');w.nativeCivilianTraffic.retaliate(s,ship,'player');}
+ w.nativeFactionDefence.hit(s,h,{source:'player',sourceId:'player',weaponEventId:'apology-fixture'});w.nativeFactionDefence.plan(s);
+ const data=s.shipCommunications||={version:1,contacts:{},history:[]};data.contacts[`${ref.category}:${ref.id}:${ref.generation}`]={apologySeed:apologySeed()};
+ return {...f,ally:actors[0],foreign:actors[1]};
+}
+test('combat blocks trading and replaces further threats with an apology; rejection preserves the whole fight',async()=>{
+ const {s,h,ally,w,api,ref}=await battle();assert.equal(api.status(s,ref).fighting,true);assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/fighting/);
+ assert.equal(api.respond(s,ref,'threaten',save).ok,false);
+ s.shipCommunications.contacts[`${ref.category}:${ref.id}:${ref.generation}`].apologySeed=apologySeed(true);
+ const result=api.respond(s,ref,'apologize',save);assert.equal(result.ok,true);assert.equal(result.accepted,false);assert.equal(h.retaliationTargetId,'player');assert.equal(ally.retaliationTargetId,'player');assert.equal(api.status(s,ref).fighting,true);assert.equal(s.shipCommunications.ceasefires,undefined);
+});
+test('failed apology saves cannot stop fighting; acceptance ends its fleet engagement and leaves another faction alone',async()=>{
+ const {s,h,ally,foreign,w,api,ref}=await battle(),standing=s.localPrestige[1],before=copy(s);
+ assert.equal(api.respond(s,ref,'apologize',()=>({ok:false,error:'Quota'})).ok,false);assert.deepEqual(copy(s),before);assert.equal(ally.retaliationTargetId,'player');
+ const result=api.respond(s,ref,'apologize',save);assert.equal(result.accepted,true);
+ for(const ship of [h,ally]){assert.equal(ship.retaliationTargetId,undefined,JSON.stringify({id:ship.id,participants:s.shipCommunications.ceasefires,region:w.nativeFactionDefence.region(s,ship),members:w.nativeNpcLives.members(s).map(v=>v.id)}));assert.equal(ship.factionResponse,undefined);assert.equal(w.nativeFactionDefence.target(s,ship),null);}
+ assert.equal(foreign.retaliationTargetId,'player');assert.equal(s.localPrestige[1],standing);assert.equal(api.status(s,ref).fighting,false);assert.equal(api.status(s,ref).hostile,false);
+ assert.equal(api.respond(s,ref,'trade',save).trade,true);
+});
+test('accepted apologies cancel only the participating fight shots, preserve spent charge and survive Continue',async()=>{
+ const {s,h,ally,foreign,w,api,ref}=await battle();
+ const fire=ship=>{ship.heading=Math.atan2(s.y-ship.y,s.x-ship.x);return w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,ship,{category:'civilian'}),target:w.nativeShipDefinitions.describe(s,s,{category:'player'}),selection:{slot:0}});};
+ const ours=fire(h),theirs=fire(foreign),remote=fire(ally);assert.equal(ours.ok,true,JSON.stringify({error:ours.error,reason:ours.reason}));assert.equal(theirs.ok,true,JSON.stringify({error:theirs.error,reason:theirs.reason}));assert.equal(remote.ok,true);remote.event.system=2;const ready=h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt;
+ assert.equal(api.respond(s,ref,'apologize',save).accepted,true);assert.equal(ours.event.cancelled,true);assert.equal(remote.event.cancelled,true);assert.notEqual(theirs.event.cancelled,true);assert.equal(h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt,ready);
+ const reload=await fixture({saved:copy(s),economic:false,regional:true});
+ for(const file of ['fleet-transfers.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ const a=reload.state.civilianTraffic.ships.find(v=>v.id===h.id),b=reload.state.civilianTraffic.ships.find(v=>v.id===ally.id);
+ assert.equal(reload.window.nativeShipComms.status(reload.state,ref).fighting,false);assert.equal(reload.window.nativeFactionDefence.target(reload.state,a),null);assert.equal(reload.window.nativeFactionDefence.target(reload.state,b),null);
+ reload.step();assert.notEqual(a.retaliationTargetId,'player');assert.notEqual(b.retaliationTargetId,'player');
+});
+test('a new actual player attack breaks the ceasefire while automatic fleet fire remains stopped',async()=>{
+ const {s,h,w,api,ref}=await battle();assert.equal(api.respond(s,ref,'apologize',save).accepted,true);
+ const automatic=w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,h,{category:'civilian'}),target:w.nativeShipDefinitions.describe(s,s,{category:'player'}),selection:{slot:0}});
+ assert.equal(automatic.reason,'ceasefire');assert.equal(api.status(s,ref).fighting,false);
+ w.nativeWeaponLoadout.refit(s,[15]);const fired=w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,s,{category:'player'}),target:w.nativeShipSystems.resolve(s,h.id,s.system),selection:{slot:0}});
+ assert.equal(fired.ok,true);assert.equal(api.ceasefireFor(s,h),null);assert.equal(api.status(s,ref).fighting,true);assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/fighting/);
+});
+test('a durable accepted apology replays pending fleet cleanup after reload before any renewed attack',async()=>{
+ const {s,h,ally,w,api,ref}=await battle();let durable;
+ assert.equal(api.respond(s,ref,'apologize',()=>{durable=copy(s);return {ok:true};}).accepted,true);
+ assert.ok(durable.shipCommunications.peacePending.length);assert.equal(durable.civilianTraffic.ships.find(v=>v.id===h.id).retaliationTargetId,'player');
+ const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
+ loaded.step();for(const id of [h.id,ally.id]){const ship=loaded.lives.find(loaded.state,id);assert.notEqual(ship.retaliationTargetId,'player');assert.equal(loaded.window.nativeShipComms.fighting(loaded.state,ship),false);}
+ assert.equal(loaded.state.shipCommunications.peacePending.length,0);
+});
+test('a pursuit apology uses the fleet engagement jurisdiction after its contacted ship crosses a region boundary',async()=>{
+ const {s,h,ally,w,api,ref}=await battle(),defence=w.nativeFactionDefence;
+ w.nativeFactionDefence={...defence,region:(state,ship)=>ship===h?2:1};
+ s.factionDefence.orders=[{shipId:h.id,targetId:'player',system:1},{shipId:ally.id,targetId:'player',system:1}];
+ assert.equal(api.respond(s,ref,'apologize',save).accepted,true);
+ assert.equal(s.shipCommunications.ceasefires[0].system,1);assert.notEqual(h.retaliationTargetId,'player');assert.notEqual(ally.retaliationTargetId,'player');
+});

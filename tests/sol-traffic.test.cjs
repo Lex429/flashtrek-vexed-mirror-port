@@ -23,6 +23,9 @@ test('fresh Sol has six common purchasable residents plus nine company tugs',asy
  for(const id of p.common){assert.ok(yard.catalog(s).some(h=>h.id===id),`Sol does not sell ${id}`);assert.ok(yard.requiredLevel(id)<=3);}
  for(const id of [4,33,34,35,36,37,38,49,60,416,433,440,441,442,443,444,445,450,52,55])assert.equal(p.allows(id),false,`Rare/foreign ${id} allowed`);
  assert.equal(p.permits(s,{shipType:60,playerOwned:true},1),true);
+ assert.equal(p.permitsRescue({shipType:58,solFleetResident:true},4),false);
+ assert.equal(p.permitsRescue({shipType:58},1),true);
+ assert.equal(p.permitsRescue({shipType:60},1),false);
  for(const row of w.nativeCivilianPopulation.plan(s))assert.ok(s.civilianTraffic.ships.some(h=>h.shipType===58&&h.medicalRegion===row.system));
 });
 
@@ -67,6 +70,18 @@ test('Sol traffic restrictions reject new visitor contracts before reserving sto
  const resident=s.civilianTraffic.ships.find(h=>h.shipType===12&&based(h)===1);
  assert.equal(lives.startDelivery(s,resident.id,{fromSystem:1,fromPort:resident.port,toSystem:1,toPort:resident.port===3?4:3,good:5,tons:4}).ok,true);
  h.playerOwned=true;assert.equal(w.nativeSolTraffic.permits(s,h,1),true);
+});
+
+test('a legacy mining expedition inbound to Sol is not mistaken for an outbound trip to its refinery',async()=>{
+ const f=await fixture({...options,solTraffic:false}),{state:s,lives,window:w}=f;
+ const h=s.civilianTraffic.ships.find(h=>based(h)!==1&&h.shipType!==58),home=based(h);
+ assert.equal(lives.transfer(s,h,1,'Legacy expedition fixture'),true);assert.equal(h.journey.destination,1);
+ h.task.kind='mining';h.task.destination={system:home,port:0};h.task.requirements={miningSystem:1,rockId:0};
+ s.civilianTraffic.life.reservations['rock:0']={owner:h.id,taskId:h.task.id};h.miningReservation=0;
+ w.nativeSimulation.advance(s,1);const before=lives.galaxyPosition(s,h),p=install(f);
+ p.reconcile(s,{force:true});assert.notEqual(h.journey.destination,1);assert.equal(h.task.kind,'reposition');
+ assert.equal(s.civilianTraffic.life.reservations['rock:0'],undefined);
+ const after=lives.galaxyPosition(s,h);near(before.x,after.x);near(before.y,after.y);
 });
 
 test('player ships and crews under active repair retain their state during migration',async()=>{

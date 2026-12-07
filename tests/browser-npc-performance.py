@@ -6,7 +6,6 @@ python tests/browser-npc-performance.py --label after
 The same isolated Edge profile, 1280x850 viewport, saved initial population and
 six-second windows are used in both runs. Measurements exclude initial loading.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import hashlib
@@ -195,7 +194,6 @@ def main():
         with sync_playwright() as playwright:
             channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
             browser = playwright.chromium.launch(headless=not args.headed, **({'channel':channel} if channel else {}), **({'args':['--window-size=1320,940']} if args.headed else {}))
-            use_legacy_dev_fixture(browser)
             report['headless'] = not args.headed
             report['browserVersion'] = browser.version
             page = browser.new_page(viewport=report['viewport'])

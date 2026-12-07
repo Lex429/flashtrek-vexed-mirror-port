@@ -1,5 +1,4 @@
 """Production deuranium sprites, real player controls and an Olympic supply/rescue life."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -72,13 +71,13 @@ else:
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,**({'channel':os.environ.get('BROWSER_CHANNEL','msedge')} if os.environ.get('BROWSER_CHANNEL','msedge') else {}))
-        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1450,'height':1000})
         page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
         errors=[];failed=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
+        page.add_init_script(path=str(ROOT / "tests" / "ore-discovery-ack.js"))
         page.on('response',lambda r:failed.append(f'{r.status} {r.url}') if r.status>=400 else None)
-        page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto(base+'/html-games/broken-mirror-port/index.html')
         page.locator('[data-menu="dev"]').click(timeout=30000)
         page.wait_for_function('()=>window.nativeNpcDev?.getState() && nativeSolAsteroids.placements.length')
         report={}

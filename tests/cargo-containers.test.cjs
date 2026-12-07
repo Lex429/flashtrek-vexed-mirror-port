@@ -88,3 +88,46 @@ test('enabled automatic mining transport leaves manual storage containers alone'
   assert.deepEqual(copy(s.cargoContainers),before);assert.equal(s.minerals.iron,6);
   assert.equal(cargo.recover(s,out.id,{save}).ok,true);assert.equal(s.minerals.iron,10);
 });
+
+test('container targets are shared destructibles, not fleet actors, with global poses in any observer frame',async()=>{
+ const {state:s,cargo,window:w}=await setup(),out=cargo.drop(s,'supply:food',1,{save}),key='cargo-container:'+out.id;
+ const scene=w.nativeShipSystems.scene(s);assert.ok(scene.destructibles.some(t=>t.id===key));assert.ok(!scene.bystanders.some(t=>t.id===key));
+ const t=w.nativeShipSystems.resolve(s,key,1);assert.equal(t.hull,3);assert.equal(t.entity,undefined);
+ const other=w.nativeShipSystems.resolve(s,key,2),a=w.nativeManualFlight.anchor(1),b=w.nativeManualFlight.anchor(2);
+ assert.equal(t.x+a.x,other.x+b.x);assert.equal(t.y+a.y,other.y+b.y);
+ const query={system:1,minX:t.x-20,minY:t.y-30,maxX:t.x+20,maxY:t.y+30};
+ assert.equal(w.nativeShipSystems.query(s,{...query,categories:['cargo-container']}).destructibles.length,1);
+ assert.equal(w.nativeShipSystems.query(s,{...query,categories:['asteroid']}).destructibles.length,0);
+ assert.ok(!w.nativeShipSystems.inspectAll(s).some(t=>t.id===key));
+});
+test('shared damage persists partial hull, rolls back failed writes, and destroys the container contents exactly once',async()=>{
+ const {state:s,cargo,window:w}=await setup(),eq=w.nativeShipEquipment.ensure(s),gear=w.nativeShipEquipment.grant(s,1).instance;
+ const out=cargo.drop(s,'equipment:'+gear.id,1,{save}),key='cargo-container:'+out.id;
+ let before=copy(s);assert.equal(cargo.hit(s,key,1,{}, {save:()=>({ok:false,error:'Quota exhausted'})}).ok,false);assert.deepEqual(copy(s),before);
+ assert.equal(cargo.hit(s,key,1,{}, {save}).hull,2);assert.equal(cargo.target(s,key).hull,2);
+  assert.ok(!w.nativeShipSystems.collectShips(s).some(t=>t.category==='cargo-container'));
+ before=copy(s);assert.equal(cargo.hit(s,key,9,{}, {save:()=>{throw Error('Denied');}}).ok,false);assert.deepEqual(copy(s),before);
+ const minerals=copy(s.minerals),freight=copy(s.solFreightHold),food=s.food;
+ assert.equal(cargo.hit(s,key,2,{}, {save}).destroyed,true);assert.equal(s.cargoContainers.destroyed,1);
+ assert.equal(w.nativeShipSystems.resolve(s,key,1),null);assert.equal(cargo.recover(s,out.id,{save}).ok,false);assert.equal(cargo.hit(s,key,9,{}, {save}).ok,false);
+  assert.ok(!w.nativeShipSystems.collectShips(s).some(t=>t.category==='cargo-container'));
+ assert.equal(eq.instances[gear.id],undefined);assert.deepEqual(copy(s.minerals),minerals);assert.deepEqual(copy(s.solFreightHold),freight);assert.equal(s.food,food);
+ const loaded=await setup(copy(s));assert.equal(loaded.cargo.available(loaded.state).length,0);assert.equal(loaded.state.cargoContainers.destroyed,1);
+});
+test('real fitted weapon charge, collision and shared hits destroy a selected container rather than teleporting it',async()=>{
+ const {state:s,cargo,window:w}=await setup(),out=cargo.drop(s,'supply:food',1,{save}),key='cargo-container:'+out.id,t=cargo.target(s,key);
+ w.nativeSaveStorage={write:save};const ship=w.nativeShipDefinitions.describe(s,s,{category:'player'});
+ s.angle=Math.atan2(t.y-ship.y,t.x-ship.x);w.nativeShipSystems.refreshShip(s,s,'player');
+ let resolved;const fired=w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,s,{category:'player'}),getTarget:()=>w.nativeShipSystems.resolve(s,key,1),onResolved:r=>resolved=r});
+ assert.equal(fired.ok,true);assert.equal(fired.event.targetId,key);assert.ok(s.shipEquipment.instances[fired.event.weaponInstanceId].readyAt>0);
+ for(let i=0;i<60&&!resolved;i++){w.nativeSimulation.advance(s,.025);w.nativeCombatShots.advance(s,.025);}
+ assert.equal(resolved?.kind,'hit');assert.equal(resolved.damage.destroyed,true);assert.equal(cargo.target(s,key),null);assert.equal(s.food,11);
+});
+test('the common firing line can intercept a shot with another container before the selected target',async()=>{
+ const {state:s,cargo,window:w}=await setup(),near=cargo.drop(s,'supply:food',1,{save}),far=cargo.drop(s,'supply:food',1,{save}),origin=w.nativeManualFlight.position(s);
+ w.nativeSaveStorage={write:save};for(const [i,pod] of s.cargoContainers.items.entries())Object.assign(pod.pose,{x:origin.x+100+i*160,y:origin.y,heading:0,vx:0,vy:0});
+ s.angle=0;w.nativeShipSystems.refreshShip(s,s,'player');let resolved;
+ const fired=w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,s,{category:'player'}),getTarget:()=>cargo.target(s,far.id),onResolved:r=>resolved=r});assert.equal(fired.ok,true);
+ for(let i=0;i<60&&!resolved;i++){w.nativeSimulation.advance(s,.025);w.nativeCombatShots.advance(s,.025);}
+ assert.equal(resolved?.target?.id,'cargo-container:'+near.id);assert.equal(cargo.target(s,near.id),null);assert.equal(cargo.target(s,far.id).hull,3);
+});

@@ -1,5 +1,4 @@
 """Actual Reincarnate rolls back faction consequences and avoids unsafe spawns."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -20,7 +19,6 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1280,'height':850},reduced_motion='reduce')
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
@@ -87,7 +85,7 @@ try:
             location:s.system===b.system&&s.x===b.x&&s.y===b.y,
             otherMode:localStorage.getItem(nativeSaveStorage.keys.dev)===__devSave};
         }''')
-        assert rewound=={'latinum':4321,'day':12,'standing':0,'oldEnemy':-75,'alerts':True,'clock':True,'crew':page.evaluate('nativeCivilianPopulation.total'),'crewCredits':True,'jobs':True,'location':True,'otherMode':True},rewound
+        assert rewound=={'latinum':4321,'day':12,'standing':0,'oldEnemy':-75,'alerts':True,'clock':True,'crew':1200,'crewCredits':True,'jobs':True,'location':True,'otherMode':True},rewound
         page.screenshot(path=str(OUT/'rewound-flight.png'))
         # Reload and use actual Continue: the abandoned future must stay gone.
         page.reload()

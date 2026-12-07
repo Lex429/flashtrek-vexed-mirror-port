@@ -1,5 +1,4 @@
 """Finished Federation roster, real previews/purchases/flight and bounded shared effects."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -15,11 +14,10 @@ errors=[]
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
-  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1440,'height':1000});page.set_default_timeout(60000)
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
-  page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+  page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.locator('[data-menu="dev"]').click()
   page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)

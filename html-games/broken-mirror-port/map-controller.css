@@ -8,7 +8,7 @@
 #galaxy-map .map-focus-caption span{font-size:9px;letter-spacing:.24em;color:#77929d}
 #galaxy-map .map-focus-caption strong{font-size:clamp(18px,2.5vw,32px);font-weight:500;letter-spacing:.025em;color:#e8f4f3}
 #galaxy-map .selected .map-dot{fill:#e5fff4;stroke:#e5fff4;filter:drop-shadow(0 0 6px #8fffd6)}
-#galaxy-map .map-selection-ring{stroke:#a5efda;stroke-width:1.8;filter:drop-shadow(0 0 4px #9af6d1)}
+#galaxy-map .map-selection-ring{stroke:var(--map-selection-color,#b1efdb);stroke-width:1.3;filter:drop-shadow(0 0 4px var(--map-selection-color,#b1efdb))}
 #galaxy-map .map-selected-label{font-size:13px;font-weight:750;fill:#e8fff6;stroke:#03090b;stroke-width:6px}
 #galaxy-map .map-actions button{transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
 #galaxy-map .map-actions .map-action-focus{outline:2px solid #d8ebc6;outline-offset:4px;box-shadow:0 0 20px #a5efda25}

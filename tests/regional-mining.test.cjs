@@ -80,6 +80,30 @@ test('mineral engineering consumes named ore, conserves credits and uses shared 
  s.shipType=18;assert.equal(f.window.nativeRegionalMinerals.level(s,'shield'),0,'A different hull does not inherit upgrades');
 });
 
+test('bulk refinery quotes cap Max at owned ore, unreserved funds and incoming storage, and settlement survives reload',async()=>{
+ const f=await fixture({regional:true,full:false,economic:false}),s=f.state;
+ Object.assign(s,{system:43,latinum:2000,minerals:{trellium:50}});
+ const m=f.lives.market(s,43,0),unit=f.lives.mineralQuote(s,'trellium',0).unit;
+ m.stock[0]=10;m.incoming[0]=2;m.credits=unit*30+unit-1;m.fundsReserved=unit*23;
+ assert.equal(f.lives.mineralQuote(s,'trellium',0).maximum,7);
+ let before=JSON.stringify(s);assert.equal(f.lives.sellMineral(s,'trellium',0,8).ok,false);assert.equal(JSON.stringify(s),before);
+ const balance=money(f);assert.equal(f.lives.sellMineral(s,'trellium',0,7).ok,true);
+ assert.equal(s.minerals.trellium,43);assert.equal(s.latinum,2000+unit*7);assert.equal(m.stock[0],17);assert.equal(m.fundsReserved,unit*23);assert.equal(m.incoming[0],2);assert.equal(money(f),balance);
+ m.credits=100000;m.stock[0]=9995;
+ assert.equal(f.lives.mineralQuote(s,'trellium',0).maximum,2);
+ before=JSON.stringify(s);assert.equal(f.lives.sellMineral(s,'trellium',0,3).ok,false);assert.equal(JSON.stringify(s),before);
+ assert.equal(f.lives.sellMineral(s,'trellium',0,2).ok,true);assert.equal(m.stock[0]+m.incoming[0],9999);
+ assert.equal(f.lives.mineralQuote(s,'trellium',0).maximum,0);
+ m.stock[0]=10;m.incoming[0]=0;s.minerals.trellium=3;
+ assert.equal(f.lives.mineralQuote(s,'trellium',0).maximum,3);
+ before=JSON.stringify(s);
+ for(const amount of [0,-1,1.5,NaN,Number.MAX_SAFE_INTEGER+1,4])assert.equal(f.lives.sellMineral(s,'trellium',0,amount).ok,false);
+ assert.equal(JSON.stringify(s),before);
+ const saved=copy(s),restored=await fixture({regional:true,saved,economic:false});
+ assert.equal(restored.state.minerals.trellium,saved.minerals.trellium);assert.equal(restored.state.latinum,saved.latinum);
+ assert.equal(restored.lives.market(restored.state,43,0).credits,m.credits);
+});
+
 test('thirty minutes of regional work retains the fleet and spreads local mining across the galaxy',async()=>{
  const f=await fixture({regional:true}),initial=money(f),ledger=f.lives.initialize(f.state).economicLedger,allocated=ledger.initialMarketCredits,households=ledger.householdSpending;
  tick(f,1800);const ships=f.state.civilianTraffic.ships,miners=ships.filter(s=>s.mined>0),l=f.lives.initialize(f.state).economicLedger;

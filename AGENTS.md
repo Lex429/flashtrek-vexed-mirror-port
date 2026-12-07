@@ -15,6 +15,31 @@ critical phase for repair and other system policies, and preserve player velocit
 when hull recovery completes. Run the engine-failure Node/browser regressions.
 Use the mode-separated save owner and verify writes. Run `unified-equipment.test.cjs`
 and `browser-unified-equipment.py`, including actual Inventory evidence.
+Cloaking Device 22, Phase Cloaking Device `phase-cloak` and Tachyon Field Generator 24 are bought from shipyard Tools
+and fitted to ability bays. `ship-cloak.js` owns activation, fuel and cooldown
+intent; shared equipment, combat, damage and motion retain their ownership.
+Regular cloaks remain physical; any ship contact immediately reveals them,
+including zero-damage bumps. Phase cloaks publish `collisionPhased` to skip ship,
+asteroid and physical fragment contacts without changing weapon interception.
+The shared spatial owner finds surface-free re-entry for forced/manual reveals.
+Sensor concealment must not set `targetable:false` or grant damage immunity.
+Prometheus separation and Crossfield arrival give former pursuers six seconds
+to reacquire. `combat-shots` owns saved `weaponCombat.lostContacts`, shared firing
+admission and last-known poses; definitions own durations. Capture actual prior
+shots/encounters/defence orders without scanning the fleet. Propagate loss across
+all section IDs and renew remembered pursuers after held phase. Preserve physical
+projectiles, work and hostility. See `docs/target-reacquisition.md` and its checks.
+Gameplay cloak presentation uses `cinematic-cloak.js` and `cloak-signatures.js`
+imported from the installed port-7788 showcase. `CinematicCloakRenderer` owns
+the shared distortion/refraction renderer; `ship-cloak.presentation` adapts hull
+percentages and saved simulation-clock transitions without mutating in paint.
+Gameplay adds a sharper wave, soft trailing field and emitter glint. The player
+and owned fleet use a 16% ghost floor with a thin hull rim; other cloaked hulls
+keep the 1.8% floor. This is presentation only and cannot change detection.
+The original showcase mode remains available for pixel parity checks.
+The older `cloak-effects.js` still serves the opening film. See
+`docs/ship-cloak.md` and run its Node/browser checks and showcase pixel parity
+with equipment, combat and pose-cache regressions.
 
 The active entry point is `html-games/broken-mirror-port/index.html`. Shared showcase artwork and shaders live in `html-games/flashtrek-broken-mirror/`. Do not migrate the archived previews as if they were active gameplay.
 

@@ -4,7 +4,6 @@ Functional clock-controlled checks do not qualify display refresh. The optional
 tour uses ordinary keys and the actual host loop, without teleporting the player.
 Use validate_gameplay_refresh.py separately for clean foreground FPS evidence.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import http.server
@@ -109,9 +108,9 @@ def main():
     errors=[];failed=[];result={}
     try:
         with sync_playwright() as p:
-            if args.tour or args.tour_only:browser=p.chromium.launch(headless=False,executable_path='C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe');use_legacy_dev_fixture(browser)
+            if args.tour or args.tour_only:browser=p.chromium.launch(headless=False,executable_path='C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe')
             else:
-                channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+                channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
             def make_page():
                 context=browser.new_context(viewport={'width':1200,'height':650} if args.tour_only or args.tour else {'width':1280,'height':850});page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None);return context,page
             base='http://127.0.0.1:'+str(server.server_port)

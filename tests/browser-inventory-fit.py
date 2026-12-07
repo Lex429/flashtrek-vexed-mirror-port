@@ -1,5 +1,4 @@
 """Inventory fits Dev and normal stock without scrolling, clipping or tiny tiles."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -20,7 +19,7 @@ CHECK=r'''() => {
 }'''
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(e.stack))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
   page.evaluate('()=>{startNativeDevGame();window.__fitState=nativeNpcDev.getState();nativeShipEquipment.changeHull(__fitState,58);__fitState.shipName="ISS Inventory Fit";__fitState.localContracts=[{id:91001,from:3,to:4,good:0,tons:3.75,pay:120},{id:91002,from:3,to:5,good:2,tons:4.5,pay:150}];}')

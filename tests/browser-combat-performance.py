@@ -5,7 +5,6 @@ Example: python tests/browser-combat-performance.py --revision 01d5ea2 --label b
          python tests/browser-combat-performance.py --label after
 Timing results are diagnostic measurements, not portable pass/fail thresholds.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import hashlib
@@ -146,7 +145,6 @@ def main():
         with sync_playwright() as playwright:
             channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
             browser = playwright.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             report.update(browserVersion=browser.version, channel=channel)
             report['workingSourceSha256'] = {str(path.relative_to(ROOT)).replace('\\', '/'):
                 hashlib.sha256(path.read_bytes()).hexdigest()

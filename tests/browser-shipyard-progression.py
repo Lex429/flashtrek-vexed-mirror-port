@@ -1,5 +1,4 @@
 """Facility-owned unlocks, paid transactions, saved progression and the real ship tree."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools, http.server, json, os, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -14,7 +13,7 @@ errors=[]
 EXCLUDED=[47,426,433,435,438,439,440,441,442,443,444]
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000})
   page.add_init_script('''(()=>{
    const create=AudioContext.prototype.createDynamicsCompressor;

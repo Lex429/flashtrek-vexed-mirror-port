@@ -97,12 +97,15 @@
     const result={ok:false,reason:'unavailable',message:'Target unavailable.',weapons:[],maxRange:0,range:0,remaining:0,distance:target?Math.hypot(target.x-source.x,target.y-source.y):0};
     const finish=(reason,message)=>({...result,reason,message,error:message,ok:reason==='ready'});
     const unguided=forward&&!target,validTarget=unguided||target&&target.targetable!==false&&(target.system??source.system)===source.system;
+    if(source.phased)return finish('phased','Release B to reappear before firing.');
     if(source.hull===0||source.entity?.hull<=0)return finish('destroyed','This ship is destroyed.');
     if(source.entity?.phase==='disabled')return finish('disabled','Weapons disabled during hull repair.');
     if(source.definition?.capabilities?.armed===false)return finish('unarmed','This ship cannot fire weapons.');
     if(target&&!rules.canHit(source,target))return finish('own-ship','Weapons cannot target your own ship sections.');
     if(target&&rules.sameFleet?.(state,source,target))return finish('friendly-target','This ship belongs to your fleet.');
+    if(target&&!canTrack(state,source,target))return finish('tracking','Contact lost. Searching the last known position.');
     if(target&&window.nativeSporeDrive?.canTrack(state,source,target)===false)return finish('tracking','Reacquiring spore-jump contact.');
+    if(target&&window.nativeShipCloak?.canTrack(state,source,target)===false)return finish('cloaked','Target is cloaked. Use a tachyon field to reveal it.');
     const loadouts=window.nativeWeaponLoadout;if(!loadouts)return finish('no-weapons','Shared weapon equipment is unavailable.');
     defaults||=source.definition?.equipment;
     const fitted=choicesFor(loadouts.equipped(state,holder,defaults),selection),clock=now(state);
@@ -221,12 +224,16 @@
     const {state,getTarget,owner,onHit,onResolved}=options;
     if(blocked()||window.vexedWarp?.active&&(!options.shooter||options.shooter.id==='player'))return {ok:false,error:'Resume flight before firing.'};
     const shooter=describe(state,options.getSource?.()||options.shooter||player(state)),target=getTarget?.()||options.target;
+    if(shooter.phased)return {ok:false,reason:'phased',error:'Release B to reappear before firing.'};
     if(window.nativeDevTraffic?.allowsSource(state,shooter.id)===false)return {ok:false,reason:'quiet-dev',error:'NPC weapons are suspended in the local Dev test.'};
     const unguided=options.forward===true&&!target;
     if(!unguided&&(!target||(target.system??shooter.system)!==shooter.system||target.targetable===false))return {ok:false,reason:'unavailable',error:'Target unavailable.'};
     if(target&&!rules.canHit(shooter,target))return {ok:false,reason:'own-ship',error:'Weapons cannot target your own ship sections.'};
     if(target&&rules.sameFleet?.(state,shooter,target))return {ok:false,reason:'friendly-target',error:'This ship belongs to your fleet.'};
+    if(window.nativeShipComms?.firingAllowed(state,shooter,target)===false)return {ok:false,reason:'ceasefire',error:'This engagement ended with an accepted apology.'};
+    if(target&&!canTrack(state,shooter,target))return {ok:false,reason:'tracking',error:'Contact lost. Searching the last known position.'};
     if(target&&window.nativeSporeDrive?.canTrack(state,shooter,target)===false)return {ok:false,reason:'tracking',error:'Reacquiring spore-jump contact.'};
+    if(target&&window.nativeShipCloak?.canTrack(state,shooter,target)===false)return {ok:false,reason:'cloaked',error:'Target is cloaked.'};
     if(shooter.definition?.capabilities?.armed===false)return {ok:false,error:'This ship cannot fire weapons.'};
     if(shooter.entity?.hull<=0||shooter.hull===0)return {ok:false,error:'This ship is destroyed.'};
     if(shooter.entity?.phase==='disabled')return {ok:false,error:'Engines and weapons are disabled during hull repair.'};
@@ -234,6 +241,11 @@
     const defaults=options.defaults||shooter.definition?.equipment||window.VexedMirrorWorld?.ships?.find(item=>item.id===Number(shooter.shipType))?.defaultWeapons;
     const armed=arm(state,undefined,(spec,kind)=>unguided?kind!=='beam':rules.firingSolution(shooter,target,spec,kind)&&!friendlyLine(state,shooter,target,spec,kind),{holder,defaults,selection:options.weaponInstance?{instance:options.weaponInstance}:options.selection});
     if(!armed.ok){const status=firingStatus(state,shooter,target,{holder,defaults,forward:unguided,selection:options.weaponInstance?{instance:options.weaponInstance}:options.selection});return {...armed,reason:status.reason,error:status.message};}
+    if(window.nativeShipCloak?.active(holder)){
+      const revealed=window.nativeShipCloak.deactivate(state,holder,'Weapons fire revealed the ship');
+      if(!revealed.ok)return {ok:false,error:revealed.error};
+      Object.assign(shooter,window.nativeShipDefinitions.describe(state,holder,{category:shooter.category}));
+    }
     const combat=combatState(state),clock=now(state),height=options.shipHeight??shooter.dimensions?.height??0;
     const attachment=emitterLocal(shooter,armed.kind,height,target,armed.spec,combat.nextEventId-1);
     const event=rules.startShot(armed.weapon,armed.kind,shooter,target,clock,height*.36,armed.spec,attachment);
@@ -243,12 +255,39 @@
     if(event.projectile){event.x=muzzle.x;event.y=muzzle.y;}else{event.from=muzzle;const angle=Math.atan2(target.y-muzzle.y,target.x-muzzle.x);event.beamEnd={x:muzzle.x+Math.cos(angle)*event.spec.range,y:muzzle.y+Math.sin(angle)*event.spec.range};}
     const entry={getSource:options.getSource,getTarget,dimensions:options.dimensions,shielded:options.shielded,onHit,onResolved};
     cache(state).set(event.id,entry);combat.events.push(event);
+    window.nativeShipComms?.weaponFired(state,shooter,target);
     window.nativePrometheus?.weaponFired(state,shooter,target);
     window.nativeGameSounds?.weapon(state,event,shooter);
     const shot=visualFor(state,event,entry);return {ok:true,weapon:armed.weapon.name,kind:armed.kind,shot,event};
   }
   function fire(options){return fireFor({...options,shooter:player(options.state)});}
-  function breakLocks(state,ship){
+  function trackingLoss(state,source,target){
+    const loss=state?.weaponCombat?.lostContacts?.[String(target?.id)],observer=source?.id??source?.entity?.id;
+    const carrier=source?.entity?.carrier?.id;
+    return loss&&loss.system===(target.system??state.system)&&now(state)<loss.until&&(observer!=null&&loss.observers.includes(String(observer))||carrier!=null&&loss.observers.includes(String(carrier)))?loss:null;
+  }
+  const canTrack=(state,source,target)=>!trackingLoss(state,source,target);
+  function perceivedTarget(state,source,target){
+    const loss=trackingLoss(state,source,target);if(!loss)return target;
+    return {...target,x:loss.from.x,y:loss.from.y,previousX:loss.from.x,previousY:loss.from.y,heading:loss.from.heading,vx:0,vy:0,speed:0,trackingLost:true,contactLostAt:loss.at};
+  }
+  function breakLocks(state,ship,{reacquire=0,related=[],observers:previousObservers=[],lastKnown=ship}={}){
+    let contactLoss;
+    if(reacquire>0){
+      const combat=combatState(state),clock=now(state),ids=new Set([ship.id,...related].map(String)),observers=new Set(previousObservers.map(String));
+      for(const event of combat.events)if(!event.cancelled&&event.system===ship.system&&ids.has(String(event.targetId))&&(!event.resolved||clock-event.launchedAt<4))observers.add(String(event.sourceId));
+      for(const encounter of [...(state.civilianTraffic?.retaliations||[]),...(state.civilianTraffic?.disputes||[])]){
+        if(encounter.system!==ship.system)continue;
+        if(ids.has(String(encounter.b)))observers.add(String(encounter.a));
+        if(ids.has(String(encounter.a)))observers.add(String(encounter.b));
+      }
+      for(const order of state.factionDefence?.orders||[])if(order.system===ship.system&&ids.has(String(order.targetId)))observers.add(String(order.shipId));
+      const losses=combat.lostContacts||={};for(const id of Object.keys(losses))if(losses[id].until<=clock)delete losses[id];
+      if(observers.size){
+        const loss=contactLoss={version:1,at:clock,until:clock+reacquire,system:ship.system,from:{x:lastKnown.x,y:lastKnown.y,heading:lastKnown.heading},observers:[...observers]};
+        for(const id of ids)losses[id]=loss;
+      }
+    }
     for(const event of state.weaponCombat?.events||[]){
       if(event.cancelled||event.system!==ship.system)continue;
       if(String(event.targetId)===String(ship.id)){
@@ -259,6 +298,7 @@
       if(!event.projectile&&String(event.sourceId)===String(ship.id)){event.sourceDetached=true;event.sourceSnapshot=snapshot(ship);}
       renderContacts.delete(event);
     }
+    return contactLoss;
   }
   function liveSource(state,event,entry){
     if(event.sourceDetached)return event.sourceSnapshot;
@@ -385,6 +425,18 @@
   function cancel(owner){
     for(const state of states){const combat=combatState(state);for(const event of combat.events)if(!owner||event.owner===owner){event.cancelled=true;event.alive=false;const shot=cache(state).get(event.id)?.shot;if(shot)shot.cancelled=true;}combat.events=combat.events.filter(event=>!event.cancelled);}
   }
+  function cancelBetween(state,left,right,{system=state.system}={}){
+    const a=new Set(left.map(String)),b=new Set(right.map(String)),combat=combatState(state);
+    const canonical=id=>String(window.nativeNpcPrometheus?.sourceOwner(id)??(window.nativePrometheus?.isSource(id)?'player':id));
+    let count=0;
+    for(const event of combat.events){
+      if(system!=null&&event.system!==system)continue;
+      const source=event.sourcePlayerOwned?'player':canonical(event.sourceId),target=canonical(event.targetId);
+      if(!(a.has(source)&&(b.has(target)||event.unguided)||b.has(source)&&a.has(target)))continue;
+      event.cancelled=true;event.alive=false;const shot=cache(state).get(event.id)?.shot;if(shot)shot.cancelled=true;cache(state).delete(event.id);count++;
+    }
+    combat.events=combat.events.filter(event=>!event.cancelled);return count;
+  }
   function reset(){cancel();for(const state of states)runtime.delete(state);states.clear();}
   function age(shot,time=performance.now()){return shot.clock?(shot.clock()-shot.startedAt)*1000:time-shot.born;}
   function isVisible(shot,time=performance.now()){return !shot.cancelled&&!shot.event?.cancelled&&(shot.projectile?shot.projectile.alive:age(shot,time)<shot.duration);}
@@ -442,8 +494,8 @@
   function paintAll(ctx,view){
     for(const event of combatState(view.state).events)if(event.system===view.state.system&&window.nativeDevTraffic?.allowsSource(view.state,event.sourceId)!==false)paint(ctx,visualFor(view.state,event),view);
   }
-  return {fork,arm,fire,fireFor,advance,cancel,isVisible,create,source,paint,paintAll,hitDelay,weaponVisual,reset,contact,worldPoint,ready,setVisualCatalog,applyHit,breakLocks,
-    scene,configureScene:provider=>{sceneProvider=provider;},importEvent,migrate,restore:migrate,snapshot,beamContactFor,firingStatus,threats,activeProjectile,hasActiveProjectiles,awarenessMetrics:state=>({...awareness.get(state)}),isReady:()=>styles.size>0};
+  return {fork,arm,fire,fireFor,advance,cancel,cancelBetween,isVisible,create,source,paint,paintAll,hitDelay,weaponVisual,reset,contact,worldPoint,ready,setVisualCatalog,applyHit,breakLocks,
+    scene,configureScene:provider=>{sceneProvider=provider;},importEvent,migrate,restore:migrate,snapshot,beamContactFor,firingStatus,trackingLoss,canTrack,perceivedTarget,threats,activeProjectile,hasActiveProjectiles,awarenessMetrics:state=>({...awareness.get(state)}),isReady:()=>styles.size>0};
   }
   window.nativeCombatShots=fork();
 })();

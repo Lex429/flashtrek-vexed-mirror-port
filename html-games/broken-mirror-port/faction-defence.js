@@ -19,10 +19,10 @@
     return window.nativeManualFlight.regionAtPoint(state,{x:origin.x+pose.x,y:origin.y+pose.y},ship.system).system;
   }
   function resolve(state,id){
-    if(id==='player')return state.hull>0&&!state.landed?window.nativeShipDefinitions.describe(state):null;
-    const lives=window.nativeNpcLives,ready=lives?.ready?.(state),tug=String(id).startsWith('tug:'),entity=tug?state.solEconomy?.freighters?.find(e=>Number(e.id)===Number(String(id).slice(4))):ready?lives.find(state,id):state.civilianTraffic?.ships?.find(e=>String(e.id)===String(id));
+    if(id==='player')return state.hull>0&&!state.landed&&!window.nativeShipDefinitions.isPhased(state)?window.nativeShipDefinitions.describe(state):null;
+    const tug=String(id).startsWith('tug:'),entity=tug?window.nativeSolEconomy?.find?.(state,Number(String(id).slice(4))):window.nativeNpcLives?.find?.(state,id);
     if(!entity||entity.hull<=0||entity.journey||['destroyed','disabled','warp','arriving'].includes(entity.phase))return null;
-    const pose=ready?lives.pose(state,entity):entity;
+    const pose=window.nativeNpcLives?.pose?.(state,entity)||entity;
     return {...window.nativeShipDefinitions.describe(state,entity,{category:tug?'tug':'civilian'}),...pose};
   }
   function sourceId(impact={}){
@@ -63,6 +63,7 @@
     // Local law protects civilian citizens too. Their survival policy remains
     // civilian; only the existing military response team receives these orders.
     if(window.nativeDevLootDemo?.isPractice(state,ship)||friendly(state,ship,impact))return null;
+    if(sourceId(impact)==='player'||impact.sourcePlayerOwned)window.nativeShipComms?.breakCeasefire(state,ship);
     const attacker=sourceId(impact),system=region(state,ship),owner=allegiance(ship);
     if(attacker==null||system==null||!owner||government(state,system)!==owner)return null;
     const data=ensure(state),at=seconds(state);let alert=data.systems[system];
@@ -77,16 +78,18 @@
     return window.nativeFactionStanding.shipAttacked(state,system,owner);
   }
   function threat(state,system,owner){
-    const alert=state.factionDefence?.systems?.[system],at=seconds(state);
+    const alert=state.factionDefence?.systems?.[system],at=seconds(state),peace=!!window.nativeShipComms?.ceasefireForRegion(state,system,owner);
     const playerAlert=alert?.government===owner&&alert.aggressors.some(entry=>entry.id==='player'&&(entry.until>at||committed(state,system,'player')));
-    if(playerRegion(state)===system&&(playerAlert||window.nativeFactionStanding.relationship(state,system).status==='Hostile')){
-      const player=resolve(state,'player');if(player)return player;
+    if(!peace&&playerRegion(state)===system&&(playerAlert||window.nativeFactionStanding.relationship(state,system).status==='Hostile')){
+      const player=resolve(state,'player');if(player&&window.nativeShipCloak?.canTrack(state,null,player)!==false)return player;
     }
     if(alert?.government===owner)for(const entry of alert.aggressors){
+      if(peace&&entry.id==='player')continue;
       if(entry.until<=at&&!committed(state,system,entry.id))continue;const actor=resolve(state,entry.id);
-      if(actor&&region(state,actor.entity??state)===system&&(actor.id==='player'||allegiance(actor.entity)!==owner||actor.entity?.playerOwned))return actor;
+      if(actor&&window.nativeShipCloak?.canTrack(state,null,actor)!==false&&region(state,actor.entity??state)===system&&(actor.id==='player'||allegiance(actor.entity)!==owner||actor.entity?.playerOwned))return actor;
     }
-    return playerRegion(state)===system&&window.nativeFactionStanding.relationship(state,system).status==='Hostile'?resolve(state,'player'):null;
+    if(peace||playerRegion(state)!==system||window.nativeFactionStanding.relationship(state,system).status!=='Hostile')return null;
+    const player=resolve(state,'player');return window.nativeShipCloak?.canTrack(state,null,player)!==false?player:null;
   }
   function target(state,ship){
     if(ship?.playerOwned)return window.nativeFleetMissions?.target(state,ship)||null;
@@ -96,6 +99,7 @@
   }
   function hostileToPlayer(state,ship){
     if(ship?.playerOwned)return false;
+    if(window.nativeShipComms?.ceasefireFor(state,ship))return false;
     if(!isFaction(ship))return false;
     const system=jurisdiction(state,ship),owner=allegiance(ship),alert=state.factionDefence?.systems?.[system];
     return system!=null&&government(state,system)===owner&&(window.nativeFactionStanding.relationship(state,system).status==='Hostile'||alert?.government===owner&&alert.aggressors.some(entry=>entry.id==='player'&&(entry.until>seconds(state)||committed(state,system,'player'))));
@@ -121,7 +125,8 @@
       if(system==null||!owner||government(state,system)!==owner)continue;
       const key=system+':'+owner;
       if(!groups.has(key))groups.set(key,threat(state,system,owner));
-      const actor=groups.get(key);if(!actor)continue;
+      const contact=groups.get(key);if(!contact)continue;
+      const actor=window.nativeCombatShots?.perceivedTarget(state,{id:ship.id,entity:ship},contact)||contact;
       if(!window.nativeCivilianCombatAI.combatRange(state,ship).range)continue;
       const pose=window.nativeNpcLives?.pose?.(state,ship)||ship,distance=Math.hypot(pose.x-actor.x,pose.y-actor.y);
       const detailed=window.nativeShipDetail.isDetailed(state,ship)&&window.nativeShipDetail.isDetailed(state,actor);
@@ -158,5 +163,6 @@
     data.orders=(data.orders||[]).filter(order=>!(order.system===system&&order.targetId==='player'));
     data.revision++;plans.delete(state);passes.delete(state);
   }
-  window.nativeFactionDefence=Object.freeze({role,isFaction,allegiance,government,region,playerRegion,sourceId,friendly,hit,target,hostileToPlayer,ordersDue,plan,engagement,responseLimit,reinforcementLimit,clearPlayerAlert});
+  function invalidate(state){plans.delete(state);passes.delete(state);}
+  window.nativeFactionDefence=Object.freeze({role,isFaction,allegiance,government,region,playerRegion,sourceId,friendly,hit,target,hostileToPlayer,ordersDue,plan,engagement,responseLimit,reinforcementLimit,clearPlayerAlert,invalidate});
 })();

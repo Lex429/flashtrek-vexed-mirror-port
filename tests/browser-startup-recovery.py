@@ -1,5 +1,4 @@
 """Measure real New/Launch and Continue, cold/cached, without altering user saves."""
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import hashlib
@@ -63,7 +62,6 @@ def main():
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             launch={'executable_path':args.executable} if args.executable else ({'channel':channel} if channel else {})
             browser=p.chromium.launch(headless=True,**launch)
-            use_legacy_dev_fixture(browser)
             report['browserVersion']=browser.version
             context=browser.new_context(viewport=report['viewport'],bypass_csp=True)
             page=context.new_page()

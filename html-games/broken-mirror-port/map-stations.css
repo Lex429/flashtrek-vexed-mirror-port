@@ -7,6 +7,6 @@
 #galaxy-map .map-station-core{fill:var(--station-color);stroke:#e4f7f4;stroke-width:.65}
 #galaxy-map .map-station-node:hover .map-station-glyph,#galaxy-map .map-station-node:focus-visible .map-station-glyph,#galaxy-map .map-station-node.selected .map-station-glyph{fill:#496776;stroke:#e6fff7;stroke-width:1.4}
 #galaxy-map .map-station-node:hover .map-station-frame,#galaxy-map .map-station-node:focus-visible .map-station-frame,#galaxy-map .map-station-node.selected .map-station-frame{stroke:#e6fff7}
-#galaxy-map .map-station-selected{fill:none;stroke:#a7d3ef;stroke-width:1;stroke-dasharray:2 2;pointer-events:none}
+#galaxy-map .map-station-selected{fill:none;stroke:var(--map-selection-color,#b1efdb);stroke-width:1;stroke-dasharray:2 2;pointer-events:none}
 #galaxy-map .map-station-route{fill:none;stroke:#a7d3ef;stroke-opacity:.65;stroke-width:1;stroke-dasharray:3 5;pointer-events:none}
 #galaxy-map .map-station-leader{fill:none;stroke:#87b0ce80;stroke-width:1;pointer-events:none}

@@ -22,6 +22,7 @@
   if(!pending.some(entry=>entry.id===rock.slotId))pending.push({id:rock.slotId,system:rock.system??state.system});
  }
  function advance(state,dt){
+  if(window.nativeShipDefinitions?.isPhased?.(state))return null;
   if(!(dt>0)||!enabled(state)||window.nativeSimulation.blocked()||state.landed||state.hull<=0||state.phase==='destroyed')return null;
   const now=window.nativeSimulation.now(state);if(now<(polls.get(state)||0))return null;polls.set(state,now+200);
   const config=state.miningTransport;

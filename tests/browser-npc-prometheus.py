@@ -1,5 +1,4 @@
 """Actual NPC MVAM combat, visibility, target selection and saved recall."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -14,7 +13,6 @@ report={'passed':False,'errors':[]}
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
-  use_legacy_dev_fixture(browser)
   page=browser.new_page(viewport={'width':1440,'height':1000})
   page.on('pageerror',lambda e:report['errors'].append(str(e)))
   page.on('response',lambda r:report['errors'].append(f'{r.status} {r.url}') if r.status>=400 else None)

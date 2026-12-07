@@ -27,7 +27,7 @@
     const equipment=window.nativeShipEquipment,items=[];
     for(const id of new Set([...equipment.kinds.flatMap(k=>eq.slots[k]),...eq.locker,...Object.keys(eq.instances)])){const instance=eq.instances[id];if(!instance)continue;const model=equipment.forInstance(instance);if(model)items.push({key:'equipment:'+id,name:model.name,amount:1,equipment:true,instance,model,condition:equipment.condition(instance),fitted:equipment.kinds.some(k=>eq.slots[k].includes(id))});}
     const add=(key,name,amount,extra={})=>{if(Number(amount)>0)items.push({key,name,amount,cargo:true,...extra});};
-    for(const key of ['antimatter','dilithium','deuranium','food'])add('supply:'+key,key==='deuranium'?'Repair deuranium':key[0].toUpperCase()+key.slice(1),state[key],{supply:key});
+    for(const key of ['antimatter','dilithium','deuranium','food','latinum'])add('supply:'+key,key==='deuranium'?'Repair deuranium':key[0].toUpperCase()+key.slice(1),state[key],{supply:key});
     for(const [key,amount] of Object.entries(state.minerals||{}))add('mineral:'+key,window.nativeRegionalMinerals?.ores[key]?.name||key,amount,{mineral:key});
     for(const [key,amount] of Object.entries(state.solFreightHold||{}))add('freight:'+key,window.nativeSolEconomy.goods[key]||'Freight',amount,{good:Number(key)});
     for(const job of state.localContracts||[])add('contract:'+job.id,window.nativeSolEconomy.goods[job.good]||'Contract cargo',job.tons,{good:job.good,contract:true});
@@ -127,17 +127,19 @@
   }
   function art(row){
     if(row.equipment)return window.nativeOutfittingView.art(row.model);
+    if(row.supply==='latinum')return '<img src="startup/resources/latinum.png" alt="">';
     if(row.mineral)return window.nativeOutfittingView.mineralIcon(row.mineral);
     return `<img src="${supplyIcons[row.supply]||goodIcons[row.good]||'assets/ui/freight.svg'}" alt="">`;
   }
-  const tag=row=>row.equipment?(row.fitted?'FITTED':'STORED'):row.contract?'CONTRACT':row.mineral?'RAW MINERAL':'CARGO';
+  const unit=row=>row.supply==='latinum'?' L':' t';
+  const tag=row=>row.equipment?(row.fitted?'FITTED':'STORED'):row.contract?'CONTRACT':row.supply==='latinum'?'CREDITS':row.mineral?'RAW MINERAL':'CARGO';
   function select(side,key){selection={side,key};updateSelection();}
   function updateSelection(){
     for(const [side,pane]of Object.entries(panes))for(const [key,node]of pane.nodes){const selected=selection?.side===side&&selection.key===key;node.classList.toggle('selected',selected);node.setAttribute('aria-pressed',String(selected));}
     const pane=panes[selection?.side],row=pane?.items?.find(row=>row.key===selection.key),detail=panel.querySelector('.loot-inspector');
     let html='<div class="loot-detail-copy"><small>ITEM DETAILS</small><h3>Both ship inventories</h3><p>Click their equipment or stored belongings to take them. Hover or focus to inspect.</p></div>';
     if(row&&pane.frame){
-      const tile={key:row.key,name:row.name,quantity:row.amount,html:window.nativeOutfittingView.inventoryStack(row.name,row.amount,{art:art(row),unit:' t'})},
+      const tile={key:row.key,name:row.name,quantity:row.amount,html:window.nativeOutfittingView.inventoryStack(row.name,row.amount,{art:art(row),unit:unit(row)})},
         picked={type:row.fitted?'slot':'cell',key:row.key,category:row.instance?.category,index:0};
       html=window.nativeEquipmentPanel.inspect(pane.frame.subject,pane.frame.ship,pane.frame.eq,{selection:picked,tiles:new Map([[row.key,tile]]),prefix:'loot-'+selection.side,readOnly:true,note:row.unavailable||''}).html;
     }
@@ -156,7 +158,7 @@
     if(signature!==pane.signature&&!dragKey){
       pane.signature=signature;const focused=document.activeElement?.dataset?.itemKey;pane.grid.replaceChildren();
       for(const {index,row}of visible){
-        let html=row?.equipment?window.nativeEquipmentPanel.equipmentContents(row.instance,row.model):row?window.nativeOutfittingView.inventoryStack(row.name,row.amount,{art:art(row),unit:' t'}):'';
+        let html=row?.equipment?window.nativeEquipmentPanel.equipmentContents(row.instance,row.model):row?window.nativeOutfittingView.inventoryStack(row.name,row.amount,{art:art(row),unit:unit(row)}):'';
         if(row)html+=`<span class="inventory-item-tag">${tag(row)}</span>`;
         html=html.replace('class="inventory-item-count"','class="inventory-item-count loot-item-quantity"');
         const tile=row?{key:row.key,kind:row.equipment?'equipment':row.contract?'freight':row.cargo?'freight':'supplies',category:row.instance?.category,name:row.name,html}:null;
@@ -169,8 +171,8 @@
     for(const button of pane.grid.querySelectorAll('.loot-tile')){const row=byKey.get(button.dataset.itemKey);if(row)bindItem(side,row,button);}
     for(const row of items){
       const node=pane.nodes.get(row.key);if(!node)continue;
-      node.title=row.unavailable||`${row.name} \u00b7 ${tag(row)}${row.equipment?'':` \u00b7 ${fmt(row.amount)} t`}`;
-      if(!row.equipment){if(side!=='player'||!counters.has(row.key))text(node.querySelector('.loot-item-quantity'),window.nativeOutfittingView.inventoryCount(row.amount)+' t');else counters.get(row.key).to=Number(row.amount);}
+      node.title=row.unavailable||`${row.name} \u00b7 ${tag(row)}${row.equipment?'':` \u00b7 ${fmt(row.amount)}${unit(row)}`}`;
+      if(!row.equipment){if(side!=='player'||!counters.has(row.key))text(node.querySelector('.loot-item-quantity'),window.nativeOutfittingView.inventoryCount(row.amount)+unit(row));else counters.get(row.key).to=Number(row.amount);}
       node.classList.toggle('received',side==='player'&&received.has(row.key));
     }
   }
@@ -193,13 +195,13 @@
     }
     if(changed)render(window.nativeShipLoot.status(bridge.state(),ref));
   }
-  const layout=new ResizeObserver(()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(fitPages);});for(const pane of Object.values(panes)){layout.observe(pane.grid);layout.observe(pane.root);const rig=pane.root.querySelector('.loot-rig');if(rig)layout.observe(rig);}
+  const layout=new ResizeObserver(()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(fitPages);});for(const pane of Object.values(panes))layout.observe(pane.grid);
   function tickCounts(now){
     counterFrame=0;if(!active()){counters.clear();return;}
     for(const [key,counter] of counters){
       const progress=Math.min(1,Math.max(0,(now-counter.started)/counter.duration)),value=counter.from+(counter.to-counter.from)*(1-(1-progress)**3);
       if(key==='__items')text(panes.player.root.querySelector('.loot-item-count'),`${Math.round(value)} items`);
-      else{const node=panes.player.nodes.get(key);if(node){node.dataset.displayedQuantity=String(value);text(node.querySelector('.loot-item-quantity'),window.nativeOutfittingView.inventoryCount(value)+' t');}}
+      else{const node=panes.player.nodes.get(key);if(node){node.dataset.displayedQuantity=String(value);text(node.querySelector('.loot-item-quantity'),window.nativeOutfittingView.inventoryCount(value)+(key==='supply:latinum'?' L':' t'));}}
       if(progress===1)counters.delete(key);
     }
     if(counters.size)counterFrame=requestAnimationFrame(tickCounts);
@@ -214,7 +216,7 @@
     counters.set('__items',{from:oldCount,to:panes.player.items.length,started:now,duration});
     let index=0;for(const transfer of grouped.values()){
       const node=panes.player.nodes.get(transfer.destinationKey),target=(node||panes.player.root.querySelector('header')).getBoundingClientRect(),visual=visuals.get(transfer.sourceKey),origin=visual?.rect||panes.source.root.getBoundingClientRect();
-      if(!transfer.equipment){const running=counters.get(transfer.destinationKey);counters.set(transfer.destinationKey,{from:running?.from??transfer.beforeQuantity,to:transfer.afterQuantity,started:now,duration});if(node)text(node.querySelector('.loot-item-quantity'),window.nativeOutfittingView.inventoryCount(running?.from??transfer.beforeQuantity)+' t');}
+      if(!transfer.equipment){const running=counters.get(transfer.destinationKey);counters.set(transfer.destinationKey,{from:running?.from??transfer.beforeQuantity,to:transfer.afterQuantity,started:now,duration});if(node)text(node.querySelector('.loot-item-quantity'),window.nativeOutfittingView.inventoryCount(running?.from??transfer.beforeQuantity)+(transfer.destinationKey==='supply:latinum'?' L':' t'));}
       if(node){
         node.querySelectorAll('.loot-received-delta').forEach(old=>old.remove());const badge=document.createElement('span');badge.className='loot-received-delta';badge.textContent='+'+fmt(transfer.quantity);node.append(badge);
         effect(badge,[{opacity:1,transform:'translateY(0)'},{opacity:1,transform:'translateY(-5px)',offset:.65},{opacity:0,transform:'translateY(-16px)'}],{duration:1000,easing:'ease-out'});
@@ -236,7 +238,7 @@
     for(const item of before.items){const decorated=decorate(item,before.target.entity),node=panes.source.nodes.get(item.key);visuals.set(item.key,{html:art(decorated),rect:(node||panes.source.root.querySelector('header')).getBoundingClientRect()});}
     const result=key===null?window.nativeShipLoot.takeAll(state,ref,{commit:()=>bridge.save()}):window.nativeShipLoot.take(state,ref,key,row?.amount||1,{commit:()=>bridge.save()});
     const transfers=result.ok?(result.transfers||[result]):[];
-    const message=result.ok?(key===null?`Moved ${transfers.length} items/stacks to your inventory.${result.remaining&&result.full?' Cargo hold full; some cargo remains.':''}`:`+${fmt(result.quantity)}${result.equipment?'':' t'} ${result.name}`):result.error;
+    const message=result.ok?(key===null?`Moved ${transfers.length} items/stacks to your inventory.${result.remaining&&result.full?' Cargo hold full; some cargo remains.':''}`:`+${fmt(result.quantity)}${result.equipment?'':result.destinationKey==='supply:latinum'?' L':' t'} ${result.name}`):result.error;
     panel.querySelector('.loot-message').textContent=message;bridge.message(message);
     if(result.ok){
       received.clear();for(const transfer of transfers)received.add(transfer.destinationKey);
@@ -250,9 +252,9 @@
     }
   }
   function close({restore=true}={}){if(panel.hidden)return;panel.hidden=true;for(const pane of Object.values(panes)){window.nativeOutfittingView.stopPreview(pane.root);pane.root.querySelector('.loot-rig').replaceChildren();pane.grid.replaceChildren();pane.nodes.clear();pane.frame=null;pane.signature='';pane.rigSignature='';}const detail=panel.querySelector('.loot-inspector');detail.replaceChildren();detail._inventoryHtml=null;ref=null;selection=null;dragKey=null;panel.classList.remove('dragging');cancelAnimationFrame(counterFrame);counterFrame=0;counters.clear();for(const entry of [...effects]){entry.animation.cancel();entry.node.remove();}nav.clear();bridge?.close?.();if(restore)document.querySelector('#space')?.focus({preventScroll:true});}
-  function open(){
+  function open({reference}={}){
     if(active()){close();return true;}if(!bridge?.allowed())return false;
-    const candidate=window.nativeShipLoot.reference(bridge.target()),value=window.nativeShipLoot.status(bridge.state(),candidate);if(!value.ok){bridge.message(value.error);return false;}
+    const candidate=reference||window.nativeShipLoot.reference(bridge.target()),value=window.nativeShipLoot.status(bridge.state(),candidate);if(!value.ok){bridge.message(value.error);return false;}
     ref=candidate;selection=null;received.clear();for(const pane of Object.values(panes)){pane.search.value='';pane.filter.value='all';pane.signature='';pane.rigSignature='';pane.bayPage=0;pane.page=0;pane.grid.scrollTop=0;}
     panel.hidden=false;panel.querySelector('.loot-message').textContent='';bridge.open();render(value);fitPages();panel.querySelector('.loot-close').focus({preventScroll:true});return true;
   }

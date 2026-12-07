@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {fixture}=require('./npc-economy-fixture.cjs'),plain=v=>JSON.parse(JSON.stringify(v));
-async function setup(){
+async function setup({separate=true}={}){
  const f=await fixture({full:false,economic:false,traffic:true,repairs:true}),w=f.window,s=f.state;
  for(const name of ['ship-scale-settings','prometheus-artwork','prometheus-definitions','prometheus-loadouts','prometheus-tactics','prometheus-effects','prometheus-mvam','player-combat'])vm.runInContext(fs.readFileSync(`${__dirname}/../html-games/broken-mirror-port/${name}.js`,'utf8'),f.context,{filename:name+'.js'});
  w.nativeShipEquipment.changeHull(s,37);w.nativeWeaponLoadout.refit(s,[1,10,10]);Object.assign(s,{system:2,x:3000,y:-3000,angle:-Math.PI/2,hull:400,shields:500,phase:'flight',landed:false});
@@ -10,8 +10,26 @@ async function setup(){
  f.select=i=>{target=i==null?null:w.nativeShipDefinitions.describe(s,enemies[i],{category:'squad-test'});};
  f.lock=value=>{target=value;};
  f.tick=(command={speed:0,brake:true})=>{if(w.nativeSimulation.blocked())return;w.nativeSimulation.advance(s,1/60);w.nativeShipSystems.move(s,s,'player',command,undefined,1/60);w.nativePrometheus.advance(s,1/60);w.nativeCombatShots.advance(s,1/60);};
- f.steps=n=>{for(let i=0;i<n;i++)f.tick();};f.enemies=enemies;w.nativePrometheus.activate(s);return f;
+ f.steps=n=>{for(let i=0;i<n;i++)f.tick();};f.enemies=enemies;if(separate)w.nativePrometheus.activate(s);return f;
 }
+
+test('separation drops previous pursuers locks across every section for six seconds and retains physical incoming fire',async()=>{
+ const f=await setup({separate:false}),{window:w,state:s,enemies}=f;
+ const before=w.nativeShipDefinitions.describe(s),enemy=w.nativeShipDefinitions.describe(s,enemies[0],{category:'squad-test'});
+ const torpedo=w.VexedMirrorWeapons.find(m=>m.damage>0&&w.nativeCombatShots.weaponVisual(m).kind==='torpedo');
+ w.nativeWeaponLoadout.refit(s,[torpedo.id],{holder:enemies[0]});
+ const fired=w.nativeCombatShots.fireFor({state:s,shooter:enemy,target:before});assert.equal(fired.ok,true,fired.error);
+ assert.equal(w.nativePrometheus.activate(s).ok,true);assert.equal(fired.event.lockBroken,true);assert.equal(fired.event.unguided,true);assert.notEqual(fired.event.cancelled,true);
+ const targets=[w.nativeShipDefinitions.describe(s),...s.prometheus.sections.map(e=>w.nativeShipDefinitions.describe(s,e,{category:'prometheus'}))];
+ for(const target of targets){assert.equal(w.nativeCombatShots.firingStatus(s,enemy,target).reason,'tracking');assert.equal(w.nativeCombatShots.perceivedTarget(s,enemy,target).x,before.x);}
+ const unrelated=w.nativeShipDefinitions.describe(s,enemies[1],{category:'squad-test'});assert.equal(w.nativeCombatShots.canTrack(s,unrelated,targets[0]),true);
+ const saved=plain(s),copy=plain(s);w.nativeSimulation.advance(copy,5.9);assert.equal(w.nativeCombatShots.canTrack(copy,enemy,targets[0]),false);
+ w.nativePause.active=true;w.nativeSimulation.advance(copy,30);assert.equal(w.nativeCombatShots.canTrack(copy,enemy,targets[0]),false);w.nativePause.active=false;
+ w.nativeSimulation.advance(copy,.11);assert.equal(w.nativeCombatShots.canTrack(copy,enemy,targets[0]),true);assert.deepEqual(plain(s),saved);
+ // A pilot change cannot reveal the old lead under a new section ID.
+ assert.equal(w.nativePrometheus.pilotSection(s,s.prometheus.sections[0].shipType).ok,true);
+ for(const target of s.prometheus.sections.map(e=>w.nativeShipDefinitions.describe(s,e,{category:'prometheus'})))assert.equal(w.nativeCombatShots.canTrack(s,enemy,target),false);
+});
 test('both escorts acquire the pilot lock immediately, flank on different sides, retarget together and stop on cleared lock',async()=>{
  const f=await setup(),{window:w,state:s,enemies}=f;f.steps(540);f.select(0);f.steps(1800);
  assert.equal(s.prometheus.attackTargetId,enemies[0].id);

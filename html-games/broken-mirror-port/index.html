@@ -30,27 +30,28 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <link rel="stylesheet" href="setup-ui.css?v=command-atmosphere-1">
 <link rel="stylesheet" href="native-hud.css?v=console-polish-3">
 <link rel="stylesheet" href="flight-telemetry.css?v=standing-reactions-2-quiet-flight-2-coordinates-1">
-<link rel="stylesheet" href="ship-vitals.css?v=blue-energy-bars-5">
+<link rel="stylesheet" href="ship-vitals.css?v=blue-energy-bars-5-compact-spore-hud-1-controlled-phase-2">
 <link rel="stylesheet" href="game-layout.css?v=menu-controls-2-quiet-flight-2-medical-distress-1">
 <link rel="stylesheet" href="pause-menu.css?v=unified-equipment-1">
 <link rel="stylesheet" href="player-destruction.css?v=player-destruction-faction-4">
-<link rel="stylesheet" href="map-ui.css?v=map-fixed-labels-6-ship-coordinates-1-warp-fuel-preview-1">
-<link rel="stylesheet" href="map-responsive.css?v=map-overview-4">
+<link rel="stylesheet" href="map-ui.css?v=map-fixed-labels-6-ship-coordinates-1-warp-fuel-preview-1-warp-gauge-1-linked-maps-1-linked-maps-final-1">
+<link rel="stylesheet" href="map-responsive.css?v=map-overview-4-warp-gauge-1">
 <link rel="stylesheet" href="warp-transition.css?v=widescreen-2-seamless-warp-1-warp-pacing-1-warp-render-2-warp-charge-1-warp-flash-1">
 <link rel="stylesheet" href="cruise-controls.css?v=distance-navigation-1">
 <link rel="stylesheet" href="system-hub.css?v=unified-equipment-1">
 <link rel="stylesheet" href="planet-encounter.css?v=shield-maintenance-1">
-<link rel="stylesheet" href="planet-cargo.css?v=freight-distance-3-freight-permits-1">
+<link rel="stylesheet" href="planet-cargo.css?v=freight-distance-3-freight-permits-1-port-sales-payment-1">
 <link rel="stylesheet" href="population-display.css?v=1">
-<link rel="stylesheet" href="regional-mining.css?v=regional-belts-1-rare-ores-3">
+<link rel="stylesheet" href="regional-mining.css?v=regional-belts-1-rare-ores-3-ore-sale-quantity-1">
+<link rel="stylesheet" href="ore-discovery.css?v=ore-reveal-1">
 <link rel="stylesheet" href="ship-inventory.css?v=shield-maintenance-3-device-condition-1-thruster-tile-1-medical-distress-1-collectables-1-earth-bonus-items-1-collection-grid-1-archive-clues-1-sequential-clues-1-publish-regressions-1-section-inventories-1-fleet-tab-1-fleet-orders-2-mining-transport-1">
-<link rel="stylesheet" href="cargo-containers.css?v=cargo-transport-1-ore-transporter-2">
-<link rel="stylesheet" href="collectables.css?v=earth-bonus-items-1-plain-space-items-1-relic-scale-glow-1-expanded-bonus-1-transporter-materialize-1-hover-1-drift-1-galactic-relics-1-archive-clues-1-layered-leads-1-sequential-clues-1">
+<link rel="stylesheet" href="cargo-containers.css?v=cargo-transport-1-ore-transporter-2-cargo-keyboard-1-cargo-combat-1">
+<link rel="stylesheet" href="collectables.css?v=earth-bonus-items-1-plain-space-items-1-relic-scale-glow-1-expanded-bonus-1-transporter-materialize-1-hover-1-drift-1-galactic-relics-1-archive-clues-1-layered-leads-1-sequential-clues-1-collectible-targeting-2">
 <link rel="stylesheet" href="dev-ship-preview.css?v=dev-fleet-2">
 <link rel="stylesheet" href="dev-sol-fog.css?v=sol-colours-1-dev-storm-1">
 <link rel="stylesheet" href="native-radar.css?v=3">
 <link rel="stylesheet" href="dev-galaxy-view.css?v=galaxy-controls-docking-1">
-<link rel="stylesheet" href="outfitting-view.css?v=visual-refits-1">
+<link rel="stylesheet" href="outfitting-view.css?v=visual-refits-1-planet-item-icons-1">
 <link rel="stylesheet" href="shipyard-services.css?v=mars-outfitting-1">
 <link rel="stylesheet" href="mars-docking-contact.css?v=mars-contact-motion-4">
 <link rel="stylesheet" href="mars-upgrades.css?v=simple-mars-3-equipment-visible-4-inline-tiers-3-materials-review-2-resource-clarity-1-tier-bars-stats-3-open-stats-1">
@@ -60,9 +61,10 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <link rel="stylesheet" href="ship-loot-ui.css?v=dot-loot-1-inventory-loot-4-loot-inventory-pages-3-loot-compact-1">
 <link rel="stylesheet" href="opening-cinematic.css?v=campaign-20261025-1-film-refresh-1">
 <link rel="stylesheet" href="gamepad-controls.css?v=dualsense-7">
-<link rel="stylesheet" href="map-controller.css?v=cinematic-map-1-black-pc-1">
-<link rel="stylesheet" href="map-asteroids.css?v=asteroid-survey-1-compact-rail-1-station-layer-1-asteroid-toggles-2-object-markers-1">
-<link rel="stylesheet" href="map-stations.css?v=station-layer-1-station-travel-2-shared-station-controls-1-asteroid-toggles-2-object-markers-1">
+<link rel="stylesheet" href="map-controller.css?v=cinematic-map-1-black-pc-1-linked-maps-2-linked-maps-final-1">
+<link rel="stylesheet" href="map-asteroids.css?v=asteroid-survey-1-compact-rail-1-station-layer-1-asteroid-toggles-2-object-markers-1-linked-maps-final-1">
+<link rel="stylesheet" href="map-stations.css?v=station-layer-1-station-travel-2-shared-station-controls-1-asteroid-toggles-2-object-markers-1-linked-maps-1-linked-maps-final-1">
+<link rel="stylesheet" href="map-collectibles.css?v=collectible-layer-1">
 <link rel="stylesheet" href="../flashtrek-broken-mirror/ship-construction.css?v=1">
 <link rel="stylesheet" href="shipyard-progression.css?v=starter-fit-1-no-build-preview-1-fixed-order-2">
 <link rel="stylesheet" href="shipyard-unlocks.css?v=skull-ranks-4">
@@ -95,7 +97,7 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="../flashtrek-broken-mirror/constitution-showcase-lights.js?v=damage-1-warp-charge-2"></script>
 <script src="../flashtrek-broken-mirror/constitution-damage.js?v=flight-1"></script>
 <script src="../flashtrek-broken-mirror/wreckage-effects.js?v=torn-wreckage-final-2"></script>
-<script src="../flashtrek-broken-mirror/bioship-effects.js?v=fleet-presentation-1-federation-expansion-1"></script>
+<script src="../flashtrek-broken-mirror/bioship-effects.js?v=fleet-presentation-1-federation-expansion-1-controlled-phase-2-showcase-cloak-1-cloak-polish-1"></script>
 <script src="../flashtrek-broken-mirror/lifeform-effects.js"></script>
 <script src="menu-starfield.js?v=deep-flight-4"></script>
 <script src="menu-space.js?v=deep-flight-4"></script>
@@ -103,7 +105,7 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="menu-stellar-optics.js?v=eclipse-cinema-5"></script>
 <script src="menu-emblem.js?v=eclipse-cinema-5"></script>
 <script src="menu-sounds.js?v=game-sounds-1"></script>
-<script src="game-sounds.js?v=cargo-paid-12-industrial-recordings-5-spore-drive-1"></script>
+<script src="game-sounds.js?v=cargo-paid-12-industrial-recordings-5-spore-drive-1-ore-reveal-1-autonomous-mining-1"></script>
 <script src="menu-transition.js?v=opening-film-20261025-3"></script>
 <script src="main-menu.js?v=mirror-expansion-1"></script>
 <script src="menu-music.js?v=2"></script>
@@ -114,21 +116,23 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="system-catalog.js?v=orbital-layout-20261025-1-distance-navigation-1-badlands-1"></script>
 <script src="faction-shipyards.js?v=territorial-yards-1"></script>
 <script src="regional-minerals.js?v=blended-map-20261025-rare-ores-3-ore-hardness-1"></script>
-<script src="asteroid-survey.js?v=asteroid-survey-1-rare-ores-3"></script>
-<script src="station-navigation.js?v=station-layer-1-station-travel-2"></script>
-<script src="mining-transport.js?v=mining-transport-1"></script>
+<script src="asteroid-survey.js?v=asteroid-survey-1-rare-ores-3-linked-maps-1-mineral-charts-2"></script>
+<script src="station-navigation.js?v=station-layer-1-station-travel-2-linked-maps-1"></script>
+<script src="mining-transport.js?v=mining-transport-1-controlled-phase-2"></script>
 <script src="civilian-access.js?v=civilian-access-1"></script>
 <script src="civilian-population.js?v=regional-fleet-1-fleet-density-30-1-common-sol-fleet-1"></script>
-<script src="simulation-clock.js?v=opening-film-20261025-3-earth-bonus-items-1-player-destruction-1"></script>
+<script src="simulation-clock.js?v=opening-film-20261025-3-earth-bonus-items-1-player-destruction-1-ore-reveal-1-ship-comms-1"></script>
 <script src="simulation-frame.js?v=stability-1-spore-drive-1"></script>
-<script src="weapon-catalog.js?v=unified-equipment-1-weapon-mounts-2-weapon-grades-1"></script>
+<script src="weapon-catalog.js?v=unified-equipment-1-weapon-mounts-2-weapon-grades-1-cloak-tools-1-phase-cloak-1"></script>
 <script src="manual-flight.js?v=system-entry-1-safe-timeline-2-fleet-convoy-1-asteroid-survey-1-station-layer-1"></script>
 <script src="flight-telemetry.js?v=system-entry-1-standing-reactions-2-coordinates-1-galactic-coordinates-1"></script>
-<script src="ship-vitals.js?v=blue-energy-bars-5-response-3"></script>
+<script src="ship-vitals.js?v=blue-energy-bars-5-response-3-compact-spore-hud-1-controlled-phase-2"></script>
 <script src="travel-corridors.js?v=system-entry-1-stutter-2-badlands-1"></script>
 <script src="dev-galaxy-view.js?v=activity-nearby-1-interstellar-distress-2-badlands-casualties-2"></script>
 <script src="population-simulation.js?v=npc-lives-1"></script>
-<script src="native-navigation.js?v=halka-lore-3-shared-standing-1-distance-navigation-1-galactic-coordinates-1-asteroid-survey-1-station-layer-1-station-travel-2-warp-fuel-preview-1"></script>
+<script src="map-markers.js?v=shared-map-selection-1-linked-maps-2-linked-maps-final-1-collectible-layer-1"></script>
+<script src="map-selection.js?v=shared-map-selection-1-linked-maps-final-1-collectible-layer-1"></script>
+<script src="native-navigation.js?v=halka-lore-3-shared-standing-1-distance-navigation-1-galactic-coordinates-1-asteroid-survey-1-station-layer-1-station-travel-2-warp-fuel-preview-1-linked-maps-1-collectible-layer-1"></script>
 <script src="player-cruise.js?v=distance-navigation-1-station-travel-2"></script>
 <script src="cruise-controls.js?v=distance-navigation-1"></script>
 <script src="flight-reference-data.js?v=source-space-2"></script>
@@ -158,28 +162,28 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="ship-sprite-cache.js?v=opening-cache-20261026-1-warp-render-2-warp-charge-1-publish-regressions-1"></script>
 <script src="hull-batch.js?v=lamp-gpu-1"></script>
 <script src="flight-assets.js?v=mirror-expansion-1-warp-render-2-warp-charge-1-warp-flash-1"></script>
-<script src="ship-motion.js?v=asteroid-identity-1-device-condition-1-stutter-2-engine-slowdown-1-hull-thrusters-1-route-priority-1-plasma-flow-1-lag-removal-1-mvam-moving-1-physical-mvam-1-coupling-navigation-2-fleet-combat-flight-2"></script>
+<script src="ship-motion.js?v=asteroid-identity-1-device-condition-1-stutter-2-engine-slowdown-1-hull-thrusters-1-route-priority-1-plasma-flow-1-lag-removal-1-mvam-moving-1-physical-mvam-1-coupling-navigation-2-fleet-combat-flight-2-phase-cloak-1"></script>
 <script src="ship-debris-geometry.js?v=replacement-ships-20261112-mvam-1-prometheus-v2-physical-mvam-1-mvam-survival-1-chromium-geometry-1-unmarked-galaxy-1-selected-designs-2-crossfield-1"></script>
 <script src="ship-scale-settings.js?v=atlas-scale-1-compact-scale-1-size-175-mvam-compact-1-prometheus-v2-unmarked-galaxy-1"></script>
 <script src="ship-weapon-mounts.js?v=weapon-mounts-2-unmarked-galaxy-1-crossfield-1"></script>
-<script src="ship-definitions.js?v=replacement-ships-20261112-atlas-scale-1-compact-scale-1-mvam-1-weapon-mounts-2-mvam-survival-1-unmarked-galaxy-1-spore-drive-1"></script>
+<script src="ship-definitions.js?v=replacement-ships-20261112-atlas-scale-1-compact-scale-1-mvam-1-weapon-mounts-2-mvam-survival-1-unmarked-galaxy-1-spore-drive-1-controlled-phase-2-cloak-tools-1-phase-cloak-1-target-confusion-1"></script>
 <script src="constitution-ships.js?v=flight-cache-1-weapon-mounts-2"></script>
 <script src="federation-ships.js?v=replacement-ships-20261112-weapon-mounts-2-selected-designs-2-crossfield-1"></script>
 <script src="orion-ships.js?v=orion-fleet-2-weapon-mounts-2"></script>
 <script src="prometheus-artwork.js?v=mvam-compact-1-prometheus-v2"></script>
-<script src="prometheus-definitions.js?v=mvam-1-mvam-worker-profiles-1-physical-mvam-1-weapon-mounts-2"></script>
+<script src="prometheus-definitions.js?v=mvam-1-mvam-worker-profiles-1-physical-mvam-1-weapon-mounts-2-target-confusion-1"></script>
 <script src="federation-fleet.js?v=npc-roster-2"></script>
 <script src="faction-fleets.js?v=territorial-rosters-1-ferengi-response-2-orion-fleet-2"></script>
 <script src="sol-traffic.js?v=common-sol-fleet-1"></script>
 <script src="ship-detail.js?v=stability-1-system-defence-2-quiet-local-dev-1-fleet-autonomy-4"></script>
-<script src="ship-damage.js?v=shared-ships-1-device-condition-1-impact-console-1-game-sounds-1-damage-rumble-1-mvam-robust-2"></script>
-<script src="weapon-loadout.js?v=engine-upgrades-1-device-condition-1-hull-thrusters-1-dot-loot-1-dev-loot-1-mvam-1-section-inventories-1-weapon-grades-1-loot-inventory-pages-2-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-mining-tools-1-rare-ores-3-ore-hardness-1-cargo-transport-1"></script>
+<script src="ship-damage.js?v=shared-ships-1-device-condition-1-impact-console-1-game-sounds-1-damage-rumble-1-mvam-robust-2-cargo-combat-1-controlled-phase-2-cloak-tools-1"></script>
+<script src="weapon-loadout.js?v=engine-upgrades-1-device-condition-1-hull-thrusters-1-dot-loot-1-dev-loot-1-mvam-1-section-inventories-1-weapon-grades-1-loot-inventory-pages-2-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-mining-tools-1-rare-ores-3-ore-hardness-1-cargo-transport-1-cloak-tools-1-phase-cloak-1"></script>
 <script src="prometheus-loadouts.js?v=section-inventories-1-weapon-grades-1-npc-mvam-3"></script>
 <script src="travel-events.js?v=regional-belts-1-distance-navigation-1-badlands-1-station-travel-2"></script>
 <script src="rebirth-warp.js?v=civilian-warp-1-seamless-warp-1-warp-charge-1-warp-flash-1-npc-warp-1-flash-hold-1"></script>
 <script src="warp-starfield.js?v=widescreen-2-seamless-warp-1"></script>
 <script src="warp-transition.js?v=civilian-warp-1-seamless-warp-1-distance-navigation-1-warp-pacing-1-warp-render-2-warp-charge-1-warp-flash-1-npc-warp-1"></script>
-<script src="pause-menu.js?v=opening-film-20261025-3-game-sounds-1-earth-bonus-items-1-dualsense-7-player-destruction-1-dot-loot-1-fixed-order-2-ctrl-mining-1-spore-drive-1"></script>
+<script src="pause-menu.js?v=opening-film-20261025-3-game-sounds-1-earth-bonus-items-1-dualsense-7-player-destruction-1-dot-loot-1-fixed-order-2-ctrl-mining-1-spore-drive-1-cargo-keyboard-1-controlled-phase-2-ship-comms-1"></script>
 <script src="native-hud.js?v=regional-belts-1-console-polish-3-section-inventories-1-weapon-grades-1"></script>
 <script src="dev-ship-preview.js?v=constitution-flight-1"></script>
 <script src="../flashtrek-broken-mirror/effect-profiles.js?v=lab-1"></script>
@@ -187,49 +191,53 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="../flashtrek-broken-mirror/showcase-hull-burst.js?v=visual-random-1"></script>
 <script src="../flashtrek-broken-mirror/ship-art-readback.js?v=visual-random-1-federation-expansion-1"></script>
 <script src="../flashtrek-broken-mirror/showcase-stage-fragments.js?v=fleet-foundation-1-warp-pacing-1-federation-expansion-1"></script>
-<script src="../flashtrek-broken-mirror/target-frame.js?v=shared-target-frame-1"></script>
+<script src="../flashtrek-broken-mirror/target-frame.js?v=shared-target-frame-1-collectible-targeting-2"></script>
 <script src="effect-visibility.js?v=fleet-foundation-1"></script>
 <script src="ore-sprite-cache.js?v=ore-culling-1"></script>
-<script src="weapon-rules.js?v=launch-velocity-3-projectile-flight-1-manual-fire-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2"></script>
-<script src="combat-shots.js?v=opening-isolation-20261026-1-game-sounds-1-system-defence-2-projectile-flight-1-manual-fire-1-quiet-local-dev-1-mvam-1-weapon-mounts-2-projectile-tail-1-mvam-robust-2-fleet-combat-flight-2-reduced-dev-traffic-1-spore-drive-1"></script>
+<script src="../flashtrek-broken-mirror/cloak-signatures.js?v=showcase-cloak-1"></script>
+<script src="../flashtrek-broken-mirror/cinematic-cloak.js?v=showcase-cloak-1-cloak-polish-1"></script>
+<script src="ship-cloak.js?v=cloak-tools-1-phase-cloak-1-showcase-cloak-1"></script>
+<script src="weapon-rules.js?v=launch-velocity-3-projectile-flight-1-manual-fire-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2-controlled-phase-2"></script>
+<script src="combat-shots.js?v=opening-isolation-20261026-1-game-sounds-1-system-defence-2-projectile-flight-1-manual-fire-1-quiet-local-dev-1-mvam-1-weapon-mounts-2-projectile-tail-1-mvam-robust-2-fleet-combat-flight-2-reduced-dev-traffic-1-spore-drive-1-controlled-phase-2-cloak-tools-1-phase-cloak-1-target-confusion-1-ship-apology-1"></script>
 <script src="../flashtrek-broken-mirror/shield-flash.js?v=pooled-surfaces-1"></script>
 <script src="../flashtrek-broken-mirror/cthia-destruction.js?v=campaign-20261025-1"></script>
-<script src="ship-effects.js?v=system-entry-1-seamless-warp-1-warp-pacing-1-federation-expansion-1-player-destruction-1-film-refresh-1-mvam-survival-1"></script>
+<script src="ship-effects.js?v=system-entry-1-seamless-warp-1-warp-pacing-1-federation-expansion-1-player-destruction-1-film-refresh-1-mvam-survival-1-controlled-phase-2-cloak-tools-1-showcase-cloak-1-cloak-polish-1"></script>
 <script src="../flashtrek-broken-mirror/shield-gpu.js?v=retained-shields-1"></script>
 <script src="../flashtrek-broken-mirror/ship-lamps-gpu.js?v=1-stutter-2-lighting-worker-1"></script>
 <script src="../flashtrek-broken-mirror/shield-gpu-live.js?v=lamp-gpu-1"></script>
-<script src="ship-systems.js?v=halka-lore-3-device-condition-1-stutter-2-engine-slowdown-1-hull-thrusters-1-critical-manual-flight-1-system-defence-2-plasma-vortices-1-quiet-local-dev-1-shared-snapshot-1-lag-removal-1-turbulent-current-2-physical-mvam-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2-spore-drive-1"></script>
+<script src="ship-systems.js?v=halka-lore-3-device-condition-1-stutter-2-engine-slowdown-1-hull-thrusters-1-critical-manual-flight-1-system-defence-2-plasma-vortices-1-quiet-local-dev-1-shared-snapshot-1-lag-removal-1-turbulent-current-2-physical-mvam-1-mvam-robust-2-npc-mvam-3-fleet-combat-flight-2-spore-drive-1-cargo-combat-1-controlled-phase-2-cloak-tools-1-phase-cloak-1-cloak-polish-1"></script>
 <script src="faction-standing.js?v=shared-colors-1-dev-neighborhood-1-system-defence-2-dev-diplomacy-1"></script>
-<script src="faction-defence.js?v=system-defence-2-military-pursuit-2-ferengi-response-2-plasma-vortices-1-inventory-loot-4-mvam-1-fleet-orders-2-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2"></script>
+<script src="faction-defence.js?v=system-defence-2-military-pursuit-2-ferengi-response-2-plasma-vortices-1-inventory-loot-4-mvam-1-fleet-orders-2-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2-controlled-phase-2-cloak-tools-1-target-confusion-1-ship-apology-1"></script>
 <script src="port-docking.js?v=civilian-access-1-stutter-2-holding-layout-2"></script>
-<script src="sol-economy.js?v=unified-equipment-1-seamless-warp-1-interstellar-1-freight-distance-2-freight-permits-1-plasma-vortices-1-dot-loot-1"></script>
-<script src="civilian-combat-ai.js?v=unified-equipment-1-system-defence-2-military-pursuit-2-lag-removal-1-fleet-combat-flight-2-spore-drive-1"></script>
-<script src="civilian-traffic.js?v=travel-corridors-1-quiet-flight-1-npc-warp-2-animated-federation-1-federation-npcs-2-system-defence-2-military-pursuit-2-faction-fleets-1-orion-fleet-2-plasma-vortices-1-quiet-local-dev-1-asteroid-gas-1-lag-removal-1-inventory-loot-4-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2-reduced-dev-traffic-1-mining-tools-1-rare-ores-3-ore-hardness-1-fleet-density-30-1-common-sol-fleet-1"></script>
-<script src="fleet-missions.js?v=fleet-orders-2-fleet-inventory-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-fleet-combat-flight-2-mining-tools-1"></script>
-<script src="npc-lives.js?v=free-flight-activity-2-stutter-2-warp-charge-1-npc-warp-1-federation-npcs-2-interstellar-1-federation-expansion-1-freight-distance-2-freight-permits-1-system-defence-2-military-pursuit-2-faction-fleets-1-ferengi-response-2-badlands-1-orion-fleet-2-dot-loot-1-badlands-casualties-2-fleet-orders-2-npc-mvam-3-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-mining-tools-1-rare-ores-3-dev-mining-demo-1-ore-hardness-1-fleet-density-30-1-holding-layout-2-common-sol-fleet-1"></script>
+<script src="sol-economy.js?v=unified-equipment-1-seamless-warp-1-interstellar-1-freight-distance-2-freight-permits-1-plasma-vortices-1-dot-loot-1-ship-comms-1-ship-extortion-1"></script>
+<script src="civilian-combat-ai.js?v=unified-equipment-1-system-defence-2-military-pursuit-2-lag-removal-1-fleet-combat-flight-2-spore-drive-1-cloak-tools-1-target-confusion-1"></script>
+<script src="civilian-traffic.js?v=travel-corridors-1-quiet-flight-1-npc-warp-2-animated-federation-1-federation-npcs-2-system-defence-2-military-pursuit-2-faction-fleets-1-orion-fleet-2-plasma-vortices-1-quiet-local-dev-1-asteroid-gas-1-lag-removal-1-inventory-loot-4-npc-mvam-3-fleet-autonomy-4-fleet-combat-flight-2-reduced-dev-traffic-1-mining-tools-1-rare-ores-3-ore-hardness-1-fleet-density-30-1-common-sol-fleet-1-controlled-phase-2-ship-extortion-1-ship-apology-1"></script>
+<script src="fleet-missions.js?v=fleet-orders-2-fleet-inventory-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-fleet-combat-flight-2-mining-tools-1-autonomous-mining-1"></script>
+<script src="npc-lives.js?v=free-flight-activity-2-stutter-2-warp-charge-1-npc-warp-1-federation-npcs-2-interstellar-1-federation-expansion-1-freight-distance-2-freight-permits-1-system-defence-2-military-pursuit-2-faction-fleets-1-ferengi-response-2-badlands-1-orion-fleet-2-dot-loot-1-badlands-casualties-2-fleet-orders-2-npc-mvam-3-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-mining-tools-1-rare-ores-3-dev-mining-demo-1-ore-hardness-1-fleet-density-30-1-holding-layout-2-common-sol-fleet-1-ore-sale-quantity-1-ship-comms-1-ship-extortion-1-autonomous-mining-1"></script>
 <script src="../flashtrek-broken-mirror/repair-hull-work.js?v=fleet-repairs-2"></script>
 <script src="ship-repair-sites.js?v=fleet-repairs-2-expanded-hulls-1"></script>
-<script src="ship-repairs.js?v=shield-maintenance-1-device-condition-1-activity-1-warp-charge-1-hull-recovery-1-medical-distress-1-critical-manual-flight-1-quiet-local-dev-1-dot-loot-1-mvam-survival-1-interstellar-distress-2-fleet-inventory-2-fleet-density-30-1-common-sol-fleet-1"></script>
+<script src="ship-repairs.js?v=shield-maintenance-1-device-condition-1-activity-1-warp-charge-1-hull-recovery-1-medical-distress-1-critical-manual-flight-1-quiet-local-dev-1-dot-loot-1-mvam-survival-1-interstellar-distress-2-fleet-inventory-2-fleet-density-30-1-common-sol-fleet-1-disabled-hail-2"></script>
 <script src="interstellar-distress.js?v=persistent-casualties-2-badlands-casualties-2-fleet-density-30-1-common-sol-fleet-1"></script>
 <script src="repair-visuals.js?v=materials-2"></script>
-<script src="world-time.js?v=asteroid-physics-1-seamless-warp-1"></script>
+<script src="world-time.js?v=asteroid-physics-1-seamless-warp-1-cloak-tools-1"></script>
 <script src="simulation-metrics.js?v=stability-1"></script>
-<script src="world-bootstrap.js?v=territorial-yards-1-free-flight-activity-2-seamless-warp-1-distance-navigation-1-stutter-2-engine-slowdown-1-warp-pacing-1-hull-thrusters-2-warp-charge-1-warp-latency-1-npc-warp-1-animated-federation-1-federation-npcs-2-federation-expansion-1-system-defence-2-military-pursuit-2-faction-fleets-1-ferengi-response-3-badlands-1-orion-fleet-2-approach-2-neighbor-sky-3-smooth-clouds-4-lag-removal-1-starter-torpedo-1-dot-loot-1-atlas-scale-1-compact-scale-1-inventory-loot-4-mvam-worker-profiles-1-weapon-mounts-2-save-progress-1-projectile-tail-1-loot-inventory-pages-2-badlands-casualties-2-mvam-robust-2-npc-mvam-3-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-fleet-combat-flight-2-mining-tools-1-mining-transport-1-rare-ores-3-dev-mining-demo-1-crossfield-1-ore-hardness-1-fleet-density-30-1-holding-layout-2-spore-drive-1-common-sol-fleet-1"></script>
-<script src="outfitting-view.js?v=live-preview-lighting-1-device-condition-1-thruster-tile-1-weapon-grades-1-loot-inventory-pages-2-mining-tools-1-rare-ores-3"></script>
+<script src="world-bootstrap.js?v=territorial-yards-1-free-flight-activity-2-seamless-warp-1-distance-navigation-1-stutter-2-engine-slowdown-1-warp-pacing-1-hull-thrusters-2-warp-charge-1-warp-latency-1-npc-warp-1-animated-federation-1-federation-npcs-2-federation-expansion-1-system-defence-2-military-pursuit-2-faction-fleets-1-ferengi-response-3-badlands-1-orion-fleet-2-approach-2-neighbor-sky-3-smooth-clouds-4-lag-removal-1-starter-torpedo-1-dot-loot-1-atlas-scale-1-compact-scale-1-inventory-loot-4-mvam-worker-profiles-1-weapon-mounts-2-save-progress-1-projectile-tail-1-loot-inventory-pages-2-badlands-casualties-2-mvam-robust-2-npc-mvam-3-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-fleet-warp-recovery-1-fleet-autonomy-4-fleet-convoy-1-fleet-combat-flight-2-mining-tools-1-mining-transport-1-rare-ores-3-dev-mining-demo-1-crossfield-1-ore-hardness-1-fleet-density-30-1-holding-layout-2-spore-drive-1-common-sol-fleet-1-ore-sale-quantity-1-ore-reveal-1-controlled-phase-2-cloak-tools-1-phase-cloak-1-showcase-cloak-1-cloak-polish-1-target-confusion-1-autonomous-mining-1"></script>
+<script src="outfitting-view.js?v=live-preview-lighting-1-device-condition-1-thruster-tile-1-weapon-grades-1-loot-inventory-pages-2-mining-tools-1-rare-ores-3-planet-item-icons-1"></script>
 <script src="equipment-panel.js?v=shared-equipment-3-weapon-grades-1-loot-inventory-pages-2-planet-markets-1-mining-tools-1-ore-hardness-1"></script>
-<script src="fleet-command-view.js?v=fleet-orders-2-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2"></script>
+<script src="fleet-command-view.js?v=fleet-orders-2-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2-autonomous-mining-1"></script>
 <script src="fleet-outfitting.js?v=fleet-inventory-1-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2"></script>
-<script src="fleet-transfers.js?v=fleet-logistics-1-fleet-logistics-2"></script>
+<script src="fleet-transfers.js?v=fleet-logistics-1-fleet-logistics-2-ship-comms-1"></script>
 <script src="fleet-transfer-view.js?v=fleet-logistics-1-fleet-logistics-2"></script>
 <script src="fleet-inventory-view.js?v=fleet-inventory-1-fleet-inventory-2-fleet-logistics-1-fleet-logistics-2"></script>
-<script src="cargo-containers.js?v=cargo-transport-1"></script>
-<script src="cargo-containers-view.js?v=cargo-transport-1-ore-transporter-2"></script>
-<script src="ship-inventory.js?v=shield-maintenance-1-device-condition-1-hull-thrusters-1-thruster-tile-1-medical-distress-1-collectables-1-earth-bonus-items-1-collection-grid-1-interstellar-1-archive-clues-1-layered-leads-1-sequential-clues-1-shared-equipment-2-section-inventories-1-weapon-grades-1-loot-inventory-pages-2-fleet-tab-1-fleet-orders-2-fleet-inventory-2-planet-markets-1-mining-transport-1-rare-ores-3-cargo-transport-1"></script>
-<script src="collectable-sites.js?v=galactic-relics-1-archive-clues-1-layered-leads-1-sequential-clues-1"></script>
-<script src="collectables.js?v=galactic-relics-1-layered-leads-1-sequential-clues-1"></script>
-<script src="collectable-motion.js?v=physical-drift-2-settling-1-galactic-relics-1"></script>
+<script src="cargo-containers.js?v=cargo-transport-1-cargo-keyboard-1-cargo-combat-1-controlled-phase-2"></script>
+<script src="cargo-containers-view.js?v=cargo-transport-1-ore-transporter-2-cargo-keyboard-1-cargo-combat-1"></script>
+<script src="ship-inventory.js?v=shield-maintenance-1-device-condition-1-hull-thrusters-1-thruster-tile-1-medical-distress-1-collectables-1-earth-bonus-items-1-collection-grid-1-interstellar-1-archive-clues-1-layered-leads-1-sequential-clues-1-shared-equipment-2-section-inventories-1-weapon-grades-1-loot-inventory-pages-2-fleet-tab-1-fleet-orders-2-fleet-inventory-2-planet-markets-1-mining-transport-1-rare-ores-3-cargo-transport-1-planet-item-icons-1-autonomous-mining-1"></script>
+<script src="collectable-sites.js?v=galactic-relics-1-archive-clues-1-layered-leads-1-sequential-clues-1-warp-accessible-sites-2"></script>
+<script src="collectables.js?v=galactic-relics-1-layered-leads-1-sequential-clues-1-controlled-phase-2-collectible-targeting-2"></script>
+<script src="collectable-motion.js?v=physical-drift-2-settling-1-galactic-relics-1-warp-accessible-sites-2"></script>
+<script src="collectible-navigation.js?v=collectible-layer-1"></script>
 <script src="collectable-transporter.js?v=transporter-materialize-1"></script>
-<script src="collectables-view.js?v=earth-bonus-items-1-relic-scale-glow-1-expanded-bonus-1-transporter-materialize-1-drift-1-physical-collectables-1-galactic-relics-1-archive-clues-1-layered-leads-1-sequential-clues-1"></script>
+<script src="collectables-view.js?v=earth-bonus-items-1-relic-scale-glow-1-expanded-bonus-1-transporter-materialize-1-drift-1-physical-collectables-1-galactic-relics-1-archive-clues-1-layered-leads-1-sequential-clues-1-collectible-targeting-2"></script>
 <script src="../flashtrek-broken-mirror/debris-impacts.js?v=hull-navigation-1"></script>
 <script src="player-combat.js?v=unified-equipment-1-critical-manual-flight-1-system-defence-2-mvam-survival-1"></script>
 <script src="explosion-impacts.js?v=hull-navigation-1"></script>
@@ -238,26 +246,33 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="save-storage.js?v=unified-equipment-1-seamless-warp-1-stutter-3-warp-latency-1-player-destruction-1-safe-timeline-2-save-progress-1"></script>
 <script src="dev-scenario-cleanup.js?v=normal-dev-start-1"></script>
 <script src="dev-mining-demo.js?v=dev-mining-demo-1"></script>
-<script src="shipyard-refits.js?v=mirror-expansion-1-hull-thrusters-1-territorial-yards-1-materials-review-2-weapon-grades-1-fleet-inventory-2-planet-markets-1-mining-tools-1-mining-transport-1"></script>
-<script src="shipyard-outfitting.js?v=visual-refits-1-hull-thrusters-1-simple-mars-3-equipment-visible-3-inline-tiers-3-materials-review-2-tier-bars-stats-3-weapon-grades-1-compact-rows-2-planet-markets-1-mining-tools-1-mining-transport-1"></script>
+<script src="shipyard-refits.js?v=mirror-expansion-1-hull-thrusters-1-territorial-yards-1-materials-review-2-weapon-grades-1-fleet-inventory-2-planet-markets-1-mining-tools-1-mining-transport-1-cloak-tools-1-phase-cloak-1-autonomous-mining-1"></script>
+<script src="shipyard-outfitting.js?v=visual-refits-1-hull-thrusters-1-simple-mars-3-equipment-visible-3-inline-tiers-3-materials-review-2-tier-bars-stats-3-weapon-grades-1-compact-rows-2-planet-markets-1-mining-tools-1-mining-transport-1-cloak-tools-1-phase-cloak-1"></script>
 <script src="mars-upgrades.js?v=simple-mars-3-equipment-visible-3-inline-tiers-3-materials-review-2-resource-clarity-1-tile-fit-2-tier-bars-stats-3-open-stats-1-scrolling-shop-2-weapon-grades-1-technology-tree-1-fleet-inventory-2-fixed-card-1"></script>
 <script src="mars-technology.js?v=1-compact-rows-2-fixed-card-1"></script>
 <script src="mars-upgrade-effects.js?v=installation-2-scrolling-shop-2-weapon-grades-1-fleet-inventory-2"></script>
 <script src="shipyard-services.js?v=opening-film-20261025-3-hull-thrusters-1-mars-contact-motion-4-simple-mars-3-equipment-visible-3-inline-tiers-3-installation-2-materials-review-2-mvam-1-tile-fit-1-scrolling-shop-2-weapon-grades-1-technology-tree-1-compact-rows-2-fixed-card-1-planet-markets-1"></script>
+<script src="ore-discovery.js?v=ore-reveal-1-refining-copy-1"></script>
 <script src="gamepad-controls.js?v=dualsense-7"></script>
 <script src="dualsense-hid.js?v=direct-input-2"></script>
 <script src="controller-haptics.js?v=damage-rumble-3"></script>
 <script src="player-combat-controls.js?v=combat-controls-1-distance-navigation-1-nose-intent-1-refined-intent-1-dualsense-5-spore-drive-1"></script>
-<script src="player-targeting.js?v=nose-intent-1-refined-intent-1-dot-loot-1-npc-mvam-3-asteroid-identification-1-ore-discovery-1-rare-ores-3"></script>
+<script src="player-targeting.js?v=nose-intent-1-refined-intent-1-dot-loot-1-npc-mvam-3-asteroid-identification-1-ore-discovery-1-rare-ores-3-cargo-keyboard-1-cargo-combat-1-cloak-tools-1-collectible-targeting-2"></script>
 <script src="system-streaming.js?v=system-entry-1-seamless-warp-1-stutter-2-warp-pacing-1-warp-render-2-warp-charge-1-warp-latency-1-badlands-1-arrival-foreground-1"></script>
 <script src="reincarnation.js?v=safe-timeline-2"></script>
 <script src="player-destruction.js?v=player-destruction-faction-4-safe-timeline-2"></script>
-<script src="ship-looting.js?v=dot-loot-1-inventory-loot-4-weapon-grades-1-fleet-orders-2"></script>
-<script src="ship-loot-ui.js?v=dot-loot-1-inventory-loot-4-publish-regressions-1-weapon-grades-1-loot-inventory-pages-3-loot-compact-1"></script>
+<script src="ship-looting.js?v=dot-loot-1-inventory-loot-4-weapon-grades-1-fleet-orders-2-disabled-hail-2"></script>
+<script src="ship-loot-ui.js?v=dot-loot-1-inventory-loot-4-publish-regressions-1-weapon-grades-1-loot-inventory-pages-3-loot-compact-1-disabled-hail-2"></script>
+<link rel="stylesheet" href="ship-comms.css?v=ship-market-2-ship-extortion-1-stable-comms-1-disabled-hail-2">
+<script src="ship-comms.js?v=ship-comms-1-ship-extortion-1-mineral-charts-2-ship-apology-1-disabled-hail-2"></script>
+<link rel="stylesheet" href="mineral-charts.css?v=mineral-charts-2">
+<script src="mineral-charts.js?v=mineral-charts-2"></script>
+<script src="mineral-charts-view.js?v=mineral-charts-2"></script>
+<script src="ship-comms-view.js?v=ship-market-2-ship-extortion-1-mineral-charts-2-ship-apology-1-disabled-hail-2"></script>
 <link rel="stylesheet" href="prometheus-mvam.css?v=mvam-1">
-<script src="prometheus-tactics.js?v=squadron-2-npc-mvam-3"></script>
+<script src="prometheus-tactics.js?v=squadron-2-npc-mvam-3-target-confusion-1"></script>
 <script src="prometheus-effects.js?v=mvam-blue-flames-1-physical-mvam-1-mvam-survival-1-coupling-jets-2-npc-mvam-3"></script>
-<script src="prometheus-mvam.js?v=mvam-escort-flight-1-physical-mvam-1-mvam-survival-1-weapon-mounts-2-section-inventories-1-squadron-transitions-3-mvam-robust-2-npc-mvam-3"></script>
+<script src="prometheus-mvam.js?v=mvam-escort-flight-1-physical-mvam-1-mvam-survival-1-weapon-mounts-2-section-inventories-1-squadron-transitions-3-mvam-robust-2-npc-mvam-3-target-confusion-1"></script>
 <script src="npc-prometheus.js?v=npc-mvam-3-fleet-autonomy-4-reduced-dev-traffic-1"></script>
 <script src="../flashtrek-broken-mirror/ship-construction.js?v=materials-2-npc-mvam-3-crossfield-1-fleet-density-30-1"></script>
 <script src="../flashtrek-broken-mirror/ship-construction-view.js?v=fit-scene-3"></script>
@@ -266,29 +281,31 @@ body:not(.playing) .shell{grid-template-columns:minmax(0,900px);grid-template-ro
 <script src="shipyard-ranks.js?v=skull-ranks-4"></script>
 <script src="shipyard-unlocks.js?v=skull-ranks-4"></script>
 <script src="ship-construction-ui.js?v=materials-2-fleet-tab-1-facility-tree-2-role-cinematic-1-starter-fit-1-no-build-preview-1-fixed-order-2-prestige-reveal-2-no-fleet-shortcut-1"></script>
-<script src="spore-drive.js?v=spore-drive-1"></script>
+<script src="spore-drive.js?v=spore-drive-1-controlled-phase-2-target-confusion-1"></script>
 <script src="spore-dissolve.js?v=spore-disintegration-1"></script>
-<script src="spore-jump-view.js?v=spore-disintegration-1"></script>
-<script src="native-game.js?v=system-entry-1-shield-maintenance-3-device-condition-1-dev-neighborhood-1-seamless-warp-1-distance-navigation-1-stutter-2-warp-pacing-1-hull-thrusters-1-warp-render-2-impact-console-1-quiet-flight-1-warp-charge-1-game-sounds-1-console-feedback-2-warp-flash-1-quiet-flight-2-hull-recovery-1-medical-distress-1-critical-manual-flight-1-earth-bonus-items-1-background-suns-1-physical-collectables-1-animated-federation-1-interstellar-1-freight-permits-1-system-defence-2-dev-sol-fog-1-interstellar-targets-1-nose-intent-1-badlands-1-manual-fire-1-stable-speed-trails-1-dualsense-7-player-destruction-1-black-pc-1-starter-torpedo-1-safe-timeline-2-dot-loot-1-dev-loot-1-mvam-1-mvam-moving-1-mvam-survival-1-warp-debt-1-section-inventories-1-loot-inventory-pages-2-fleet-tab-1-interstellar-distress-2-badlands-casualties-2-fleet-inventory-2-fleet-combat-flight-2-fixed-order-2-asteroid-identification-1-ore-discovery-1-planet-markets-1-asteroid-survey-1-mining-transport-1-ctrl-mining-1-station-layer-1-rare-ores-3-station-travel-2-normal-dev-start-1-dev-mining-demo-1-fleet-density-30-1-ore-hardness-1-dev-crossfield-1-cargo-transport-1-spore-drive-1-ore-transporter-2-common-sol-fleet-1-spore-disintegration-1"></script>
+<script src="spore-jump-view.js?v=spore-disintegration-1-compact-spore-hud-1-controlled-phase-2"></script>
+<script src="native-game.js?v=system-entry-1-shield-maintenance-3-device-condition-1-dev-neighborhood-1-seamless-warp-1-distance-navigation-1-stutter-2-warp-pacing-1-hull-thrusters-1-warp-render-2-impact-console-1-quiet-flight-1-warp-charge-1-game-sounds-1-console-feedback-2-warp-flash-1-quiet-flight-2-hull-recovery-1-medical-distress-1-critical-manual-flight-1-earth-bonus-items-1-background-suns-1-physical-collectables-1-animated-federation-1-interstellar-1-freight-permits-1-system-defence-2-dev-sol-fog-1-interstellar-targets-1-nose-intent-1-badlands-1-manual-fire-1-stable-speed-trails-1-dualsense-7-player-destruction-1-black-pc-1-starter-torpedo-1-safe-timeline-2-dot-loot-1-dev-loot-1-mvam-1-mvam-moving-1-mvam-survival-1-warp-debt-1-section-inventories-1-loot-inventory-pages-2-fleet-tab-1-interstellar-distress-2-badlands-casualties-2-fleet-inventory-2-fleet-combat-flight-2-fixed-order-2-asteroid-identification-1-ore-discovery-1-planet-markets-1-asteroid-survey-1-mining-transport-1-ctrl-mining-1-station-layer-1-rare-ores-3-station-travel-2-normal-dev-start-1-dev-mining-demo-1-fleet-density-30-1-ore-hardness-1-dev-crossfield-1-cargo-transport-1-spore-drive-1-ore-transporter-2-common-sol-fleet-1-spore-disintegration-1-cargo-keyboard-1-compact-spore-hud-1-cargo-combat-1-ore-reveal-1-controlled-phase-2-cloak-tools-1-collectible-targeting-2-ship-comms-1-mineral-charts-2"></script>
 <script src="setup-ship-preview.js?v=showcase-exact-2"></script>
 <script src="native-setup.js?v=opening-film-20261025-3-film-refresh-1"></script>
 <script src="map-controls.js?v=cinematic-map-1"></script>
-<script src="map-asteroids.js?v=asteroid-survey-1-compact-rail-1-station-layer-1-rare-ores-3-asteroid-toggles-2-object-markers-1"></script>
-<script src="map-stations.js?v=station-layer-1-station-travel-2-shared-station-controls-1-object-markers-1"></script>
-<script src="map-ui.js?v=orbital-layout-20261025-1-shared-standing-1-distance-navigation-1-game-sounds-1-ship-coordinates-1-galactic-coordinates-1-badlands-1-cinematic-map-1-black-pc-1-asteroid-identification-1-asteroid-survey-1-compact-rail-1-station-layer-1-station-travel-2-shared-station-controls-1-asteroid-toggles-2-warp-fuel-preview-1"></script>
-<script src="system-hub.js?v=halka-lore-3-interstellar-1-orion-fleet-2-planet-markets-1"></script>
+<script src="map-asteroids.js?v=asteroid-survey-1-compact-rail-1-station-layer-1-rare-ores-3-asteroid-toggles-2-object-markers-1-linked-maps-1-mineral-charts-2"></script>
+<script src="map-stations.js?v=station-layer-1-station-travel-2-shared-station-controls-1-object-markers-1-linked-maps-1"></script>
+<script src="map-collectibles.js?v=collectible-layer-1"></script>
+<script src="map-ui.js?v=orbital-layout-20261025-1-shared-standing-1-distance-navigation-1-game-sounds-1-ship-coordinates-1-galactic-coordinates-1-badlands-1-cinematic-map-1-black-pc-1-asteroid-identification-1-asteroid-survey-1-compact-rail-1-station-layer-1-station-travel-2-shared-station-controls-1-asteroid-toggles-2-warp-fuel-preview-1-warp-gauge-1-linked-maps-1-linked-maps-final-1-collectible-layer-1-mineral-charts-2"></script>
+<script src="port-payment.js?v=port-sales-1"></script>
+<script src="system-hub.js?v=halka-lore-3-interstellar-1-orion-fleet-2-planet-markets-1-planet-item-icons-1-ore-sale-quantity-1-port-sales-payment-1-mineral-charts-2"></script>
 <script src="sol-flight.js?v=mirror-expansion-1-seamless-warp-1-distance-navigation-1-badlands-1"></script>
 <script src="mars-shipyard.js?v=mirror-expansion-1-territorial-yards-1"></script>
-<script src="sol-asteroids.js?v=travel-corridors-1-stutter-2-badlands-1-rare-ores-3-dev-mining-demo-1"></script>
+<script src="sol-asteroids.js?v=travel-corridors-1-stutter-2-badlands-1-rare-ores-3-dev-mining-demo-1-mineral-charts-2"></script>
 <script src="asteroid-motion.js?v=asteroid-identity-1-downloaded-impacts-1-physical-collectables-1-fleet-autonomy-4"></script>
-<script src="ship-traffic.js?v=avoidance-recovery-3-numeric-pairs-1-lag-removal-1-mvam-1-physical-mvam-1-fleet-autonomy-4-fleet-combat-flight-2"></script>
+<script src="ship-traffic.js?v=avoidance-recovery-3-numeric-pairs-1-lag-removal-1-mvam-1-physical-mvam-1-fleet-autonomy-4-fleet-combat-flight-2-controlled-phase-2-phase-cloak-1"></script>
 <script src="asteroid-mining-effects.js?v=deuranium-mining-1-asteroid-gas-1-mining-tools-1-ore-hardness-1"></script>
-<script src="asteroid-combat.js?v=asteroid-explosion-source-2-nose-intent-1-asteroid-gas-1-asteroid-identification-1-ore-discovery-1-planet-markets-1-mining-tools-1-mining-transport-1-rare-ores-3-ore-hardness-1-ore-transporter-2"></script>
-<script src="native-radar.js?v=territorial-yards-1-halka-lore-3-system-coordinates-1-galactic-coordinates-1-system-defence-2-fog-catchup-7-response-1-badlands-1-quiet-local-dev-1-station-travel-2"></script>
-<script src="planet-services.js?v=shield-maintenance-1-device-condition-1-hull-thrusters-1-animated-federation-1-planet-markets-1-rare-ores-3"></script>
+<script src="asteroid-combat.js?v=asteroid-explosion-source-2-nose-intent-1-asteroid-gas-1-asteroid-identification-1-ore-discovery-1-planet-markets-1-mining-tools-1-mining-transport-1-rare-ores-3-ore-hardness-1-ore-transporter-2-ore-reveal-1-controlled-phase-2-cloak-tools-1-collectible-targeting-2-phase-cloak-1"></script>
+<script src="native-radar.js?v=territorial-yards-1-halka-lore-3-system-coordinates-1-galactic-coordinates-1-system-defence-2-fog-catchup-7-response-1-badlands-1-quiet-local-dev-1-station-travel-2-linked-maps-1-linked-maps-final-1-collectible-layer-1-cloak-tools-1-mineral-charts-2"></script>
+<script src="planet-services.js?v=shield-maintenance-1-device-condition-1-hull-thrusters-1-animated-federation-1-planet-markets-1-rare-ores-3-planet-item-icons-1-ore-sale-quantity-1-port-sales-payment-1-refining-copy-1-mineral-charts-2"></script>
 <script src="cargo-permits.js?v=freight-permits-1"></script>
 <script src="player-contracts.js?v=freight-distance-2"></script>
-<script src="planet-encounter.js?v=freight-distance-2-freight-permits-1-planet-markets-1"></script>
+<script src="planet-encounter.js?v=freight-distance-2-freight-permits-1-planet-markets-1-ore-sale-quantity-1-port-sales-payment-1"></script>
 <script>
 const boot=document.getElementById('startup');
 setTimeout(()=>boot.querySelector('.boot-progress').classList.add('complete'),220);

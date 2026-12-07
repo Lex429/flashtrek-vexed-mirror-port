@@ -1,5 +1,4 @@
 """Real Federation NPCs and an old-save upgrade through the existing fleet owners."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,7 +12,6 @@ errors=[]
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'))
-  use_legacy_dev_fixture(browser)
   legacy=browser.new_context(viewport={'width':1280,'height':850})
   old_fleet=(ROOT/'html-games/broken-mirror-port/federation-fleet.js').read_text(encoding='utf8').replace('id=>id!==58','id=>id<433&&id!==58').replace('rosterVersion:2,','')
   legacy.route('**/federation-fleet.js*',lambda route:route.fulfill(content_type='text/javascript',body=old_fleet))

@@ -2,7 +2,6 @@
 
 This is an isolated real-browser correctness check, not a timing workload.
 """
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import base64
 import functools
@@ -141,10 +140,9 @@ def main():
         with sync_playwright() as p:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             page=browser.new_page(viewport={'width':1200,'height':700});page.set_default_timeout(300000)
             page.on('pageerror',lambda error:errors.append(str(error)))
-            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+            page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
             page.locator('[data-menu="dev"]').click(timeout=120000)
             page.wait_for_function('()=>nativeNpcDev.getState()&&nativeCombatShots.isReady()')
             page.evaluate('window.__debrisRaf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0')

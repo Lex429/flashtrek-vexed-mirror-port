@@ -37,8 +37,8 @@ stylized world units, not physical kilometres or light-years.
 | Item | Starting system / location | Fictional time lost or adrift |
 | --- | --- | --- |
 | Tesla Roadster | Ferenginar / lost collector convoy | Over 40 years |
-| Vanguard 1 | Pirates Haven / Palehook salvage field | Nearly a century |
-| Voyager | Dyson / abandoned Sphere survey site | 70 years |
+| Vanguard 1 | Andoria / abandoned salvage field | Nearly a century |
+| Voyager | Trill / abandoned Ossare survey site | 70 years |
 | LAGEOS-1 | Cardassian system / confiscated archive cargo | 60 years |
 | Pioneer 10 | Romulus / derelict frontier survey tender | 30 years alone |
 | Pioneer 11 | Tholia / abandoned recovery line | Over 80 years |
@@ -46,17 +46,47 @@ stylized world units, not physical kilometres or light-years.
 | Phoenix | 40 Eridani / vanished First Contact exhibit | 90 years |
 | LES-1 | Badlands / storm-scattered cargo cache | Over a century |
 | S.S. Botany Bay | Rigel / failed sleeper-ship salvage tow | 40 years |
-| Ares IV | Vex / graviton-wake graveyard | 55 years |
+| Ares IV | Flash / graviton-wake graveyard | 55 years |
 | NX-Alpha | Alpha Centauri / abandoned prototype collection | Over 70 years |
-| Friendship 1 | Kardon / abandoned quarantine anchorage | 40 years |
+| Friendship 1 | Delpi / abandoned quarantine anchorage | 40 years |
 | S.S. Conestoga | New Switzerland / lost colony-route convoy | 65 years free |
 | Kataan probe | Iconia / dead archive relay | Over a century |
 | Nomad | Nausicaa / abandoned machine salvage | 50 years |
+
+All recovery sites are in charted systems with normal warp access at zero
+navigation experience, given a working ship and enough antimatter. None are in
+Pirates Haven, uncharted Dyson or the navigation-100 regions. Badlands remains
+available because its charted region accepts ordinary warp. Navigation tests
+quote every authored landmark through the actual normal-game travel adapter.
+Clues, map leads and fictional recovery logs name the same accessible locations.
 
 Only nearby, onscreen items create flight buttons and load artwork. Looking at
 the map does not activate remote relic collisions, rock sectors or ship geometry.
 Collected items retain their original IDs and permanent album slots; no migration
 duplicates or discards ownership.
+
+The map's existing 40px category rail includes **Collectibles**, beside Asteroids
+and Stations. Its 174px floating menu has one visibility checkbox, a remaining
+lead count and collection progress. Opening it, filtering or selecting a marker
+does not change the chart camera or footprint. There is no artifact list or
+additional destination card. Purple sparkle symbols mark unlocked, uncollected
+leads; the first six archive clues and the existing one-clue-per-recovery rule
+apply in both modes. Markers use anonymous numbered lead names and do not load
+artifact artwork or disclose locked identities. The existing footer shows the
+reported landmark, recovery clue (full text on hover), transporter range and
+radar guidance. Cruise/Warp remain hidden for a collectible; **Select for
+navigation** closes the map and follows that lead on the radar without issuing
+a flight order. Use the ordinary planet/system travel actions to reach its region.
+
+`collectible-navigation.js` reads the collection and motion owners to expose
+lightweight recovery leads. Shared map selection uses stable `collectible` IDs,
+the same purple symbol and teal selection ring on both maps, including a radar
+edge pointer for distant leads. Nearby leads are clickable on the radar too;
+clicking selects without opening a transporter or awarding anything. Recovered
+items disappear, invalid selections fall back to the existing navigation target,
+and only a verified recovery unlocks the next lead. Map inspection does not write
+save data, activate distant contacts or move a relic. The controller can reach the
+third category through the existing rail focus navigation.
 
 Artifacts coast in a straight line at gentle individual velocities (0.09–0.135
 world units/second) and tumble slowly; large wrecks turn more slowly than small
@@ -76,7 +106,12 @@ move a relic's galactic position.
 Legacy version-1/2 Earth-only Dev records migrate by relocating **uncollected**
 items to the new authored sites. Existing manifests are preserved verbatim, so
 already collected artifacts stay in their original album slots and cannot
-respawn. Current version-3 displaced poses and settling survive Continue. Normal
+respawn. Site layout 2 relocates only uncollected Vanguard 1, Voyager, Ares IV
+and Friendship 1 records from layout 1, removing their inaccessible starting sites.
+Other displaced poses and settling survive unchanged. The motion format remains
+version 3; per-site revisions distinguish relocated records from untouched ones.
+Read methods can sample a revised site without writing a legacy save; activation
+commits the new layout once, and later bumps and reloads retain the new poses. Normal
 and Dev both initialize this owner, using their existing separate saves.
 No separate clock or storage key is introduced. The shared `ship-motion.step`
 integrates untouched coasting/spin, and the fixed game schedule alone commits it.
@@ -116,6 +151,23 @@ Artwork keeps its original aspect ratio and has a gentle staggered outline glow,
 with no surrounding rings. Reduced motion suppresses artwork rotation and uses
 a steady glow while retaining the current world target position. Pausing hides
 the flight items. Inventory and archive artwork retain their full display size.
+
+In flight, tap either **Shift** key to include nearby collectibles in the ordinary
+target cycle; hold Shift to clear the lock. A single click or Enter selects an item.
+Unselected labels stay generic. A selected item uses the shared target frame with
+a purple **PROTECTED RELIC** label and no hull or shield meters. Press
+either **Ctrl** key to beam it aboard within the existing 700-unit range, or use
+the **BEAM ABOARD [CTRL]** button or double-click. Selection alone awards nothing.
+Inventory and text entry keep their normal keyboard behavior. The existing
+transporter animation, archive reveal and one-new-clue rule follow a successful
+recovery. Failed saves retain both the item and its selected lock.
+
+`nativeCollectables.targets` exposes pure recovery descriptors within the existing
+1,800-unit selection policy. They join shared target ranking and previews without
+registering with the weapon scene or fleet owner. Collectibles are indestructible:
+Space cannot fire at a selected relic, and shots cannot remove it as collateral.
+Their existing physical coasting, ramming and settling still use the motion owner.
+A flight selection also highlights its unlocked archive lead on both maps.
 
 `nativeCollectables.collect` is the only acquisition owner. It validates the
 current valid galactic frame, ship availability, 700-unit **global** transporter
@@ -192,7 +244,7 @@ fast sweeps, finite settling, midway reload, repeated bumps, NPC contact, pickup
 legacy migration, frame-independent positions and normal/Dev separation. The physics browser check rams an item using the
 actual W key, pauses, saves, uses Continue, verifies that movement and spin reach
 zero and stay there, and transports it into Inventory.
-The collection browser check clicks the real markers
+The collection browser check selects real markers and presses Ctrl,
 at all sixteen actual galactic sites in normal play, injects a failed save, verifies the transporter and
 pause gate, recovers all sixteen items, reloads the actual normal save, checks Inventory
 at desktop and phone sizes, and exercises mode separation, keyboard controls,

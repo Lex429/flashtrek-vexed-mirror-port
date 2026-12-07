@@ -22,7 +22,7 @@
  const parent=api.register(data.parentType,{artworkProfile:profile,dimensions:data.parentDimensions,physical:data.parentPhysical,
    propulsion:propulsion(data.parentType,data.parentPhysical.mass,data.parentPhysical.inertia,data.parentDimensions,reference),
    artwork:{source:'flight',frames:profile.artworkFrames},emitters:window.nativeShipWeaponMounts?.get(data.parentType)?.emitters||profile.artworkEmitters,
-   debrisGeometry:window.VexedMirrorDebrisGeometry?.ships?.[data.parentType],capabilities:{...original.capabilities,multiVector:true}});
+   debrisGeometry:window.VexedMirrorDebrisGeometry?.ships?.[data.parentType],capabilities:{...original.capabilities,multiVector:true,multiVectorReacquire:6}});
  for(const part of data.parts){
   const profile=profileFor(part.type,part.artworkSize,part.frames,part.emitters);
   const mass=parent.mass*part.weight,inertia=mass*(part.dimensions.width**2+part.dimensions.height**2)/12;

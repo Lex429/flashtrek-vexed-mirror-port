@@ -1,5 +1,4 @@
 """Fleet selection, mission assignments, saved orders and usable responsive layouts."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools, http.server, json, os, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,7 +12,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
   page.on('pageerror',lambda error:errors.append(str(error)))
   page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
@@ -63,26 +62,37 @@ try:
    back=page.locator('[data-fleet-order-step="job"]')
    if back.is_visible():back.click()
    page.locator(f'[data-fleet-mission="{key}"]').click()
-  def assign():page.locator('[data-fleet-assign]').click()
+  def assign(success=True):
+   before=page.evaluate('nativeGameSounds.snapshot().played.confirm||0')
+   page.locator('[data-fleet-assign]').click()
+   if success:
+    assert page.locator('#ship-inventory').is_hidden()
+    page.wait_for_function('(before)=>(nativeGameSounds.snapshot().played.confirm||0)===before+1',arg=before)
+    page.locator('#inventoryBtn').click()
+    page.locator('.inventory-right-tabs [data-right-page="fleet"]').click()
+   else:
+    assert page.locator('#ship-inventory').is_visible()
+    assert page.evaluate('nativeGameSounds.snapshot().played.confirm||0')==before
   def clear():
-   page.locator('[data-fleet-stage="ships"]').click();page.locator('[data-fleet-clear]').click()
+   page.locator('[data-fleet-stage="ships"]').click()
+   if page.locator('[data-fleet-clear]').is_enabled():page.locator('[data-fleet-clear]').click()
   def order(index):return page.evaluate('(i)=>nativeShipConstruction.fleet(__fleetState)[i].fleetOrder',index)
   select(0);select(1);page.locator('[data-fleet-destination]').select_option('2');assign()
   assert order(0)['mode']==order(1)['mode']=='protect' and order(0)['system']==2
   assert order(2)['mode']=='park'
   page.wait_for_function('()=>Array.from(document.querySelectorAll("[data-fleet-art]")).every(i=>i.dataset.ready==="true")')
   page.screenshot(path=str(OUT/'fleet-protection-desktop.png'))
-  clear();select(2);mode('mine');page.locator('[data-fleet-destination]').select_option('1');assign();assert order(2)['mode']=='mine'
+  clear();select(2);mode('mine');assert not page.locator('[data-fleet-destination]').count();assert page.locator('[data-fleet-assign]').is_enabled();page.screenshot(path=str(OUT/'autonomous-mining-orders.png'));assign();assert order(2)['mode']=='mine'
   clear();select(3);mode('raid');page.locator('[data-fleet-destination]').select_option('2');assert 'retaliate' in page.locator('.fleet-mission-explain').inner_text();assign();assert order(3)['mode']=='raid'
   clear();select(0);select(4);mode('follow');assert not page.locator('[data-fleet-destination]').count();assign()
   assert order(0)['mode']==order(4)['mode']=='follow' and order(1)['mode']=='protect' and order(2)['mode']=='mine'
   before=page.evaluate('JSON.stringify(nativeShipConstruction.fleet(__fleetState).map(s=>s.fleetOrder))')
   page.evaluate('()=>{window.__fleetStorage=nativeSaveStorage;window.nativeSaveStorage={...__fleetStorage,write:()=>({ok:false,error:"Fleet save test failed"})};}')
-  mode('hold');assign();assert 'Fleet save test failed' in page.locator('.fleet-command-note').inner_text()
+  select(0);mode('hold');assign(success=False);assert 'Fleet save test failed' in page.locator('.fleet-command-note').inner_text()
   assert page.evaluate('JSON.stringify(nativeShipConstruction.fleet(__fleetState).map(s=>s.fleetOrder))')==before
   page.evaluate('window.nativeSaveStorage=__fleetStorage')
   clear();page.locator('[data-fleet-search]').click();page.keyboard.type('Horizon',delay=20);assert page.locator('[data-fleet-search]').input_value()=='Horizon';page.locator('[data-fleet-select-all]').click();mode('hold');assign();assert order(2)['mode']=='hold'
-  clear();page.locator('[data-fleet-search]').fill('');select(2);mode('mine');page.locator('[data-fleet-destination]').select_option('1');assign()
+  clear();page.locator('[data-fleet-search]').fill('');select(2);mode('mine');assert not page.locator('[data-fleet-destination]').count();assign()
   clear();select(0);mode('mine');assert page.locator('[data-fleet-assign]').is_disabled();assert 'mining laser' in page.locator('.fleet-order-preview').inner_text()
   clear();select(1);mode('protect');page.locator('[data-fleet-destination]').select_option('2')
   layouts=[]
@@ -102,7 +112,7 @@ try:
   assert order(1)['mode']=='protect' and order(2)['mode']=='mine' and order(3)['mode']=='raid' and order(4)['mode']=='follow'
   select(1);page.locator('[data-fleet-stage="ships"]').click();page.locator('[data-fleet-take]').click();assert page.evaluate('__fleetState.shipName')=='ISS Meridian'
   assert not errors,errors
-  report={'passed':True,'ships':6,'assignments':['protect','mine','raid','follow','hold'],'bulkSelection':True,'savedOrders':True,'saveRollback':True,'commandTransfer':True,'layouts':layouts,'errors':errors}
+  report={'passed':True,'ships':6,'assignments':['protect','mine','raid','follow','hold'],'autonomousMining':True,'assignmentClosesMenu':True,'assignmentConfirmationSound':True,'bulkSelection':True,'savedOrders':True,'saveRollback':True,'commandTransfer':True,'layouts':layouts,'errors':errors}
   (OUT/'report.json').write_text(json.dumps(report,indent=2),encoding='utf8');print(json.dumps(report),flush=True);browser.close()
 finally:
  server.shutdown()

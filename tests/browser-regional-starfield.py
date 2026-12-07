@@ -1,5 +1,4 @@
 """Real small-star pixels, density, coordinate continuity and live integration."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64
 import functools
 import http.server
@@ -35,7 +34,6 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)

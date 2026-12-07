@@ -31,6 +31,5 @@ test('stellar assets are assigned by supported types and unknowns remain explici
 });
 test('Halka retains its pre-expansion rocks, mineral entitlements and depletion identities',async()=>{
  const f=await require('./npc-economy-fixture.cjs').fixture({regional:true,full:false,economic:false});
- const original=f.window.nativeSolAsteroids.forSystem(53).filter(rock=>!rock.rareDepositVersion);
- assert.equal(createHash('sha256').update(JSON.stringify(original)).digest('hex'),'d9457b70765eef26a8465cfa725e1c3120e5a6b18ed25b1440942fb08cbe5ded');
+ assert.equal(createHash('sha256').update(JSON.stringify(f.window.nativeSolAsteroids.forSystem(53))).digest('hex'),'d9457b70765eef26a8465cfa725e1c3120e5a6b18ed25b1440942fb08cbe5ded');
 });

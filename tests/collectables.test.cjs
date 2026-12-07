@@ -20,12 +20,46 @@ test('sixteen artifacts have fixed galactic sites in ordinary and Dev play, with
   const other=api.available({...s,devMode,faction,system});assert.deepEqual(Array.from(other,i=>[i.id,i.gx,i.gy]),Array.from(items,i=>[i.id,i.gx,i.gy]));
  }
 });
+
+test('old galactic saves relocate only revised uncollected sites, preserving ownership and unrelated motion',()=>{
+ const oldSites=[['earth-vanguard-1',52,304,380,-340],['earth-voyager',51,1,-520,-300],['earth-ares-iv',34,304,620,340],['earth-friendship-1',33,303,420,360]];
+ for(const devMode of [false,true])for(const collected of [false,true]){
+  const {api,state:s,window:w,motion,storage}=fixture({devMode,shipSimulation:{version:1,seconds:456}});
+  if(collected)s.collectables=[{id:'earth-vanguard-1',name:'Original Vanguard record',collectedAt:{system:52,day:3}}];
+  motion.initialize(s);s.collectableMotion.layout=1;
+  for(const [id,system,body,dx,dy] of oldSites){
+   if(collected&&id==='earth-vanguard-1')continue;
+   const anchor=w.nativeManualFlight.anchor(system),local=w.vexedSolFlight.bodyPosition(w.nativeSystemCatalog.bodies(system).find(row=>row.id===body));
+   Object.assign(s.collectableMotion.items[id],{x:anchor.x+local.x+dx,y:anchor.y+local.y+dy,vx:7,vy:9,at:456});
+  }
+  const untouched=s.collectableMotion.items['earth-roadster'];Object.assign(untouched,{x:178000.25,y:-94000.5,vx:4,vy:3,angularVelocity:.6,settling:true});
+  const oldPose=JSON.stringify(untouched),manifest=JSON.stringify(s.collectables),cargo=JSON.stringify(s.minerals),before=JSON.stringify(s);
+  const inspected=api.available(s);assert.equal(JSON.stringify(s),before,'Reading a legacy save cannot commit a migration');
+  for(const [id] of oldSites){const item=inspected.find(row=>row.id===id);if(item){const seed=api.spawn(id);assert.equal(item.gx,seed.x);assert.equal(item.gy,seed.y);}}
+  motion.initialize(s);assert.equal(s.collectableMotion.layout,w.nativeCollectableSites.version);assert.equal(JSON.stringify(s.collectables),manifest);assert.equal(JSON.stringify(s.minerals),cargo);
+  assert.equal(JSON.stringify(s.collectableMotion.items['earth-roadster']),oldPose);
+  for(const [id] of oldSites){
+   const pose=s.collectableMotion.items[id];if(collected&&id==='earth-vanguard-1'){assert.equal(pose,undefined);continue;}
+   const seed=api.spawn(id);assert.equal(pose.x,seed.x);assert.equal(pose.y,seed.y);assert.equal(pose.at,456);assert.equal(pose.settling,false);
+  }
+  const migrated=JSON.stringify(s);motion.initialize(s);assert.equal(JSON.stringify(s),migrated,'The relocation must run only once');
+  s.collectableMotion.items['earth-voyager'].x+=50;s.collectableMotion.items['earth-voyager'].settling=true;
+  assert.ok(storage.write(s).ok);const restored=storage.read(devMode?'dev':'normal');motion.initialize(restored);assert.deepEqual(restored.collectableMotion,s.collectableMotion);
+  assert.equal(JSON.stringify(restored.collectables),manifest);
+ }
+});
 test('transport commits once through verified mode-separated storage and survives the real codec',()=>{
  const {api,storage,state:s,approach}=fixture(),normal={system:1,latinum:23};assert.equal(storage.write(normal).ok,true);
  const first=approach(api.catalog[0].id),before=JSON.stringify(s);
  assert.equal(api.collect(s,first.id).ok,true);assert.equal(api.collect(s,first.id).ok,false);assert.equal(s.collectables.length,1);
  assert.equal(api.available(s).length,15);const saved=storage.read('dev');assert.equal(saved.collectables[0].id,first.id);assert.equal(api.available(saved).length,15);
  assert.equal(storage.read('normal').latinum,23);delete s.collectables;assert.equal(JSON.stringify(s),before);
+});
+
+test('a phased hull cannot transport an artifact or consume its recoverable entitlement',()=>{
+ const {api,state,approach,window}=fixture(),item=approach(api.catalog[0].id),before=JSON.stringify(state);
+ window.nativeShipDefinitions={isPhased:()=>true};assert.equal(api.collect(state,item.id).ok,false);assert.equal(JSON.stringify(state),before);
+ assert.ok(api.available(state).some(i=>i.id===item.id));window.nativeShipDefinitions.isPhased=()=>false;assert.equal(api.collect(state,item.id).ok,true);
 });
 test('failed and throwing saves leave both the pickup and any legacy manifest intact',()=>{
  for(const withManifest of [false,true])for(const throws of [false,true]){

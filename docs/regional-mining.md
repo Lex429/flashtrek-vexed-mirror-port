@@ -35,6 +35,20 @@ Select an asteroid with a click or Shift, stop within mining range, then press
 either Ctrl key to start mining. The Mine button and double-click still work.
 Holding Ctrl starts one cut; menus, Inventory and text fields ignore the shortcut.
 
+The first completed player cut of an unknown ore opens a **New ore discovered**
+card with that mineral's actual ore image, a colored materialization animation,
+an unlock chime, its current uses and a **Detection unlocked** explanation. The
+whole simulation pauses while the card is open. Continue exploring (or Enter,
+Escape, controller confirm/back) dismisses it; the ship then recognizes that ore
+type whenever it is highlighted. Reduced-motion mode keeps the static reveal.
+
+Mining records an unread receipt in `asteroidKnowledge.pendingDiscoveries` before
+its durable completion callback. A reload restores an unread card. Dismissing
+saves acknowledgement atomically; a failed write keeps the card open for retry.
+Already identified ores, legacy knowledge imports, NPC cuts, bought cargo and
+weapon destruction do not create discovery reveals. Normal and Dev saves retain
+their own independent discoveries. Presentation never grants ore or knowledge.
+
 Dev mode starts with a Quantum mining laser fitted and a nearby practice asteroid
 for each new rare ore: Iridium, Void Crystal, Aetherium and Stellarium. Continuing
 an older Dev save adds this setup once at the saved ship's position. The samples
@@ -184,6 +198,10 @@ the floating menu to keep just the rail and filtered markers visible.
 Wide zoom summarizes scanned fields instead of drawing every asteroid. Selecting
 a summary chooses its nearest observed contact without moving the camera; zoom
 in to choose individual rocks. Shared saved map markers use stable asteroid IDs.
+The selected rock also highlights on the radar, including an edge indicator for
+distant observations. Clicking another scanned radar rock selects it on the large
+map. Both use the shared silhouettes and selection ring; selecting a rock alone
+does not start navigation, discover a mineral or begin mining.
 
 `asteroid-survey.js` owns optional version-1 `asteroidSurvey` observations and the
 tracked ID. Scan and track commands save through the existing navigation bridge
@@ -203,12 +221,24 @@ Planet shops offer **Trade goods** and **Ores & refinery**. They sell cargo and
 supplies, buy raw ore, and refine Deuranium; ships, weapons, mining equipment and
 hardware upgrades are purchased through shipyards. Port markets also reject old
 equipment purchase requests before spending credits or changing owned items.
+Each trade good, freight item and refinery ore displays its matching icon.
+Planet shops and markets use the same resource and mineral artwork as Inventory,
+including distinct pictures for raw Deuranium ore and refined repair supplies.
 
-The **Local ore refinery** buys one mineral unit at a time. Offers reflect regional
-abundance. Sales require the port's available money and storage; payment comes
+The **Local ore refinery** has an amount field and **Max** button for each ore.
+The payout preview and Sell button use the chosen whole quantity. Max selects
+the most that can currently be sold, limited by owned ore, available port funds
+and storage after incoming reservations. Offers reflect regional abundance.
+Sales require the port's available money and storage; payment comes
 from its actual treasury, respecting funds reserved for existing deliveries. Raw
-minerals become industrial Ore in the existing market. Dilithium uses the game's
+minerals become industrial Ore in the buyer's market after the sale. Players receive
+the displayed sale total once; there is no separate industrial refining action
+or extra refining payment. Dilithium uses the game's
 existing Dilithium resource rather than creating a second inventory.
+Successful ore, resource and freight sales share the cargo-delivery **PAID**
+receipt, latinum count-up and payment sound. The receipt shows the actual money
+received; purchases, failed sales and Dev actions that grant no money do not
+trigger it. Closing or switching views clears the effect.
 
 Keep minerals for the orbital shipyard's **Upgrades** and equipment purchases.
 Existing saves retain the older mineral technology levels described below:
@@ -277,4 +307,53 @@ Deuranium-bearing deposits supplement both belts in every system. A separate det
 
 The new transparent artwork is in `showcase-assets/deuranium/`: intact, light, heavy and severe asteroid sprites plus the matching ore nugget. The built-in image generation prompts are in `provenance.json`. Visible damage surfaces are bounded to 512 pixels and intersect the previous stage's alpha so missing stone cannot return. Mining advances saved damage over six seconds through `asteroid-combat.js`; player and scheduled NPC cuts use the same owner. Cancellation and save/load retain that damage. Environmental hits retain the existing 25% hull floor. Weapon destruction produces debris, not deuranium ore; the ordinary timed mining completion still grants exactly four pickup bits once.
 
-Highlight asteroids to inspect them. An ore type remains unknown until the player completes a cut of that type, after which highlights identify it everywhere in that save. Collect raw deuranium ore, then choose **Refine 1 for repairs** at an inhabited port to replenish the existing deuranium balance, or sell raw ore to add deuranium to the port's good 7 stock. Other minerals continue to refine into industrial Ore. Olympic crews automatically buy or mine and refine their own medical reserves; see [ship repairs](ship-repairs.md).
+Highlight asteroids to inspect them. An ore type remains unknown until the player completes a cut of that type, after which highlights identify it everywhere in that save. A purchased mineral chart can identify its own specific deposits before that global discovery. Collect raw deuranium ore, then choose **Refine 1 for repairs** at an inhabited port to replenish the existing deuranium balance, or sell raw ore to add deuranium to the port's good 7 stock. Selling other minerals adds industrial Ore to the buyer's market; players receive the displayed sale payment, not a separate refined cargo item or extra payout. Olympic crews automatically buy or mine and refine their own medical reserves; see [ship repairs](ship-repairs.md).
+
+## Mineral star maps
+
+Planet **Shop → Star maps** offers Iridium, Void Crystal, Aetherium and Stellarium
+charts. The ordinary system Market includes the same chart shop. Hail an existing
+ship, request trade, then choose **Star maps** for its two regional charts. Each
+seller has a stable cartography catalog derived from its port or the captain's
+identity and home system. Charts are information licenses, without cargo mass or
+an equipment instance. They do not create minerals, asteroids, NPCs or jobs.
+
+A chart reveals up to three existing, unmined deposits in one charted system with
+ordinary warp access. The preview gives the mineral, region, new deposit count
+and exact total price. Planet charts cost 80/150/250/350 latinum per newly revealed
+Iridium/Void Crystal/Aetherium/Stellarium deposit; ship charts use a 20% markup.
+The purchase transfers latinum to the existing port treasury or captain's credits,
+and requires a verified save. Failure restores payment, survey and ownership,
+including a treasury first initialized for that sale. Existing ship hostility,
+trade consent, distance and crew-generation rules remain in force.
+
+`mineral-charts.js` owns version-1 `state.mineralCharts.purchases` receipts with
+stable chart IDs, ore/system, contact IDs, seller, price paid and acquisition day.
+Normal and Dev use their existing separate saves. Buying the same chart again is
+blocked, and already identified or purchased coordinates and depleted IDs are
+excluded from a new sale. Saved asteroid-motion poses override authored positions.
+No chart purchase changes the ship's course, collected ore, global mineral
+knowledge or last-scan record.
+
+`sol-asteroids.surveyDeposits` uses the exact shared deterministic field generator
+to cache only rare-deposit metadata. It does not register physical fields, build
+spatial indexes, load asteroid artwork or awaken remote simulation. The original
+random draws, collision-clearance tests, IDs and all historical geometry are
+unchanged. `asteroid-survey.revealChart` adds source-tagged contacts to the existing
+survey archive. These contacts reveal their mineral names and colors immediately;
+ordinary uncharted ore remains unknown until the first real sample. Subsequent
+scans retain purchased labels and archive trimming preserves purchased contacts.
+
+Purchased markers use the existing Asteroids toggles, destination footer,
+navigation selection and shared minimap highlight. **Show on map** explicitly
+opens and centers the big map around that chart's deposits. Buying, browsing and
+filtering do not move the chart camera or issue a flight order. Depleted markers
+disappear and a fully depleted chart's Show on map action becomes unavailable.
+Mining still requires the existing laser tier and extraction owner.
+
+`tests/mineral-charts.test.cjs` covers metadata/live-deposit parity, no remote
+activation, conserved payments, failed saves, duplicate/depleted quotes,
+captain consent, moved poses, local rescan behavior and Normal/Dev persistence.
+`tests/browser-mineral-charts.py` exercises actual planet/ship purchases, remote
+big-map markers without a scan, minimap selection, mobile shops, Continue and
+depletion. Existing geology hash, trade, economy and map suites remain required.

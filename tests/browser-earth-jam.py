@@ -1,5 +1,4 @@
 """Restore the real c41559c Earth jam and inspect recovery locally and on the map."""
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import http.server
@@ -85,7 +84,6 @@ def main():
         with sync_playwright() as p:
             channel=os.environ.get('BROWSER_CHANNEL','msedge')
             browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-            use_legacy_dev_fixture(browser)
             page=browser.new_page(viewport={'width':1280,'height':850})
             page.add_init_script("""(()=>{const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=fn=>raf(t=>{if(fn.name==='draw'){window.__jamDraw=fn;window.__jamTime=t;if(window.__jamFrozen)return;}fn(t);});})();""")
             page.on('pageerror',lambda e:report['errors'].append(str(e)))

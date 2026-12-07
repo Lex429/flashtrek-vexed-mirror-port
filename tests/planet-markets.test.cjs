@@ -3,7 +3,7 @@ const {fixture}=require('./npc-economy-fixture.cjs');
 const copy=value=>JSON.parse(JSON.stringify(value));
 async function setup(){
  const f=await fixture({regional:true,full:false,economic:false});
- for(const file of ['planet-services.js','mining-transport.js','shipyard-refits.js'])vm.runInContext(fs.readFileSync('html-games/broken-mirror-port/'+file,'utf8'),f.context);
+ for(const file of ['outfitting-view.js','planet-services.js','mining-transport.js','shipyard-refits.js'])vm.runInContext(fs.readFileSync('html-games/broken-mirror-port/'+file,'utf8'),f.context);
  Object.assign(f.state,{latinum:1000000,dilithium:100,minerals:{trellium:10,deuranium:10},stocks:{Deuranium:40,Antimatter:40,Dilithium:40,Food:40}});
  return f;
 }
@@ -20,7 +20,7 @@ test('planet shops and their refinery contain only trade goods and material tran
 test('the orbital store sells mining tools, the no-bay transport and original hardware at their ordinary prices',async()=>{
  const f=await setup(),s=f.state,w=f.window,r=w.nativeShipyardRefits;
  s.system=1;s.shipyardDock={station:'mars-earth-shipyard-01',phase:'docked'};w.nativeShipEquipment.ensure(s);
- assert.equal(r.tools.length,12);
+ assert.equal(r.tools.length,15);
  for(const offer of r.tools){
   const before=s.latinum,owned=Object.keys(s.shipEquipment.instances).length,model=offer.builtIn?offer:w.nativeShipEquipment.model(offer.id);
   const result=r.buy(s,offer.id,()=>({ok:true}));assert.ok(result.ok,result.error);assert.equal(s.latinum,before-model.price);

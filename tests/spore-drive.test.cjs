@@ -37,7 +37,8 @@ test('jump before beam resolution breaks old aim without deleting the beam',asyn
  w.nativeSporeDrive.jump(s,{target:f.target()});assert.equal(beam.cancelled,undefined);assert.equal(beam.lockBroken,true);
  f.advance(.08);assert.equal(beam.resolved,true);assert.equal(beam.hitTargetId,undefined);assert.equal(hits,0);
  assert.equal(w.nativeCombatShots.fireFor({state:s,shooter:f.target(),target:f.player()}).reason,'tracking');
- f.advance(1);assert.notEqual(w.nativeCombatShots.firingStatus(s,f.target(),f.player()).reason,'tracking');
+ f.advance(1);assert.equal(w.nativeCombatShots.firingStatus(s,f.target(),f.player()).reason,'tracking');
+ f.advance(5);assert.notEqual(w.nativeCombatShots.firingStatus(s,f.target(),f.player()).reason,'tracking');
 });
 test('a resolved hit stays applied and an outgoing beam retains its departure muzzle across the jump',async()=>{
  const f=await setup(),{window:w,state:s}=f;let hits=0;w.nativeCombatShots.onPlayerHit=()=>{hits++;s.shields-=5;return {ok:true};};
@@ -56,11 +57,32 @@ test('launched homing shots retain their physical path; stray fire can still hit
  for(let i=0;i<20&&hits===0;i++)f.advance(1/60);
  assert.equal(hits,1);assert.equal(event.hitTargetId,'player');
 });
-test('enemy perception holds the departure position briefly, then reacquires; no NPC cargo or jobs are rewritten',async()=>{
+test('engaged enemies search the departure position for six seconds without rewriting cargo or jobs',async()=>{
  const f=await setup(),{window:w,state:s}=f,enemy=f.target(),before=f.player(),crew=plain(f.ships[0]);
+ s.civilianTraffic.retaliations=[{a:enemy.id,b:'player',system:s.system}];
  w.nativeSporeDrive.jump(s,{target:enemy});const perceived=w.nativeSporeDrive.perceivedTarget(s,enemy,f.player());
  assert.equal(perceived.x,before.x);assert.notEqual(perceived.x,f.player().x);assert.equal(perceived.vx,0);
- assert.deepEqual(plain(f.ships[0]),crew);f.advance(.91);assert.equal(w.nativeSporeDrive.perceivedTarget(s,enemy,f.player()).x,f.player().x);
+ assert.deepEqual(plain(f.ships[0]),crew);f.advance(4);assert.equal(w.nativeSporeDrive.perceivedTarget(s,enemy,f.player()).x,before.x);
+ const newcomer=w.nativeShipDefinitions.describe(s,f.ships[1],{category:'civilian'});assert.equal(w.nativeSporeDrive.canTrack(s,newcomer,f.player()),true);
+ f.advance(2.01);assert.equal(w.nativeSporeDrive.perceivedTarget(s,enemy,f.player()).x,f.player().x);
+});
+
+test('long held phase renews former pursuers confusion at release and preserves it through pause and reload',async()=>{
+ let f=await setup(),{window:w,state:s}=f,enemy=f.target(),from=f.player();
+ s.civilianTraffic.retaliations=[{a:enemy.id,b:'player',system:s.system}];w.nativeSporeDrive.beginPhase(s);
+ s.civilianTraffic.retaliations=[];f.advance(12);s.x+=800;assert.equal(w.nativeSporeDrive.endPhase(s).ok,true);
+ assert.equal(w.nativeCombatShots.canTrack(s,enemy,f.player()),false);assert.equal(w.nativeCombatShots.perceivedTarget(s,enemy,f.player()).x,from.x);
+ f=await setup(plain(s));w=f.window;s=f.state;enemy=f.target();assert.equal(w.nativeSporeDrive.canTrack(s,enemy,f.player()),false);
+ w.nativePause.active=true;const before=plain(s);f.advance(20);assert.deepEqual(plain(s),before);w.nativePause.active=false;
+ f.advance(5.99);assert.equal(w.nativeSporeDrive.canTrack(s,enemy,f.player()),false);f.advance(.02);assert.equal(w.nativeSporeDrive.canTrack(s,enemy,f.player()),true);
+});
+
+test('a former pursuer physically searches the old position instead of following the teleport arrival',async()=>{
+ const f=await setup(),{window:w,state:s}=f,h=f.ships[0];weapon(f,h,'beam');
+ s.civilianTraffic.retaliations=[{a:h.id,b:'player',system:s.system}];w.nativeSporeDrive.jump(s,{target:f.target()});f.advance(2);
+ const decide=()=>w.nativeCivilianCombatAI.decide(h,f.player(),{a:h.id,b:'player'},{state:s,clock:w.nativeSimulation.seconds(s),hull:w.nativeShipDefinitions.forEntity(s,h).hull,shields:w.nativeShipDefinitions.forEntity(s,h).shields,actor:f.target()});
+ const command=decide();assert.equal(h.combatAI.mode,'search');assert.ok(Math.cos(command.heading)<0,'Search stays at departure while the real target is east');
+ f.advance(4.01);decide();assert.notEqual(h.combatAI.mode,'search');
 });
 test('escape uses attacker weapon range and points away; shift override and no-lock jumps both escape',async()=>{
  const f=await setup(),{window:w,state:s}=f;shoot(f,'torpedo');const target=f.target(),range=w.nativeCombatShots.firingStatus(s,target,f.player()).maxRange;
@@ -98,4 +120,52 @@ test('Sol local-body offsets are retained while collision and render poses use t
  const f=await setup(),{window:w,state:s}=f;w.vexedSolFlight.shipPosition=state=>({x:state.x+450,y:state.y-220});
  const result=w.nativeSporeDrive.jump(s);assert.ok(result.ok);assert.equal(s.x,result.to.x-450);assert.equal(s.y,result.to.y+220);
  assert.equal(f.player().previousX,result.to.x);assert.equal(f.player().x,result.to.x);
+});
+
+test('B phase spends once, removes the physical player and retains ordinary controlled flight',async()=>{
+ const f=await setup(),{window:w,state:s}=f,crew=plain(f.ships),before=f.player();
+ w.nativeShipSystems.scene(s);const start=w.nativeSporeDrive.beginPhase(s);assert.equal(start.ok,true);assert.equal(s.antimatter,76);
+ assert.equal(w.nativeSporeDrive.active(s),true);assert.equal(f.player().phased,true);assert.equal(f.player().targetable,false);
+ assert.equal(w.nativeShipSystems.resolve(s,'player'),null);assert.ok(!w.nativeShipSystems.scene(s).bystanders.some(t=>t.id==='player'));
+ assert.equal(w.nativeSporeDrive.jump(s).reason,'phased');assert.equal(w.nativeSporeDrive.beginPhase(s).reason,'phased');assert.equal(s.antimatter,76);
+ for(let i=0;i<60;i++){w.nativeSimulation.advance(s,1/60);w.nativeShipSystems.move(s,s,'player',{manualFlight:true,throttle:1,turn:.4},undefined,1/60);w.nativeSporeDrive.advancePhase(s,1/60);}
+ assert.ok(Math.hypot(s.x-before.x,s.y-before.y)>70);assert.ok(s.angle>.1);assert.deepEqual(plain(f.ships),crew);
+ const endpoint=f.player(),release=w.nativeSporeDrive.endPhase(s);assert.equal(release.ok,true);assert.equal(release.adjusted,false);
+ assert.equal(f.player().phased,false);assert.equal(f.player().x,endpoint.x);assert.equal(f.player().y,endpoint.y);assert.equal(s.antimatter,76);
+ assert.equal(s.sporeDrive.last.mode,'phase-arrival');assert.equal(w.nativeSporeDrive.status(s).reason,'cooldown');
+ assert.ok(w.nativeShipSystems.resolve(s,'player'));assert.equal(s.previousX,endpoint.x);
+});
+
+test('held phase loses incoming guidance and cannot be damaged, including through an old descriptor',async()=>{
+ const f=await setup(),{window:w,state:s}=f,old=f.player(),incoming=shoot(f,'torpedo');
+ w.nativeSporeDrive.beginPhase(s);assert.equal(incoming.unguided,true);
+ assert.equal(w.nativeShipDamage.apply(old,200).reason,'phased');assert.equal(s.hull,200);assert.equal(s.shields,400);
+ assert.equal(w.nativeCombatShots.fireFor({state:s,shooter:f.player(),target:f.target()}).reason,'phased');
+ for(let i=0;i<120;i++)f.advance(1/60);assert.notEqual(incoming.hitTargetId,'player');assert.equal(s.shields,400);
+ assert.equal(w.nativeSporeDrive.active(s),true,'holding longer than the effect does not reform the ship');
+ w.nativeSporeDrive.endPhase(s);assert.equal(w.nativeShipDamage.apply(f.player(),5).ok,true);assert.ok(s.shields<400);
+});
+
+test('phase range is bounded without advancing time or charging again; the ship can turn back and release',async()=>{
+ const f=await setup(),{window:w,state:s}=f;w.nativeSporeDrive.beginPhase(s);const from=s.sporeDrive.phase.from,at=w.nativeSimulation.seconds(s);
+ s.x=from.x+6000;s.y=from.y;w.nativeSporeDrive.advancePhase(s,1/60);
+ assert.equal(f.player().x,from.x+2400);assert.equal(s.sporeDrive.phase.distance,2400);assert.equal(s.speed,0);assert.equal(w.nativeSimulation.seconds(s),at);assert.equal(s.antimatter,76);
+ s.angle=Math.PI;w.nativeSimulation.advance(s,.2);w.nativeShipSystems.move(s,s,'player',{manualFlight:true,throttle:1},undefined,.2);w.nativeSporeDrive.advancePhase(s,.2);
+ assert.ok(f.player().x<from.x+2400);assert.equal(w.nativeSporeDrive.endPhase(s).ok,true);
+});
+
+test('release inside an obstacle selects clear nearby space and publishes no swept hull',async()=>{
+ const f=await setup(),{window:w,state:s}=f;w.nativeSporeDrive.beginPhase(s);s.x+=450;
+ const center={x:s.x,y:s.y},query=w.nativeShipSystems.query;
+ w.nativeShipSystems={...w.nativeShipSystems,query(state,box){return {...query(state,box),rocks:[{id:'rock:902',category:'asteroid',size:120,radius:60,...center}]};}};
+ const release=w.nativeSporeDrive.endPhase(s);assert.equal(release.ok,true);assert.equal(release.adjusted,true);assert.ok(Math.hypot(s.x-center.x,s.y-center.y)>100);
+ assert.equal(s.previousX,f.player().x);assert.equal(s.previousY,f.player().y);assert.equal(s.antimatter,76);
+});
+
+test('a saved held phase can settle once after reload, including while paused, without losing fitting or cargo',async()=>{
+ let f=await setup();const {window:w,state:s}=f;weapon(f,s,'torpedo');s.cargo={paid:17};w.nativeSporeDrive.beginPhase(s);s.x+=250;
+ const equipment=plain(s.shipEquipment),saved=plain(s);f=await setup(saved);f.window.nativePause.active=true;
+ const at=f.window.nativeSimulation.seconds(f.state),position=f.player().x;f.window.nativeSporeDrive.advancePhase(f.state,20);assert.equal(f.player().x,position);
+ assert.equal(f.window.nativeSporeDrive.endPhase(f.state).ok,true);assert.equal(f.state.antimatter,76);assert.equal(f.window.nativeSimulation.seconds(f.state),at);
+ assert.deepEqual(plain(f.state.shipEquipment),equipment);assert.deepEqual(plain(f.state.cargo),{paid:17});assert.equal(f.window.nativeSporeDrive.endPhase(f.state).reason,'inactive');
 });

@@ -3,17 +3,8 @@
   'use strict';
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const number=value=>Math.round(value).toLocaleString();
-  const colors={unknown:'#aebac5',trellium:'#80d2ba',tritanium:'#b0bacb',dilithium:'#8cbcff',gallicite:'#e0af78',benamite:'#c2a4f1',deuranium:'#dfc77c',iridium:'#a9d9ff','void-crystal':'#c487ff',aetherium:'#6af6f1',stellarium:'#ffe6a1'};
-  const rockShapes=[
-    'M -7 -3 -4 -7 2 -8 6 -4 8 1 4 6 -2 7 -7 3 Z',
-    'M -8 -1 -6 -6 -1 -7 3 -5 7 -3 6 3 2 7 -4 6 -7 3 Z',
-    'M -7 -5 -2 -7 4 -6 7 -1 5 5 0 7 -5 5 -8 0 Z',
-    'M -8 -3 -3 -7 1 -6 5 -7 8 -2 6 4 1 6 -5 7 -7 2 Z'
-  ];
-  function rockGlyph(id){
-    // Stable ID variation uses no gameplay randomness or unrevealed mineral data.
-    return `<g class="map-survey-silhouette" aria-hidden="true" transform="rotate(${Math.floor(id/rockShapes.length)%8*45})"><path class="map-survey-glyph" d="${rockShapes[id%rockShapes.length]}"/><path class="map-survey-facet" d="M -5 -2 -2 -5 2 -4 M 2 5 5 2"/><circle class="map-survey-crater" cx="-2" cy="0" r="1.7"/><circle class="map-survey-crater" cx="3" cy="2" r="1"/></g>`;
-  }
+  const colors=window.nativeMapMarkers.colors.minerals;
+  const rockGlyph=id=>window.nativeMapMarkers.svgAsteroid(id);
   function create({root,viewport,redraw,onSelect,getSelection,isMarked}){
     const body=document.createElement('div');body.className='map-body';viewport.before(body);
     const panel=document.createElement('aside');panel.className='map-asteroids';panel.setAttribute('aria-label','Map categories and asteroid scanner');
@@ -56,9 +47,10 @@
       }
       panel.querySelector('.map-survey-range').textContent=`${number(data.range)} units · around your ship`;
       panel.querySelector('.map-survey-knowledge').hidden=data.minerals.length===Object.keys(colors).length-1;
+      panel.querySelector('.map-survey-knowledge').textContent=data.contacts.some(row=>row.chart)?'Charts label mapped deposits. Mine a sample to detect more.':'Mine a first sample to identify a mineral.';
       const rows=matching();
       const currentRows=rows.filter(row=>row.inRange);
-      panel.querySelector('.map-survey-status').textContent=message||(!data.scanned?'Scan to locate nearby asteroids.':!rows.length?'No matching contacts shown.':`${currentRows.length} in range${rows.length>currentRows.length?` · ${rows.length-currentRows.length} saved contacts`:''}. Select a map icon.`);
+      panel.querySelector('.map-survey-status').textContent=message||(!data.scanned&&!rows.length?'Scan nearby or buy a star map to locate asteroids.':!rows.length?'No matching contacts shown.':`${currentRows.length} in range${rows.length>currentRows.length?` · ${rows.length-currentRows.length} saved contacts`:''}. Select a map icon.`);
       lastTarget=data.target;
     }
     function select(id){
@@ -95,7 +87,7 @@
       if(camera.span>35){
         const groups=new Map();for(const row of rows){const key=row.system+(camera.span>95?'':':'+row.region),group=groups.get(key)||{x:0,y:0,count:0,first:row.id,selected:false,region:camera.span>95?'Scanned asteroid fields':row.region};group.x+=row.x;group.y+=row.y;group.count++;group.selected||=row.id===selected();groups.set(key,group);}
         for(const group of groups.values()){const p=project(chart({x:group.x/group.count,y:group.y/group.count}));if(p.x<0||p.x>width||p.y<0||p.y>height)continue;
-          markup+=`<g class="map-survey-cluster${group.selected?' selected':''}" data-asteroid="${group.first}" role="button" tabindex="0" aria-pressed="${group.selected}" aria-label="${escape(group.region)} · ${group.count} scanned asteroids · Select nearest contact" transform="translate(${p.x},${p.y})" style="--mineral-color:#a8c9bc"><path class="map-survey-cluster-leader" d="M 0 0 L 26 -24"/><rect class="map-survey-cluster-badge" x="1" y="-36" width="50" height="24" rx="10"/><g transform="translate(13,-24) scale(.72)">${rockGlyph(group.first)}</g><text text-anchor="middle" x="35" y="-20">${group.count}</text><title>${escape(group.region)} · ${group.count} scanned asteroids. Zoom in to select individual rocks.</title></g>`;}
+          markup+=`<g class="map-survey-cluster${group.selected?' selected':''}" data-asteroid="${group.first}" role="button" tabindex="0" aria-pressed="${group.selected}" aria-label="${escape(group.region)} · ${group.count} charted asteroids · Select nearest contact" transform="translate(${p.x},${p.y})" style="--mineral-color:#a8c9bc"><path class="map-survey-cluster-leader" d="M 0 0 L 26 -24"/><rect class="map-survey-cluster-badge" x="1" y="-36" width="50" height="24" rx="10"/><g transform="translate(13,-24) scale(.72)">${rockGlyph(group.first)}</g><text text-anchor="middle" x="35" y="-20">${group.count}</text><title>${escape(group.region)} · ${group.count} charted asteroids. Zoom in to select individual rocks.</title></g>`;}
       }else for(const row of rows){
         const p=project(chart(row));if(p.x<-20||p.x>width+20||p.y<-20||p.y>height+20)continue;
         const active=row.id===selected(),tracked=row.id===data.target,marked=isMarked?.(row.id);
@@ -112,7 +104,8 @@
       if(input.pressed.includes(0))document.activeElement?.click();return true;
     }
     root.addEventListener('map-layer-focus',event=>{if(event.detail?.category==='asteroids')return;toggle(false);});
-    return {refresh,draw,select,toggle,controller,get:id=>data?.contacts.find(row=>row.id===Number(id)),get target(){return lastTarget;},inspect:()=>({expanded,selected:selected(),filters:filters?[...filters]:null,count:matching().length,target:data?.target??null})};
+    function reveal(ids){if(filters)for(const row of data?.contacts||[])if(ids.includes(row.id))filters.add(row.type);toggle(true);refresh();}
+    return {refresh,draw,select,toggle,reveal,controller,get:id=>data?.contacts.find(row=>row.id===Number(id)),get target(){return lastTarget;},inspect:()=>({expanded,selected:selected(),filters:filters?[...filters]:null,count:matching().length,target:data?.target??null})};
   }
   window.nativeMapAsteroids=Object.freeze({create});
 })();

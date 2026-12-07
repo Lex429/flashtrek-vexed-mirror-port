@@ -8,5 +8,11 @@
 .regional-mining .encounter-repair strong{font-size:13px}
 .regional-mining .encounter-repair span,.regional-mining .encounter-repair small{font-size:11px;line-height:1.5}
 .regional-mining .encounter-repair button{margin-top:8px;min-height:32px;font-size:12px}
+.regional-mining .refinery-sale-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:9px}
+.regional-mining .refinery-sale-controls label{display:flex;flex-direction:column;gap:3px;color:#b1cdd7;font-size:11px}
+.regional-mining .refinery-sale-controls input{box-sizing:border-box;width:90px;min-height:32px;padding:5px 7px;border:1px solid #80ccd5aa;border-radius:4px;background:#0b2534;color:#e6fbfd;font:13px system-ui,sans-serif}
+.regional-mining .refinery-sale-controls input[aria-invalid=true]{border-color:#e3a18c}
+.regional-mining .refinery-sale-controls button{margin:0}
+.regional-mining [data-mineral-total]{display:block;margin-top:7px;color:#b4e6dc}
 .regional-mining>[data-prospect]{border:1px solid #76d6b7;color:#e3fff6;background:#194b44;padding:10px 14px}
 @media(max-width:620px){.regional-mining h3{font-size:15px}.regional-mining .encounter-repair{padding:10px}}

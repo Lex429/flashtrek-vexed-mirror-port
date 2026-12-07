@@ -31,7 +31,7 @@
     if(!row||!known(state,row.system))return {ok:false,error:'Choose a station in a discovered system.'};
     const local=row.position(),point=coordinates(row),body=window.nativeSystemCatalog.bodies(row.system).find(body=>body.id===row.bodyId);
     if(!body||!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return {ok:false,error:'This station has no navigation position.'};
-    return {ok:true,stationId:row.id,name:row.name,system:row.system,bodyId:row.bodyId,body,local,point,size:row.size};
+    return {ok:true,stationId:row.id,name:row.name,type:row.type,system:row.system,bodyId:row.bodyId,body,local,point,size:row.size};
   }
   function snapshot(state){
     const ship=state&&window.nativeManualFlight.position(state);

@@ -10,7 +10,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 
 def ready(page,base):
-    page.goto(base+'/html-games/broken-mirror-port/index.html?devFleet=off')
+    page.goto(base+'/html-games/broken-mirror-port/index.html')
     page.locator('[data-menu="dev"]').click(timeout=60000)
     page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total&&nativeCombatShots.isReady()&&nativeSystemStreaming',timeout=120000)
 
@@ -25,7 +25,7 @@ def functional(page,base):
       nativeNpcLives.initialize(s);
       // A functional fixture relocates ONE existing resident to the border so
       // activation can be tested there. The separate tour relocates no NPCs.
-      const resident=s.civilianTraffic.ships.find(e=>e.system===20&&e.shipType!==58&&!e.journey&&!e.scriptedDemo&&!e.cargo&&e.hull>0&&e.phase!=='disabled'&&!e.interstellarDistress&&!e.playerOwned);
+      const resident=s.civilianTraffic.ships.find(e=>e.system===20&&e.shipType!==58&&!e.journey&&!e.scriptedDemo&&!e.cargo&&e.hull>0);
       if(!resident)throw Error('No available existing resident');nativeNpcLives.interrupt(s,resident,'border visibility fixture');
       // Continue also migrates the legacy idle timer; retain this fixture's wait.
       Object.assign(resident,{phase:'holding',x:edge.x-o.x-dx/length*50-dy/length*80,y:edge.y-o.y-dy/length*50+dx/length*80,speed:0,vx:0,vy:0,timer:10000,nextActivityAt:nativeSimulation.seconds(s)+10000,nextActionAt:nativeSimulation.seconds(s)+10000});nativeNpcLives.refreshLocation(s,resident);nativeNpcLives.invalidateMembership(s);nativeNpcLives.initialize(s);

@@ -72,7 +72,7 @@
   ].map((item,index)=>Object.freeze({...item,icon:art+item.file,index,site:window.nativeCollectableSites.get(item.id),spaceSize:Math.max(item.spaceSize,item.minPixels/2.25),
     physics:Object.freeze({vx:Math.cos(index*2.399963229728653)*(.09+(index%4)*.015),vy:Math.sin(index*2.399963229728653)*(.09+(index%4)*.015),
       spin:(index%2?-1:1)*.0024*(1+(index%3)*.16)/(1+item.spaceSize/10),heading:Math.sin(index*2.399963229728653)*.16-Math.PI/2})})));
-  const byId=new Map(catalog.map(item=>[item.id,item])),range=700;
+  const byId=new Map(catalog.map(item=>[item.id,item])),range=700,selectionRange=1800;
   const owned=state=>new Set((Array.isArray(state?.collectables)?state.collectables:[]).map(item=>item?.id));
   const initialClues=6;
   function clueProgress(state){
@@ -101,7 +101,16 @@
       return {...item,...pose,gx:pose.x,gy:pose.y,x:pose.x-origin.x,y:pose.y-origin.y,system:Number(state.system)};
     });
   }
+  // Recovery targets stay outside the weapon registry: relics are physical but indestructible.
+  function targets(state,system=state?.system){
+    const origin=window.nativeManualFlight.anchor(system);if(!origin)return [];
+    return available(state).map(item=>({id:'collectible:'+item.id,collectibleId:item.id,category:'collectible',system,item,
+      x:item.gx-origin.x,y:item.gy-origin.y,heading:item.heading,vx:item.vx||0,vy:item.vy||0,
+      dimensions:{width:Math.max(item.minPixels,item.spaceSize)*Math.min(1,item.aspect),height:Math.max(item.minPixels,item.spaceSize)*Math.min(1,1/item.aspect)},targetable:true,damageable:false}));
+  }
+  const target=(state,id,system=state?.system)=>targets(state,system).find(row=>row.collectibleId===String(id).replace(/^collectible:/,''))||null;
   function collect(state,id,{save}={}){
+    if(window.nativeShipDefinitions?.isPhased?.(state))return {ok:false,error:'Release B before transporting cargo.'};
     const item=available(state).find(entry=>entry.id===id);
     if(!item)return {ok:false,error:owned(state).has(id)?'This item is already aboard.':'No bonus item is available here.'};
     if(state.landed||Number(state.hull)<=0)return {ok:false,error:'Launch a working ship to transport this item.'};
@@ -118,5 +127,5 @@
     }
     return {ok:true,item:entry};
   }
-  window.nativeCollectables=Object.freeze({catalog,range,initialClues,clueProgress,clues,spawn,get:id=>byId.get(id)||null,available,collect});
+  window.nativeCollectables=Object.freeze({catalog,range,selectionRange,initialClues,clueProgress,clues,spawn,get:id=>byId.get(id)||null,available,targets,target,collect});
 })();

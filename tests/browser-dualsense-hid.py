@@ -1,5 +1,4 @@
 """No Gamepad actuator: permission-gated HID output and the real fatal-hit handler."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -24,7 +23,6 @@ try:
     with sync_playwright() as p:
         brave = Path('C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe')
         browser = p.chromium.launch(headless=True, **({'executable_path': str(brave)} if brave.exists() else {'channel': 'msedge'}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.add_init_script("""(()=>{
@@ -48,7 +46,7 @@ try:
             for(const callback of inputs)callback({device,reportId:0x31,data:new DataView(data.buffer)});
           },16);
         })();""")
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden', timeout=120000)
         page.locator('#controller-status').click()
         assert page.locator('#pause-vibration-test').is_disabled()

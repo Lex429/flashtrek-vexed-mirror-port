@@ -1,5 +1,4 @@
 """Real fleet movement and command persistence through the actual warp worker."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -12,7 +11,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 report={'errors':[],'stages':[]}
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
+  browser=p.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL','msedge'));page=browser.new_page(viewport={'width':1280,'height':850})
   page.on('pageerror',lambda e:report['errors'].append(str(e)))
   page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
   page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
@@ -54,9 +53,7 @@ try:
    }
    if(!site)throw Error('No clear remote audit site');
    Object.assign(h,{system:3,x:site.x,y:site.y,hull:50,shields:50,heading:0,phase:'holding',cargo:null,ownerGovernmentId:16});nativeShipMotion.stop(h);nativeWeaponLoadout.refit(s,[1],{holder:h});
-   // This loot fixture uses an unaffiliated ship; faction defence has its own
-   // response suites and can legitimately disable this small raider first.
-   Object.assign(v,{system:3,x:site.x+220,y:site.y,hull:14,shields:0,vitalsVersion:2,phase:'flight',scriptedDemo:'fleet-autonomy-audit',ownerGovernmentId:0,credits:350,cargo:{good:0,tons:3,owner:v.id,toSystem:1,toPort:3}});nativeShipMotion.stop(v);
+   Object.assign(v,{system:3,x:site.x+220,y:site.y,hull:14,shields:0,vitalsVersion:2,phase:'flight',scriptedDemo:'fleet-autonomy-audit',ownerGovernmentId:nativeFactionDefence.government(s,3),credits:350,cargo:{good:0,tons:3,owner:v.id,toSystem:1,toPort:3}});nativeShipMotion.stop(v);
    nativeNpcLives.invalidateMembership(s);nativeShipSystems.invalidate(s);window.__remoteVictim=v.id;window.__remoteRaided=h.fleetStats?.raided||0;
    const r=nativeFleetMissions.assign(s,[h.id],'raid',3,()=>nativeSaveStorage.write(s));if(!r.ok)throw Error(r.error);
    return {system:s.system,raider:h.id,victim:v.id,victimHull:v.hull,victimCredits:v.credits,site,population:s.civilianTraffic.ships.length};

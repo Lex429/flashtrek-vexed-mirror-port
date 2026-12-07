@@ -1,5 +1,4 @@
 """Normal-play galactic relic clicks, transporter presentation, Inventory and verified reload."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,math,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,13 +9,14 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[]
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:errors.append(f'{r.status} {r.url}') if r.status>=400 else None)
   def click_pickup(item_id):
    # A drifting world object never has a stable bounding box. Aim at its actual
    # current center with a real pointer; static Inventory buttons use click().
    button=page.locator(f'[data-collectable-id="{item_id}"]');button.wait_for(state='visible');box=button.bounding_box()
    page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+   page.keyboard.press('ControlLeft')
   def check_clue(item_id,expected):
    model=page.evaluate('id=>nativeCollectables.clues(__relicState,id)',item_id)
    assert model['available']==expected,model
@@ -257,7 +257,7 @@ try:
   assert page.locator('.collectable-marker').count()==0
   approach('earth-roadster',mode='dev')
   assert page.locator('.collectable-marker:not([hidden])').first.evaluate('b=>parseFloat(b.style.getPropertyValue("--collectable-roll"))')==0
-  page.locator('.collectable-marker:not([hidden])').first.focus();page.keyboard.press('Enter');page.wait_for_selector('#collectable-reveal[data-phase="complete"]')
+  page.locator('.collectable-marker:not([hidden])').first.focus();page.keyboard.press('Enter');page.keyboard.press('ControlLeft');page.wait_for_selector('#collectable-reveal[data-phase="complete"]')
   assert page.locator('.collectable-pattern img').evaluate('(node)=>getComputedStyle(node).animationName')=='none'
   assert not page.evaluate('nativeCollectablesView.transport.active') and page.locator('.collectable-transport-fx').is_hidden()
   page.keyboard.press('Escape');page.locator('#pauseBtn').click();page.locator('#collectable-markers').wait_for(state='hidden');page.locator('[data-resume]').click()

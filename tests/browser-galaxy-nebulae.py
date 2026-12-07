@@ -1,5 +1,4 @@
 """Real galaxy weather, removed regions and shared all-hull gas interaction."""
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import functools
 import http.server
@@ -26,7 +25,7 @@ MOVE=r'''({x,y,system=2})=>{
 }'''
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(channel='msedge');use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850});errors=[];failed=[];photos=[]
+  browser=p.chromium.launch(channel='msedge');page=browser.new_page(viewport={'width':1280,'height':850});errors=[];failed=[];photos=[]
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
   page.on('request',lambda r:photos.append(r.url) if '/assets/nebulae/' in r.url else None)

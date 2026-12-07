@@ -1,5 +1,4 @@
 """Real Dev asteroid registration, cached artwork, mining and plasma clearances."""
-from browser_fixture_support import use_legacy_dev_fixture
 import argparse
 import base64
 import functools
@@ -32,7 +31,6 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport=dict(width=1280, height=800))
         page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
         page.on('pageerror', lambda e: report['errors'].append(str(e)))

@@ -1,5 +1,4 @@
 """Real audio output, semantic UI, accepted shots, ore pickup and persistent mute."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -52,12 +51,11 @@ if not base:
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{server.server_port}'
-url = base.rstrip('/') + '/html-games/broken-mirror-port/index.html?devFleet=off'
+url = base.rstrip('/') + '/html-games/broken-mirror-port/index.html'
 errors, failed, report = [], [], {}
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, channel=os.environ.get('BROWSER_CHANNEL', 'msedge'))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.add_init_script(AUDIO_PROBE)
         page.on('pageerror', lambda error: errors.append(str(error)))

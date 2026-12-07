@@ -31,7 +31,25 @@
   function discoverOre(state,rock){
     const knowledge=initializeKnowledge(state);
     if(!validOre(rock.oreType)||knowledge.knownTypes.includes(rock.oreType))return null;
-    knowledge.knownTypes.push(rock.oreType);return rock.oreType;
+    knowledge.knownTypes.push(rock.oreType);
+    if(!Array.isArray(knowledge.pendingDiscoveries))knowledge.pendingDiscoveries=[];
+    knowledge.pendingDiscoveries.push({type:rock.oreType,oreImage:rock.oreImage});
+    return rock.oreType;
+  }
+  function nextDiscovery(state){
+    const knowledge=state?.asteroidKnowledge;
+    const row=Array.isArray(knowledge?.pendingDiscoveries)?knowledge.pendingDiscoveries.find(row=>validOre(row?.type)&&knowledge.knownTypes?.includes(row.type)):null;
+    return row?{...row}:null;
+  }
+  function acknowledgeDiscovery(state,type,save=()=>({ok:true})){
+    if(nextDiscovery(state)?.type!==type)return {ok:false,error:'This discovery is no longer pending.'};
+    const knowledge=state.asteroidKnowledge,before=knowledge.pendingDiscoveries;
+    const remaining=before.filter(row=>row.type!==type);
+    if(remaining.length)knowledge.pendingDiscoveries=remaining;else delete knowledge.pendingDiscoveries;
+    let result;
+    try{result=save();}catch{result={ok:false};}
+    if(!result?.ok){knowledge.pendingDiscoveries=before;return {ok:false,error:'Could not save your discovery. Please try again.'};}
+    return {ok:true};
   }
   function targetLabel(rock,state){
     if(!state?.asteroidKnowledge?.knownTypes?.includes(rock.oreType))return 'Unknown asteroid';
@@ -270,6 +288,7 @@
   }
 
   function mine(state,ship,onFinish){
+    if(window.nativeShipDefinitions?.isPhased?.(state))return {ok:false,error:'Release B before mining.'};
     activeState=state;
     initializeKnowledge(state);
     const rock=target();
@@ -282,6 +301,12 @@
     const access=miningAccess(rock,tool);if(!access.ok)return {ok:false,error:access.error};
     if(mining)return{ok:false,error:'Mining already in progress.'};
     if(distance(rock,ship)>miningRange)return{ok:false,error:`Move within ${miningRange} units of the asteroid to mine.`};
+    if(window.nativeShipCloak?.active(state)){
+      const revealed=window.nativeShipCloak.deactivate(state,state,'Mining revealed the ship');
+      if(!revealed.ok)return revealed;
+      ship=window.nativeShipDefinitions.describe(state);
+      if(distance(rock,ship)>miningRange)return {ok:false,error:`Move within ${miningRange} units of the asteroid to mine.`};
+    }
     activeState=state;
     state.miningOperation={version:4,tierRules:1,rockId:rock.slotId,source:{...ship},born:now(),system:state.system,finished:false,tool};
     mining={rock,ship:{...ship},born:state.miningOperation.born,onFinish,state,effect:null,finished:false,tool};
@@ -305,11 +330,11 @@
     }
     return null;
   }
-  function drawCombatTargetFrame(ctx,{name,size,kind='ASTEROID',shield=0,hull=1,color='#ff7777'},x,y,zoom,cx){
+  function drawCombatTargetFrame(ctx,{name,size,kind='ASTEROID',shield=0,hull=1,color='#ff7777',showVitals=true,rightEdge},x,y,zoom,cx){
     window.nativeHullBatch?.flush(ctx);
     window.drawShowcaseTargetFrame(ctx,{
-      x,y,w:size,h:size,name,kind,shield,hull,zoom,color,
-      rightEdge:cx+(ctx.canvas.width-cx)/zoom-15/zoom
+      x,y,w:size,h:size,name,kind,shield,hull,zoom,color,showVitals,
+      rightEdge:rightEdge??cx+(ctx.canvas.width-cx)/zoom-15/zoom
     });
   }
   function drawOreShieldRing(ctx,x,y,r,zoom,alpha=1){
@@ -441,5 +466,5 @@
     }
     for(const entry of collections){if((entry.rock.system??1)===state.system)drawOreTransport(ctx,entry,{ship,cx,cy,now,zoom,w,h});}
   }
-  window.nativeAsteroidCombat={miningRange,environmentalDamage,makeRockShards,advanceRockFragments,paintRockFragments,select,deselect,autoTarget,clear,collect,collectField,drawTransport:drawOreTransport,takeOre,fire,hit,weaponHit,debrisHit,destroy,completeMining,miningTiming,miningProfile,miningRequirement,miningAccess,canMineWith,targetKind,hardness,miningRate,timingFor,miningDamage,mine,oreHit,advance,paint,weaponVisual,initializeKnowledge,targetLabel,drawTargetFrame:drawCombatTargetFrame,metrics:()=>({bursts:bursts.length,chips:bursts.filter(b=>b.chips).length,pieces:bursts.reduce((n,b)=>n+b.pieces.length,0)}),get target(){return target();},miningVisual:state=>mining?.state===state?mining:null,get miningId(){return mining?.rock.slotId??null;}};
+  window.nativeAsteroidCombat={miningRange,environmentalDamage,makeRockShards,advanceRockFragments,paintRockFragments,select,deselect,autoTarget,clear,collect,collectField,drawTransport:drawOreTransport,takeOre,fire,hit,weaponHit,debrisHit,destroy,completeMining,miningTiming,miningProfile,miningRequirement,miningAccess,canMineWith,targetKind,hardness,miningRate,timingFor,miningDamage,mine,oreHit,advance,paint,weaponVisual,initializeKnowledge,nextDiscovery,acknowledgeDiscovery,targetLabel,drawTargetFrame:drawCombatTargetFrame,metrics:()=>({bursts:bursts.length,chips:bursts.filter(b=>b.chips).length,pieces:bursts.reduce((n,b)=>n+b.pieces.length,0)}),get target(){return target();},miningVisual:state=>mining?.state===state?mining:null,get miningId(){return mining?.rock.slotId??null;}};
 })();

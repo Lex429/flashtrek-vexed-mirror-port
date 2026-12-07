@@ -12,7 +12,9 @@ function fixture(){
   let elements=0;
   const document={createElement:()=>elements++===0?canvas:{width:0,height:0,getContext:()=>context},getElementById:()=>stage,querySelector:()=>footer};
   const Image=function(){this.complete=false;},ResizeObserver=function(){this.observe=()=>{}};
-  vm.runInNewContext(fs.readFileSync('html-games/broken-mirror-port/native-radar.js','utf8'),{window,document,Image,ResizeObserver,performance:{now:()=>0},clearTimeout,setTimeout});
+  const environment={window,document,Image,ResizeObserver,performance:{now:()=>0},clearTimeout,setTimeout,Path2D:function(){}};
+  vm.runInNewContext(fs.readFileSync('html-games/broken-mirror-port/map-markers.js','utf8'),environment);
+  vm.runInNewContext(fs.readFileSync('html-games/broken-mirror-port/native-radar.js','utf8'),environment);
   return {window,canvas,attributes,labels,moves,setShips:value=>{ships=value;},setTarget:value=>{target=value;}};
 }
 
@@ -42,6 +44,6 @@ test('radar keeps the same nearest five rocks and stable ties while excluding sa
   const f=fixture(),rocks=[{slotId:1,x:50,y:0},{slotId:2,x:-25,y:0},{slotId:3,x:25,y:0},{slotId:4,x:75,y:0},{slotId:5,x:100,y:0},{slotId:6,x:125,y:0},{slotId:7,x:150,y:0},{slotId:8,x:1,y:0},{slotId:9,x:2,y:0},{slotId:10,x:NaN,y:0}];
   const state={system:2,x:0,y:0,angle:0,minedAsteroids:[8],destroyedAsteroids:[9]};
   f.window.nativeSolAsteroids.nearby=()=>rocks;f.window.nativeRadar.paint(state,true);f.moves.length=0;f.window.nativeRadar.paint(state,true);
-  assert.deepEqual(f.moves.slice(0,5),[[79,55],[81,55],[82,55],[83,55],[84,55]],'Nearest/tied radar diamonds changed order or included an excluded slot');
+  assert.deepEqual(Array.from(f.window.nativeRadar.snapshot().asteroids),[2,3,1,4,5],'Nearest/tied radar contacts changed order or included an excluded slot');
   assert.deepEqual(rocks.map(r=>r.slotId),[1,2,3,4,5,6,7,8,9,10],'Drawing reordered authoritative rock data');
 });

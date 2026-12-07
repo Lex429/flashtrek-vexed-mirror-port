@@ -1,13 +1,24 @@
 """Real worker startup, normal/Dev Sol traffic and durable old-save migration."""
 import json
 import os
+import functools
+import http.server
+import sys
+import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'test-results/sol-traffic'
 OUT.mkdir(parents=True,exist_ok=True)
-BASE=os.environ.get('GAME_BASE','http://127.0.0.1:7790')
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=None
+BASE=sys.argv[1].rstrip('/') if len(sys.argv)>1 else os.environ.get('GAME_BASE')
+if not BASE:
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    BASE=f'http://127.0.0.1:{server.server_port}'
 report={'passed':False,'errors':[]}
 try:
     with sync_playwright() as p:
@@ -35,6 +46,7 @@ try:
         def compact(s):
             return {k:v for k,v in s.items() if k not in {'possessions','player','identities','worker'}}
         page.goto(BASE+'/html-games/broken-mirror-port/index.html');ready()
+        page.wait_for_function('()=>nativeWorldBootstrap.diagnostics().ready',timeout=120000)
         page.evaluate("startNativeFactionGame(VexedMirrorWorld.factionStarts.find(s=>s.myplanet===1).selectionId,{captain:'Sol Test',ship:'ISS Local',government:'United Earth'})")
         fresh=snapshot()
         assert fresh['normal'] and fresh['total']==840 and fresh['medical']==70
@@ -46,11 +58,13 @@ try:
         # and excess visitors own their real hulls/equipment and must fly out.
         migration=page.evaluate('''()=>{
           const s=__solState,rows=s.civilianTraffic.ships.filter(h=>h.system!==1&&h.shipType!==58&&!h.playerOwned&&!h.journey&&!h.cargo&&!h.localLeg&&!h.dockingMove&&h.hull>0).slice(0,24);
-          const rare=s.civilianTraffic.ships.find(h=>[49,60,38,35,450].includes(h.shipType)&&h.system!==1&&!h.journey&&!h.localLeg&&!h.dockingMove&&h.hull>0);
+          const rare=s.civilianTraffic.ships.find(h=>[4,33,34,35,36,37,38,49,60,416,445,450].includes(h.shipType)&&h.system!==1&&!h.playerOwned&&h.hull>0&&h.phase!=='disabled'&&!h.disputeId&&!h.retaliationId&&!nativeShipRepairs.missionFor(s,nativeShipRepairs.ref('civilian',h)));
           if(!rare)throw Error('No existing rare crew available');if(!rows.includes(rare))rows.push(rare);
           for(const [i,h] of rows.entries()){
             nativeNpcLives.interrupt(s,h,'Legacy crowded Sol fixture');
+            delete h.journey;delete h.travelResume;delete h.destinationSystem;
             nativeNpcLives.reassignBase(s,h,1);Object.assign(h,{system:1,port:3,x:4500+i*150,y:4500,phase:'docked',nextActionAt:nativeSimulation.seconds(s)+120});
+            nativePortDocking.relocate(s,h,1,3);
           }
           nativeNpcLives.invalidateMembership(s);nativeShipSystems.invalidate(s);
           const before=JSON.stringify(s.civilianTraffic.ships.map(h=>({id:h.id,type:h.shipType,credits:h.credits,cargo:h.cargo,ore:h.oreHold,equipment:h.shipEquipment,supplies:h.repairDeuranium})));
@@ -97,5 +111,6 @@ try:
         report['passed']=True
         browser.close()
 finally:
+    if server:server.shutdown()
     (OUT/'browser.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
 print(json.dumps(report))

@@ -262,7 +262,9 @@
 }
 .encounter-cargo-notice[data-tone=success] { color:#b6e8dc !important; }
 .encounter-cargo-notice[data-tone=error] { color:#f2bdab !important; }
-/* A transient holographic receipt stays inside the existing Cargo window. */
+/* The same holographic payout receipt serves deliveries and port sales. */
+.encounter-service-controls,.hub-shell { position:relative; }
+.hub-shell>.encounter-cargo-paid { max-width:480px; margin-inline:auto; }
 .encounter-cargo-paid {
   position:absolute;
   z-index:2;

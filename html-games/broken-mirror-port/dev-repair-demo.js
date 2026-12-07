@@ -8,8 +8,7 @@
     const lives=window.nativeNpcLives,repairs=window.nativeShipRepairs,definitions=window.nativeShipDefinitions;
     repairs.initialize(state);lives.initialize(state);
     const ships=state.civilianTraffic.ships;
-    const availableTargets=ships.filter(ship=>!ship.playerOwned&&ship.shipType!==58&&ship.system===state.system&&!ship.journey&&!ship.cargo&&ship.phase!=='destroyed');
-    const target=availableTargets.find(ship=>ship.shipType===52)||availableTargets.filter(ship=>definitions.forEntity(state,ship,{category:'civilian'}).hull>=100).sort((a,b)=>definitions.forEntity(state,b,{category:'civilian'}).hull-definitions.forEntity(state,a,{category:'civilian'}).hull)[0];
+    const target=ships.find(ship=>!ship.playerOwned&&ship.shipType===52&&ship.system===state.system&&!ship.journey&&!ship.cargo&&ship.phase!=='destroyed');
     const medic=ships.find(ship=>!ship.playerOwned&&ship.shipType===58&&ship.system===state.system&&!ship.journey&&ship.phase!=='destroyed');
     if(!target||!medic)return {ok:false,error:'No local rescue pair is available.'};
 

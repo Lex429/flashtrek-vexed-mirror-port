@@ -25,6 +25,18 @@ test('interstellar casualties have an uneven, stable spread with isolated ships,
  assert.ok(points.some(p=>p.lane===1002));
 });
 
+test('the Sol fleet policy excludes new Sol casualties and retains existing casualty records',async()=>{
+ const f=await setup(undefined,{solTraffic:true}),{state:s,window:w}=f;
+ const points=f.distress.plan(s);assert.equal(points.length,f.distress.limit);assert.ok(points.every(p=>p.system!==1));
+ const before=s.civilianTraffic.ships.filter(h=>w.nativeSolTraffic.resident(h)).map(copy),saved=f.distress.initialize(s);
+ assert.ok(saved.points.every(p=>p.system!==1));assert.ok(saved.ships.length>0);
+ for(const h of before)assert.deepEqual(copy(f.lives.find(s,h.id)),h);
+ const casualties=copy(saved.ships);saved.points.push({key:'legacy-unused-sol',system:1});saved.complete=false;
+ f.distress.initialize(s);assert.deepEqual(copy(saved.ships.slice(0,casualties.length)),casualties);
+ assert.equal(saved.points.find(p=>p.key==='legacy-unused-sol').blocked,true);
+ assert.equal(saved.ships.some(h=>h.site==='legacy-unused-sol'),false);
+});
+
 test('one-time placement retains the population, paid jobs, equipment identities and finite economic balances',async()=>{
  const f=await setup(),s=f.state,w=f.window,beforeMoney=money(f),beforeSupplies=supplies(f),beforeLost=s.shipRepairs.ledger.lost;
  const ids=s.civilianTraffic.ships.map(e=>e.id),medical=s.civilianTraffic.ships.filter(e=>e.role==='medical').map(copy);

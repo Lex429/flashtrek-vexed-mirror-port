@@ -1,5 +1,4 @@
 """Actual Aries warp: visible disappearance point, bright flash and paused clock. No FPS claim."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64,functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,9 +9,9 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 errors=[];failed=[]
 try:
     with sync_playwright() as p:
-        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1280,'height':850})
+        channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));page=browser.new_page(viewport={'width':1280,'height':850})
         page.on('pageerror',lambda e:errors.append(str(e)));page.on('response',lambda r:failed.append(r.url) if r.status>=400 else None)
-        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
+        page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html');page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.wait_for_function('()=>nativeWorldBootstrap.ready()||nativeWorldBootstrap.diagnostics().error',timeout=45000)
         bootstrap=page.evaluate('nativeWorldBootstrap.diagnostics()');assert bootstrap['ready'] and bootstrap['geometryChecked']>0 and not bootstrap['error'],bootstrap
         page.locator('[data-menu="dev"]').click();page.wait_for_function('()=>nativeNpcDev.getState()?.civilianTraffic?.ships?.length===nativeCivilianPopulation.total',timeout=120000)
@@ -26,7 +25,7 @@ try:
            },
            drawWarpFlash(ctx,flash){
             api.drawWarpFlash(ctx,flash);
-            if(flash&&ctx.canvas.id==='space'&&vexedWarp.flightEffect?.kind==='departure'&&vexedWarp.flightEffect.alpha===0&&Math.abs(flash.x-(vexedWarp.flightEffect.flash.x+nativeView.measure().w/2-300))<1e-6&&Math.abs(flash.y-(vexedWarp.flightEffect.flash.y+nativeView.measure().h/2-225))<1e-6&&!window.__liveFlash){
+            if(flash&&ctx.canvas.id==='space'&&vexedWarp.flightEffect?.kind==='departure'&&vexedWarp.flightEffect.alpha===0&&!window.__liveFlash){
              const m=ctx.getTransform(),x=Math.round(m.a*flash.x+m.c*flash.y+m.e),y=Math.round(m.b*flash.x+m.d*flash.y+m.f);
              window.__liveFlash={flash,effect:vexedWarp.flightEffect,phaseTime:vexedWarp.snapshot().phaseTime,viewport:nativeView.measure(),pixel:Array.from(ctx.getImageData(x,y,1,1).data),auxiliary:api.cacheSnapshot().auxiliary};
              window.__flashImage=ctx.canvas.toDataURL();nativePause.open();

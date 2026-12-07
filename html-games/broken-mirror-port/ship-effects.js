@@ -313,9 +313,27 @@
     ctx.restore();
   }
   function paintShip(ctx,descriptor,view){
+    if(!descriptor?.entity||descriptor.entity.hull<=0||descriptor.phased)return null;
+    if(!descriptor.entity.cloak||!window.CinematicCloakRenderer||!window.nativeShipCloak)return paintVisibleShip(ctx,descriptor,view);
+    const renderer=window.CinematicCloakRenderer,owner=window.nativeShipCloak?.presentation(descriptor.state,descriptor.entity),time=now(descriptor.state);
+    const state=owner&&renderer?.snapshot(owner,time);
+    if(!state||state.amount<=.00001&&!state.active)return paintVisibleShip(ctx,descriptor,view);
+    descriptor=window.nativeSimulationFrame?.renderPose?.(descriptor.state,descriptor)||descriptor;
+    if(window.nativeEffectVisibility?.ship&&!window.nativeEffectVisibility.ship(descriptor,view))return null;
+    window.nativeShipSpriteCache?.flush?.(ctx);window.nativeHullBatch?.flush?.(ctx);
+    const p=position(descriptor,view),d=view.dimensions||descriptor.dimensions,zoom=view.zoom??1;
+    let art;paintSurface(ctx,descriptor,view,{front:false});
+    const appearance=view.cloakPresentation||renderer.appearance(descriptor.category==='player'||!!descriptor.entity.playerOwned);
+    renderer.render(ctx,{owner,time,...appearance,layout:{x:p.x,y:p.y,w:d.width*zoom,h:d.height*zoom},angle:descriptor.heading+Math.PI/2,
+      paint:target=>{art=paintVisibleShip(target,descriptor,{...view,cloak:true,bodyOnly:true});}});
+    paintSurface(ctx,descriptor,{...view,asset:art},{front:true});
+    return art;
+  }
+  function paintVisibleShip(ctx,descriptor,view){
     // A destroyed hull is replaced by its existing physical wreck, not a
     // stationary final damage plate. Surviving disabled ships remain paintable.
     if(!descriptor?.entity||descriptor.entity.hull<=0||descriptor.entity.phase==='destroyed')return null;
+    if(descriptor.phased)return null;
     descriptor=window.nativeSimulationFrame?.renderPose?.(descriptor.state,descriptor)||descriptor;
     // Visibility is presentation-only. Do this before custom renderers, artwork
     // requests or repair compositing; offscreen mechanics continue in advance.
@@ -335,13 +353,13 @@
       if(required.every(stage=>plates[stage]))art=window.nativeRepairVisuals.surface(descriptor,plates,art);
     }
     const d=view.dimensions||descriptor.dimensions,p=position(descriptor,view),warp=view.warpEffect,zoom=view.zoom??1;
-    const impact=visuals.get(descriptor.entity),barrier=Boolean(view.warpEffect||art?.repairSurface||impact?.flash||impact?.contact);
+    const impact=visuals.get(descriptor.entity),barrier=Boolean(view.cloak||view.warpEffect||art?.repairSurface||impact?.flash||impact?.contact);
     if(barrier)window.nativeShipSpriteCache?.flush?.(ctx);
-    paintSurface(ctx,descriptor,{...view,asset:art},{front:false});
+    if(!view.bodyOnly)paintSurface(ctx,descriptor,{...view,asset:art},{front:false});
     if(art)window.vexedFlightAssets.drawShip(ctx,art,p.x,p.y,d.width*zoom,warp?.angle??descriptor.heading+Math.PI/2,view.visualTime??now(descriptor.state),
       {...warp,height:d.height*zoom,lights:descriptor.entity.phase!=='disabled',damage:!art.repairSurface,lightGain:2.8,lightBloom:2.5,effectRate:descriptor.category==='player'?60:20,
         light:window.vexedSpace?.light,...view.appearance,owner:descriptor.entity,canvasOnly:barrier});
-    paintSurface(ctx,descriptor,{...view,asset:art},{front:true});return art;
+    if(!view.bodyOnly)paintSurface(ctx,descriptor,{...view,asset:art},{front:true});return art;
   }
   function paint(state,ctx,view){
     const time=now(state),visible=point=>point.state===state&&point.system===state.system;

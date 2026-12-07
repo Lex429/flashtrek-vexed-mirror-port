@@ -1,5 +1,4 @@
 """Real-key entry, shared heat/force response, pause and saved ejection momentum."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -12,7 +11,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 report={'passed':False,'errors':[],'failedRequests':[]}
 try:
  with sync_playwright() as p:
-  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}));use_legacy_dev_fixture(browser)
+  channel=os.environ.get('BROWSER_CHANNEL','msedge');browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
   page=browser.new_page(viewport={'width':1366,'height':850},reduced_motion='no-preference')
   page.add_init_script("Object.defineProperty(navigator,'getGamepads',{value:()=>[]});")
   page.add_init_script('''{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){const ctx=original.call(this,kind,...args);if(kind==='webgl2'&&this.dataset.nebulaMaterial==='persistent')window.__plasmaGL=ctx;return ctx;};}''')

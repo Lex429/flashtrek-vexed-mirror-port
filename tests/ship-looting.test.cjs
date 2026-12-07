@@ -3,7 +3,7 @@ const {fixture}=require('./npc-economy-fixture.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v));
 async function setup(saved){
  const f=await fixture({full:false,economic:false,regional:true,repairs:true,saved}),w=f.window,s=f.state,e=f.ship;
- vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/ship-looting.js'),'utf8'),f.context);
+ for(const file of ['fleet-transfers.js','ship-looting.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
  if(!saved){
   Object.assign(s,{shipType:7,system:1,x:90000,y:90000,hull:50,shields:50,phase:'flight',landed:false,journey:null,localCruise:null,deuranium:0,solFreightHold:{},minerals:{}});
   f.lives.interrupt(s,e,'disabled');Object.assign(e,{shipType:7,weapons:[1],system:1,x:s.x+120,y:s.y,hull:10,shields:0,cargo:{good:5,tons:10,owner:e.id},repairDeuranium:12,oreHold:0});
@@ -110,4 +110,20 @@ test('Take All can empty a holder once, never takes deployed DOTs, and persists 
 test('Dev repair supplies use its weightless reserve even when freight space is full',async()=>{
  const {window:w,state:s,ship:e,loot,ref}=await setup();s.devMode=true;s.solFreightHold[5]=w.nativeShipDefinitions.forEntity(s).cargo;
  const result=loot.takeAll(s,ref);assert.equal(result.ok,true);assert.equal(e.cargo.tons,10);assert.equal(e.repairDeuranium,0);assert.equal(s.deuranium,12);
+});
+test('raiding includes actual credits and stored trade goods with fractional capacity and exactly-once reload',async()=>{
+ let f=await setup(),{window:w,state:s,ship:e,loot,ref}=f;
+ e.cargo=null;e.repairDeuranium=0;e.fleetStores={version:1,stacks:{'mineral:trellium':4,'freight:5':3,'supply:dilithium':2}};
+ s.latinum=25;e.credits=125;s.deuranium=w.nativeShipDefinitions.forEntity(s).cargo-1.5;
+ const result=loot.takeAll(s,ref);assert.equal(result.ok,true);assert.equal(s.latinum,150);assert.equal(e.credits,0);
+ assert.equal(s.minerals.trellium,1.5);assert.equal(e.fleetStores.stacks['mineral:trellium'],2.5);assert.equal(e.fleetStores.stacks['freight:5'],3);
+ assert.equal(s.dilithium,2);assert.equal(e.fleetStores.stacks['supply:dilithium'],undefined);
+ const credits=result.transfers.find(row=>row.destinationKey==='supply:latinum');assert.equal(credits.beforeQuantity,25);assert.equal(credits.afterQuantity,150);
+ f=await setup(copy(s));assert.equal(f.state.latinum,150);assert.equal(f.ship.credits,0);assert.equal(f.loot.takeAll(f.state,f.ref).ok,false);
+});
+test('a rejected raid restores credits, stored cargo, regular cargo, layouts and fitted equipment together',async()=>{
+ const {state:s,ship:e,loot,ref}=await setup();s.latinum=25;e.credits=125;e.fleetStores={version:1,stacks:{'mineral:trellium':4,'freight:5':3}};
+ loot.status(s,ref);const before=copy(s);
+ const result=loot.takeAll(s,ref,{commit:()=>({ok:false,error:'Raid save rejected'})});
+ assert.equal(result.ok,false);assert.match(result.error,/Raid save rejected/);assert.deepEqual(copy(s),before);
 });

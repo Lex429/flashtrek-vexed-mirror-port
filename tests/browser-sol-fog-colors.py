@@ -1,5 +1,4 @@
 """Real Sol color previews, unchanged density/wakes, animation and original palettes."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -27,7 +26,6 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport=dict(width=1280, height=850), reduced_motion='no-preference')
         page.on('pageerror', lambda e: report['errors'].append(str(e)))
         page.on('response', lambda r: report['failedRequests'].append(r.url) if r.status >= 400 else None)

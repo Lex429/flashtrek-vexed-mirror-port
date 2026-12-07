@@ -916,6 +916,7 @@
   // Swept supporting planes of both oriented physical hull ellipses. Sampled
   // directions conservatively bound the curves; circles are broad phase only.
   function shipPairContact(a,b,dt){
+    if(a.collisionPhased||b.collisionPhased)return null;
     if(!(dt>0)||!validPoint(a)||!validPoint(b)||!a.radii||!b.radii)return null;
     if(window.nativeShipRepairs?.bayPassage(a,b)||window.nativeShipRepairs?.bayPassage(b,a))return null;
     const ax=finite(a.previousX,a.x),ay=finite(a.previousY,a.y),bx=finite(b.previousX,b.x),by=finite(b.previousY,b.y);
@@ -972,6 +973,7 @@
   // Swept ellipse/circle contact uses the physical hull, independent of shield
   // charge. Both bodies receive a mass-weighted impulse; no health is changed.
   function asteroidContact(ship,rock,dt){
+    if(ship.collisionPhased)return null;
     if(!(dt>0)||!validPoint(ship)||!validPoint(rock)||!(rock.size>0)||!ship.radii||!ship.dimensions)return null;
     const heading=finite(ship.heading)+Math.PI/2,c=Math.cos(heading),s=Math.sin(heading),radius=rock.size*.43;
     const shape=hullRadii(ship),rx=Math.max(1,shape.rx+radius),ry=Math.max(1,shape.ry+radius);
@@ -1019,6 +1021,7 @@
       b:{x:pb.x+bvx*remaining+nx*penetration*ma/(ma+mb),y:pb.y+bvy*remaining+ny*penetration*ma/(ma+mb),vx:bvx,vy:bvy,spin:clamp(finite(b.spin)-friction/(mb*b.size*.43)*2.5,-5,5)}};
   }
   function debrisContact(piece,from,target,type){
+    if(type==='ship'&&target.collisionPhased)return null;
     const dt=Math.max(.000001,finite(piece.dt,1/60)),body={...piece,previousX:from.x,previousY:from.y};
     if(type==='ship'){
       const result=asteroidContact(target,body,dt);return result?{...result,targetPose:result.ship,debrisPose:result.rock}:null;

@@ -1,5 +1,4 @@
 """Live player-loss routing, partial docking and a paid single-DOT rebuild."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64
 import functools
 import http.server
@@ -15,7 +14,7 @@ spec=importlib.util.spec_from_file_location('server',ROOT/'tests/browser-npc-per
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(module.SnapshotHandler,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
-    browser=p.chromium.launch(headless=True,channel='msedge');use_legacy_dev_fixture(browser);page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
+    browser=p.chromium.launch(headless=True,channel='msedge');page=browser.new_page(viewport={'width':1440,'height':1000},reduced_motion='reduce')
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
     page.wait_for_function('()=>!!window.nativePrometheus')

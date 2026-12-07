@@ -25,8 +25,13 @@
     const last=state?.sporeDrive?.last;if(!last||last.system!==state.system||state.shipType!==currentAsset?.type||state.hull<=0||state.landed||window.vexedWarp?.active)return Infinity;
     return Math.max(0,window.nativeSimulation.seconds(state)-last.at+(window.nativeSimulation.blocked()?0:window.nativeSimulationFrame.alpha(state)*window.nativeSimulationFrame.fixedStep));
   }
-  function appearance(state){const t=age(state);return t<formed+.10?{alpha:smooth((t-formed)/.10)}:{};}
+  function appearance(state){
+    if(state?.sporeDrive?.phase)return {alpha:0};
+    const t=age(state)+(state?.sporeDrive?.last?.mode==='phase-arrival'?arrival:0);
+    return t<formed+.10?{alpha:smooth((t-formed)/.10)}:{};
+  }
   function camera(state,pose){
+    if(state?.sporeDrive?.phase||state?.sporeDrive?.last?.mode==='phase-arrival')return pose;
     const t=age(state),from=state?.sporeDrive?.last?.from;
     // Simulation is already at arrival; briefly retain the departure view.
     return pose&&t<departure&&!reduced.matches?{...pose,x:from.x,y:from.y,sporeDeparture:true}:pose;
@@ -103,19 +108,22 @@
     if((arrivalPhase?t<formed+.10:t<departure)&&hullAlpha>0)window.nativeSporeDissolve.draw(ctx,asset,{x,y,width:dimensions.width*zoom,height:dimensions.height*zoom,angle:point.heading+Math.PI/2+pose.angle,roll:pose.roll,progress,alpha:hullAlpha});
   }
   function paint(ctx,state,view){
-    const t=age(state);if(t>=duration||!state||state.hull<=0||!currentAsset)return;
+    const t=age(state);if(!state||state.hull<=0||!currentAsset||!state.sporeDrive?.last)return;
     const last=state.sporeDrive.last,dimensions=window.nativeShipDefinitions.dimensions(state),asset=currentAsset;
+    if(state.sporeDrive.phase){
+      if(t<duration)burst(ctx,last.from,view,t,asset,dimensions,false);
+      const p=view.player||window.nativeShipDefinitions.describe(state),x=view.cx+(p.x-view.ship.x)*view.zoom,y=view.cy+(p.y-view.ship.y)*view.zoom;
+      ctx.save();ctx.globalCompositeOperation='screen';
+      window.nativeSporeDissolve.draw(ctx,asset,{x,y,width:dimensions.width*view.zoom,height:dimensions.height*view.zoom,angle:p.heading+Math.PI/2,alpha:.26});
+      ctx.globalAlpha=.10;const r=dimensions.height*view.zoom*1.6;ctx.drawImage(glow,x-r/2,y-r/2,r,r);ctx.restore();return;
+    }
+    if(t>=duration)return;
+    if(last.mode==='phase-arrival'){
+      const p=view.player||window.nativeShipDefinitions.describe(state);burst(ctx,p,view,t+arrival,asset,dimensions,true);return;
+    }
     burst(ctx,last.from,view,t,asset,dimensions,false);
     const moving=view.player||window.nativeShipDefinitions.describe(state);
     burst(ctx,{x:moving.x,y:moving.y,heading:moving.heading},view,t,asset,dimensions,true);
   }
-  function hud(ctx,state,{w,h,safeBottom=0,visible}){
-    if(!visible||!state||!window.nativeShipDefinitions.forEntity(state,state,{category:'player'}).capabilities.sporeDrive)return;
-    const status=window.nativeSporeDrive.status(state),remaining=status.remaining||0,label=status.ok?'SPORE DRIVE READY':status.reason==='cooldown'?`SPORE DRIVE  ${remaining.toFixed(1)}s`:status.reason==='fuel'?'SPORE DRIVE · LOW ANTIMATTER':'SPORE DRIVE OFFLINE';
-    const x=w/2,y=h-safeBottom-104;
-    ctx.save();ctx.textAlign='center';ctx.font='600 10px system-ui';ctx.fillStyle=status.ok?'#88eadb':'#8899b1';ctx.fillText(`V  ${label}`,x,y);
-    ctx.font='9px system-ui';ctx.fillStyle='#6c8799';ctx.fillText('Target: jump behind  ·  Shift+V: escape',x,y+15);
-    ctx.fillStyle='#182737';ctx.fillRect(x-75,y+24,150,2);ctx.fillStyle=status.ok?'#65dacb':'#927ce0';ctx.fillRect(x-75,y+24,150*(1-remaining/(status.spec?.cooldown||3)),2);ctx.restore();
-  }
-  window.nativeSporeJumpView=Object.freeze({prepare,appearance,camera,paint,hud,age,duration,departure,formed});
+  window.nativeSporeJumpView=Object.freeze({prepare,appearance,camera,paint,age,duration,departure,formed});
 })();

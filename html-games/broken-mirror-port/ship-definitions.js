@@ -67,7 +67,7 @@
   const classes={18:{npcPolicy:'civilian',defaultRole:'mining'},23:{npcPolicy:'civilian',defaultRole:'trading'},
     10:{npcPolicy:'cargo'},56:{npcPolicy:'cargo'},57:{npcPolicy:'cargo'},
     58:{slots:{repairDrone:6},npcPolicy:'medical',capabilities:{medical:true},repair:{bay:{x:.5,y:-1}}},
-    450:{capabilities:{sporeDrive:Object.freeze({cooldown:3,cost:4,maxRange:2400,escapeDistance:1200,reacquire:.9})}}};
+    450:{capabilities:{sporeDrive:Object.freeze({cooldown:3,cost:4,maxRange:2400,escapeDistance:1200,reacquire:6,sensorDisruption:.9})}}};
   // Artwork crops may change aspect ratio without changing the established
   // hull mass, rotational inertia, engine speed or installed thruster behavior.
   for(const [type,physical] of Object.entries({
@@ -259,6 +259,7 @@
   function movementProfile(state,entity,definition){const configured=definition.movement;return typeof configured==='function'?configured(state,entity,definition):configured||window.nativeShipMotion?.profiles.manual(definition);}
   const adapted=(state,entity,category)=>{const value=effective(state,entity,category);return window.nativePrometheus?.definitionFor?.(state,entity,value)||value;};
   const movementFor=(state,entity=state,{category=entity===state?'player':'civilian'}={})=>movementProfile(state,entity,adapted(state,entity,category));
+  const isPhased=(state,entity=state)=>!!entity?.sporeDrive?.phase&&!!get(entity.shipType).capabilities.sporeDrive;
   function snapshot(state,entity=state,{category=entity===state?'player':'civilian'}={}){
     const shipType=Number(window.nativePrometheus?.typeFor(entity)??entity.shipType??(category==='tug'?10:entity.type??entity.id)),definition=adapted(state,entity,category);
     const pose=category==='player'&&state.system===1?window.vexedSolFlight.shipPosition(state):entity;
@@ -273,11 +274,11 @@
     const id=category==='player'?'player':category==='tug'?`tug:${entity.id}`:entity.id,system=category==='tug'?1:entity.system??state.system,
       x=number(pose.x),y=number(pose.y),vx=number(entity.vx,Math.cos(heading)*speed),vy=number(entity.vy,Math.sin(heading)*speed),
       previousX=number(entity.previousX,x),previousY=number(entity.previousY,y),angularVelocity=window.nativeShipMotion?.spinSample?.(entity.motionSpin,number(state.shipSimulation?.seconds))?.velocity||0,
-      hull=number(entity.hull),shields=number(entity.shields),radii=entity.shields>0?geometry.shield:geometry.hull,cached=descriptorCache.get(entity),old=cached?.target;
-    if(old&&cached.base===definition&&cached.movement===movement&&old.state===state&&old.id===id&&old.category===category&&old.system===system&&old.shipType===shipType&&old.dimensions===d&&old.radii===radii&&old.x===x&&old.y===y&&old.heading===heading&&old.speed===speed&&old.vx===vx&&old.vy===vy&&old.previousX===previousX&&old.previousY===previousY&&old.angularVelocity===angularVelocity&&old.hull===hull&&old.shields===shields){window.nativeSimulationFrame?.count(state,'shipDescriptorCacheHits');return old;}
+      hull=number(entity.hull),shields=number(entity.shields),cloaked=!!window.nativeShipCloak?.active(entity),collisionPhased=!!window.nativeShipCloak?.collisionPhased(entity),phased=!!entity.sporeDrive?.phase&&!!definition.capabilities.sporeDrive,radii=entity.shields>0?geometry.shield:geometry.hull,cached=descriptorCache.get(entity),old=cached?.target;
+    if(old&&cached.base===definition&&cached.movement===movement&&old.state===state&&old.id===id&&old.category===category&&old.system===system&&old.shipType===shipType&&old.dimensions===d&&old.radii===radii&&old.x===x&&old.y===y&&old.heading===heading&&old.speed===speed&&old.vx===vx&&old.vy===vy&&old.previousX===previousX&&old.previousY===previousY&&old.angularVelocity===angularVelocity&&old.hull===hull&&old.shields===shields&&old.phased===phased&&old.cloaked===cloaked&&old.collisionPhased===collisionPhased){window.nativeSimulationFrame?.count(state,'shipDescriptorCacheHits');return old;}
     const target={entity,state,id,
       category,shipType,system:category==='tug'?1:entity.system??state.system,definition:movement===definition.movement?definition:{...definition,movement},
-      x,y,heading,speed,vx,vy,previousX,previousY,angularVelocity,
+      x,y,heading,speed,vx,vy,previousX,previousY,angularVelocity,phased,cloaked,collisionPhased,targetable:!phased,
       hull,shields,dimensions:d,radius:Math.max(8,Math.max(d.width,d.height)*.35),
       hullRadii:geometry.hull,radii:entity.shields>0?geometry.shield:geometry.hull};
     descriptorCache.set(entity,{base:definition,movement,target});window.nativeSimulationFrame?.count(state,'shipDescriptorSnapshots');return target;
@@ -291,5 +292,5 @@
   }
   const registered=()=>[...new Set([...window.VexedMirrorWorld.ships.map(ship=>Number(ship.id)),...overrides.keys()])].map(type=>get(type));
   window.nativeShipThrusters=Object.freeze({ensure:ensureThrusters,reset:resetThrusters,level:thrusterLevel,quote:thrusterQuote,maxLevel:thrusterLevels});
-  window.nativeShipDefinitions=Object.freeze({register,get,forEntity,movementFor,dimensions,describe,snapshot,surfaceRadii,stage,profiles,registered,artworkProfile,presentation,policies,validate,engineSpeeds,revision:()=>revision});
+  window.nativeShipDefinitions=Object.freeze({register,get,forEntity,movementFor,isPhased,dimensions,describe,snapshot,surfaceRadii,stage,profiles,registered,artworkProfile,presentation,policies,validate,engineSpeeds,revision:()=>revision});
 })();

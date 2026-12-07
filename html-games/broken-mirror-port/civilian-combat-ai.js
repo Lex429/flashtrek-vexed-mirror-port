@@ -58,7 +58,9 @@
     return score;
   }
   function decide(ship,target,dispute,{state,clock,hull,shields,rocks=[],bystanders=[],bodies=[],actor}){
+    target=window.nativeCombatShots?.perceivedTarget(state,actor||ship,target)||target;
     target=window.nativeSporeDrive?.perceivedTarget(state,ship,target)||target;
+    target=window.nativeShipCloak?.perceivedTarget(state,ship,target)||target;
     if(!ship.combatAI)begin(ship,ship.id===dispute.b?'thief':'claimant',clock);
     const ai=ship.combatAI;
     if(ai.version!==2){const old=ai;begin(ship,old.role||'defender',clock);ship.combatAI.lastHitAt=old.lastHitAt??-100;ship.combatAI.shots=old.shots||0;return decide(ship,target,dispute,{state,clock,hull,shields,rocks,bystanders,bodies,actor});}
@@ -117,6 +119,11 @@
     }
     if(ai.dodgeUntil>clock&&ai.dodgeDirection){const pressure=pursuing?.85:.35;desired={x:ai.dodgeDirection.x+desired.x*pressure,y:ai.dodgeDirection.y+desired.y*pressure};throttle=1;mode='dodge';reason='Evade a live projectile predicted to intersect this ship';}
     if(ai.lineBlockedUntil>clock&&!ai.disengaging){const forward=pursuing?.85:.2,sideways=pursuing?.6:1;desired={x:ux*forward-uy*ai.side*sideways,y:uy*forward+ux*ai.side*sideways};mode='clear-line';reason='Move to a clear firing line';}
+    if(target.trackingLost&&!ai.disengaging&&!incoming){
+      const scan=(clock-target.contactLostAt)*.85+(Number(ship.id)||0)*.7;
+      desired={x:target.x+Math.cos(scan)*150-ship.x,y:target.y+Math.sin(scan)*150-ship.y};throttle=.65;
+      mode='search';reason='Contact lost: search the last known position before reacquiring';
+    }
     const length=Math.hypot(desired.x,desired.y)||1;desired.x/=length;desired.y/=length;
     const look={x:ship.x+(ship.vx||0)*.65+desired.x*80,y:ship.y+(ship.vy||0)*.65+desired.y*80};
     const avoid=(other,radius)=>{const ox=look.x-other.x,oy=look.y-other.y,d=Math.hypot(ox,oy)||1;if(d<radius){const strength=(1-d/radius)*3;desired.x+=ox/d*strength;desired.y+=oy/d*strength;}};
@@ -132,17 +139,18 @@
     const previous=commands.get(ship),clock=scene.clock,slots=ship.shipEquipment?.slots?.weapon||ship.weapons||[];
     const changedFit=!previous||previous.slots.length!==slots.length||slots.some((id,index)=>id!==previous.slots[index]||ship.shipEquipment?.instances?.[id]?.modelId!==previous.models[index]);
     const expiredThreat=scene.state&&ship.combatAI?.threatId!=null&&!window.nativeCombatShots?.activeProjectile(scene.state,ship.combatAI.threatId);
+    const lostContact=window.nativeCombatShots?.trackingLoss(scene.state,actor||ship,target);
     // Intent is evaluated at most 30 Hz in catch-up, independently for every
     // crew. Damage, fitting, target changes and expired threats react immediately.
     // Motion and nearby physical avoidance still run for every physics substep.
     const reassess=changedFit||!previous||previous.state!==scene.state||previous.ai!==ship.combatAI||previous.target!==target.id||clock<previous.at||clock-previous.at>=1/30-1e-9||
       previous.hull!==ship.hull||previous.shields!==ship.shields||previous.type!==ship.shipType||previous.maxHull!==scene.hull||previous.maxShields!==scene.shields||
-      previous.maxSpeed!==movement.maxSpeed||previous.damageMultiplier!==definition?.weaponDamageMultiplier||expiredThreat;
+      previous.maxSpeed!==movement.maxSpeed||previous.damageMultiplier!==definition?.weaponDamageMultiplier||previous.lostContact!==lostContact||expiredThreat;
     let command;
     if(reassess){
       command=decide(ship,target,dispute,{...scene,actor});
       commands.set(ship,{state:scene.state,at:clock,ai:ship.combatAI,target:target.id,type:ship.shipType,hull:ship.hull,shields:ship.shields,maxHull:scene.hull,maxShields:scene.shields,maxSpeed:movement.maxSpeed,damageMultiplier:definition?.weaponDamageMultiplier,
-        slots:slots.slice(),models:slots.map(id=>ship.shipEquipment?.instances?.[id]?.modelId),command});
+        slots:slots.slice(),models:slots.map(id=>ship.shipEquipment?.instances?.[id]?.modelId),lostContact,command});
       window.nativeSimulationFrame?.count(scene.state,'tacticalDecisions');
     }else{command=previous.command;window.nativeSimulationFrame?.count(scene.state,'tacticalDecisionReuses');}
     if(actor){command=scene.state&&window.nativeShipTraffic?.avoidance?window.nativeShipTraffic.avoidance(scene.state,actor,scene.bystanders||[],command,movement):window.nativeShipMotion.avoidShips(actor,scene.bystanders||[],command,movement);command=window.nativeShipMotion.avoidBodies(actor,command,movement,[...window.nativeShipMotion.navigationBodies(ship.system),...(scene.bodies||[]),...(scene.rocks||[]).map(r=>({x:r.x,y:r.y,radius:r.radius??r.size*.43}))]);}

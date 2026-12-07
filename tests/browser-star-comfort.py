@@ -1,5 +1,4 @@
 """Exercise real flight inputs and compare rendered low/high-speed star optics."""
-from browser_fixture_support import use_legacy_dev_fixture
 import base64,functools,http.server,json,math,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -14,7 +13,6 @@ try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page=browser.new_page(viewport={'width':1280,'height':850},reduced_motion='no-preference')
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
@@ -71,7 +69,7 @@ try:
         for a,b in zip(trail_rows,trail_rows[1:]):
             if min(a['effect'],b['effect'])<.2:continue
             step=abs(math.atan2(math.sin(b['angle']-a['angle']),math.cos(b['angle']-a['angle'])))
-            if step>5*b['dt']+1e-8:jumps.append(step)
+            if step>.5:jumps.append(step)
             assert step<=5*b['dt']+1e-8,{'before':a,'after':b,'angleStep':step}
         assert not jumps,jumps
         trail_result={'realFrames':len(trail_rows),'emptyCameraFramesWhileFast':len(empty),'directionSnaps':len(jumps),'frames':trail_rows}

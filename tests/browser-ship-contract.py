@@ -1,5 +1,4 @@
 """Exercise the active game's shared ships with actual Canvas output in a browser."""
-from browser_fixture_support import use_legacy_dev_fixture
 import functools
 import http.server
 import json
@@ -34,11 +33,10 @@ try:
     with sync_playwright() as p:
         channel = os.environ.get('BROWSER_CHANNEL', 'msedge')
         browser = p.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
-        use_legacy_dev_fixture(browser)
         page = browser.new_page(viewport={'width': 1280, 'height': 850})
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: failed.append(response.url) if response.status >= 400 else None)
-        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(base + '/html-games/broken-mirror-port/index.html?devFleet=off')
+        page.add_init_script(path=str(ROOT/'tests/player-art-ready.js'));page.goto(base + '/html-games/broken-mirror-port/index.html')
         page.wait_for_function('() => nativeCombatShots.isReady() && document.querySelector("#startup").hidden', timeout=120000)
         page.evaluate("""() => {
           const advance=nativeCivilianTraffic.advance;

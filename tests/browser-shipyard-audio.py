@@ -56,7 +56,6 @@ try:
         page.evaluate('''async()=>{
          const owner=nativeShipConstruction,catalog=await fetch('../flashtrek-broken-mirror/showcase-assets/catalog.json').then(r=>r.json());
          const ships=owner.branches.flatMap(b=>owner.catalog({}).filter(h=>owner.requiredLevel(h)===3&&owner.blueprint(h).branch===b.id).map(h=>({id:h.id,name:h.name,price:h.price,role:owner.blueprint(h).role,branch:b.name,color:b.color,artwork:'../flashtrek-broken-mirror/showcase-assets/'+(h.artwork.frames[0]||catalog.ships.find(s=>s.id===h.id).frames[0])})));
-         window.__prestigeShipCount=ships.length;
          const root=document.querySelector('#ship-construction');root.hidden=false;
          root.innerHTML='<section class="build-rank-cinematic"><div data-rank-content></div></section>';
          const state={system:1,hull:100};nativeGameSounds.attach(()=>state);document.body.classList.add('playing');
@@ -68,14 +67,13 @@ try:
         page.wait_for_function('()=>nativeGameSounds.snapshot().active===0', timeout=5000)
         result = page.evaluate('''()=>({sounds:nativeGameSounds.snapshot(),sources:__prestigeSources,peaks:__prestigeProbes.map(p=>({channel:p.channel,peak:p.peak})),sequence:__prestigeSequence.snapshot()})''')
         cues = [c for c in result['sounds']['recent'] if c['group'] == 'shipyard']
-        expected_unlocks = page.evaluate('__prestigeShipCount')
-        assert len(cues) == expected_unlocks+3 and len(result['sources']) == expected_unlocks+3, result
+        assert len(cues) == 14 and len(result['sources']) == 14, result
         assert sum(c['kind'] == 'yardOnline' for c in cues) == 1
         assert sum(c['kind'] == 'yardComplete' for c in cues) == 1
-        assert sum(c['kind'] == 'yardUnlock' for c in cues) == expected_unlocks
-        assert len({c['variant'] for c in cues if c['kind'] == 'yardUnlock'}) == min(5,expected_unlocks)
+        assert sum(c['kind'] == 'yardUnlock' for c in cues) == 11
+        assert len({c['variant'] for c in cues if c['kind'] == 'yardUnlock'}) == 5
         assert all(s['channels'] == 2 for s in result['sources'])
-        assert result['sequence']['unlocked'] == expected_unlocks
+        assert result['sequence']['unlocked'] == 11
         assert result['sequence']['rank']==3
         assert any(c['profile']=='yardOnlineRank3' for c in cues)
         assert not result['sounds']['failed'], result['sounds']['failed']

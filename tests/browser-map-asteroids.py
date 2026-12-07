@@ -21,6 +21,7 @@ try:
         browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
         page=browser.new_page(viewport={'width':1440,'height':950},reduced_motion='reduce')
         page.on('pageerror',lambda error:errors.append(str(error)))
+        page.add_init_script(path=str(ROOT / "tests" / "ore-discovery-ack.js"))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html?devFleet=off')
         page.wait_for_function('()=>window.nativeCombatShots?.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate('startNativeDevGame()')
@@ -37,7 +38,7 @@ try:
         assert panel.is_visible()
         assert rail.bounding_box()['width']==40
         assert not page.locator('#map-asteroid-content').is_visible()
-        assert page.locator('.map-layer-rail button').count()==2
+        assert page.locator('.map-layer-rail button').count()==3
         def map_view():
             page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
             return page.evaluate('''()=>{

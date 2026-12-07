@@ -24,8 +24,6 @@
   let cargoView = 'local';
   let cargoDocuments = false;
   let cargoNoticeKind = 'info';
-  let paymentFrame = null;
-  let paymentTimer = null;
 
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const signed = value => `${value > 0 ? '+' : ''}${Math.floor(value)}`;
@@ -66,36 +64,11 @@
   }
 
   function clearCargoPayment() {
-    cancelAnimationFrame(paymentFrame);clearTimeout(paymentTimer);
-    paymentFrame = paymentTimer = null;
-    root.querySelector('.encounter-cargo-paid')?.remove();
+    window.nativePortPayment.clear(root);
   }
 
   function showCargoPayment(amount, destination) {
-    const controls = root.querySelector('.encounter-cargo-controls');
-    if (!controls || !(amount > 0)) return;
-    clearCargoPayment();
-    const receipt = document.createElement('div');
-    receipt.className = 'encounter-cargo-paid';
-    receipt.setAttribute('aria-hidden', 'true');
-    receipt.innerHTML = `<div class="encounter-paid-top"><span>Cargo delivered &middot; ${escape(destination)}</span><b>PAID</b></div>
-      <div class="encounter-paid-credit"><img class="encounter-paid-latinum" src="${latinumIcon}" alt="">
-        <div><strong data-payment-amount="${amount}">+0</strong><small>LATINUM RECEIVED</small></div></div>
-      <div class="encounter-paid-track"><i></i></div>`;
-    controls.appendChild(receipt);
-    const label = receipt.querySelector('[data-payment-amount]');
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) label.textContent = `+${cargoNumber(amount)}`;
-    else {
-      const started = performance.now();
-      const count = now => {
-        const progress = Math.min(1, (now - started) / 620);
-        label.textContent = `+${cargoNumber(Math.round(amount * (1 - (1 - progress) ** 3)))}`;
-        paymentFrame = progress < 1 ? requestAnimationFrame(count) : null;
-      };
-      paymentFrame = requestAnimationFrame(count);
-    }
-    paymentTimer = setTimeout(clearCargoPayment, 2200);
-    window.nativeGameSounds?.payment(bridge.getState());
+    window.nativePortPayment.show(root,{host:root.querySelector('.encounter-cargo-controls'),state:bridge.getState(),amount,destination});
   }
 
   function cargoContents(state, place) {
@@ -264,6 +237,7 @@
   function refresh() {
     if (root.hidden || !bridge) return;
     const state=bridge.getState(),residents=population(state,currentPlace(state));
+    window.nativePlanetServices.refreshMinerals(root,state,currentPlace(state));
     const label=root.querySelector('[data-population-count]');
     window.nativePopulation.animateDisplay(label,residents,'POPULATION · ');
     const next = prestige(state);

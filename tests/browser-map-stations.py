@@ -38,7 +38,7 @@ try:
             after=view();assert after==before,{'before':before,'after':after}
         def open_stations():
             if page.locator('.map-station-toggle').get_attribute('aria-expanded')=='false':page.locator('.map-station-toggle').click()
-        assert page.locator('.map-layer-rail button').count()==2
+        assert page.locator('.map-layer-rail button').count()==3
         assert page.locator('.map-layer-rail').bounding_box()['width']==40
         bounds=page.locator('.map-chart').bounding_box();x,y=bounds['width']*.7,bounds['y']+bounds['height']*.45
         page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+70,y+30,steps=4);page.mouse.up()
@@ -90,18 +90,15 @@ try:
         assert page.locator('[data-station]').count()==0
         assert page.locator('.map-destination-heading h3').inner_text()=='Earth Heavy Shipyard'
         page.locator('[data-station-filter="station"]').check();assert page.locator('[data-station]').count()==3
-        select_station('body:90:0');with_quote=view()
-        assert with_quote['camera']==stationary['camera'] and with_quote['goal']==stationary['goal'] and with_quote['chart']['width']==stationary['chart']['width']
-        assert page.locator('.map-warp-fuel').is_visible() and page.locator('[data-warp-fuel="cost"]').inner_text()=='0 t'
-        stationary=with_quote
+        select_station('body:90:0');unchanged(stationary)
+        assert page.locator('.map-warp-fuel').is_visible() and page.locator('[data-warp-fuel="cost"]').inner_text()=='0 AM'
         assert page.locator('.map-destination-heading h3').inner_text()=='Clarus Exchange'
         assert page.locator('[data-action="warp"]').is_enabled()
         assert page.locator('[data-action="cruise"]').is_hidden()
         assert page.locator('.map-destination-node[data-system="90"][data-body="0"]').count()==0
         page.locator('.map-asteroid-toggle').click();unchanged(stationary)
         assert not page.locator('#map-station-content').is_visible()
-        page.locator('[data-survey-scan]').click();page.locator('.map-survey-cluster').first.dispatch_event('keydown',{'key':'Enter'});without_quote=view()
-        assert without_quote['camera']==stationary['camera'] and without_quote['goal']==stationary['goal'] and without_quote['chart']['width']==stationary['chart']['width']
+        page.locator('[data-survey-scan]').click();page.locator('.map-survey-cluster').first.dispatch_event('keydown',{'key':'Enter'});unchanged(stationary)
         assert page.locator('.map-warp-fuel').is_hidden()
         page.locator('[data-action="navigate"]').click()
         assert page.evaluate('__stationState.stationNavTarget') is None
