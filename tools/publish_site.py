@@ -90,10 +90,11 @@ def remote_digest(base, name, commit):
     for attempt in range(7):
         url = (base.rstrip('/') + '/' + quote(name, safe='/') + '?deployment=' + commit +
                '&request=' + uuid4().hex)
-        request = Request(url, headers={'Cache-Control': 'no-cache', 'User-Agent': 'VexedMirror-Publisher/1'})
+        request = Request(url, headers={'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache',
+                                        'User-Agent': 'VexedMirror-Publisher/1'})
         retry_after = 0
         try:
-            with urlopen(request, timeout=90) as response:
+            with urlopen(request, timeout=30) as response:
                 return digest(response)
         except HTTPError as error:
             if error.code not in {403, 408, 429, 500, 502, 503, 504}:
@@ -107,7 +108,10 @@ def remote_digest(base, name, commit):
         except OSError as error:
             if attempt == 6:
                 raise RuntimeError(f'Public request failed for {name}: {error}') from error
-        time.sleep(min(60, max(min(30, 2 ** (attempt + 1)), retry_after)))
+        delay = min(60, max(min(30, 2 ** (attempt + 1)), retry_after))
+        print(json.dumps({'phase': 'retry_public_request', 'path': name,
+                          'attempt': attempt + 1, 'retry_in_seconds': delay}), flush=True)
+        time.sleep(delay)
 
 
 class Publisher:
@@ -234,16 +238,22 @@ class Publisher:
 
     def verify(self, name, expected=None):
         expected = expected or self.receipt['files'][name]['sha256']
-        for attempt in range(4):
+        # Hosting may serve the previous receipt briefly after the atomic rename.
+        # Allow that publication boundary to converge while retaining exact hashes.
+        attempts = 7 if name == RECEIPT else 4
+        for attempt in range(attempts):
             try:
                 actual = remote_digest(self.base, name, self.receipt['commit'])
                 if actual != expected:
-                    raise RuntimeError('Public SHA-256 differs from Git: ' + name)
+                    raise RuntimeError(f'Public SHA-256 differs from Git: {name} (expected {expected}, got {actual})')
                 return
             except Exception:
-                if attempt == 3:
+                if attempt == attempts - 1:
                     raise
-                time.sleep(2 * (attempt + 1))
+                delay = min(30, 2 ** (attempt + 1)) if name == RECEIPT else 2 * (attempt + 1)
+                print(json.dumps({'phase': 'retry_public_verification', 'path': name,
+                                  'attempt': attempt + 1, 'retry_in_seconds': delay}), flush=True)
+                time.sleep(delay)
 
     def deploy(self):
         started = time.monotonic()

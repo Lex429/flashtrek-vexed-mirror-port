@@ -136,11 +136,11 @@ class PublishTests(unittest.TestCase):
     def test_receipt_verification_retries_a_stale_public_hash(self):
         with patch.dict(os.environ, {f'VEXED_FTP_{key}': 'fixture' for key in ['HOST', 'USERNAME', 'PASSWORD']}):
             publisher = publish_site.Publisher('.', {'commit': 'a' * 40}, 'https://example.invalid')
-        with patch.object(publish_site, 'remote_digest', side_effect=['stale', 'expected']) as request, \
+        with patch.object(publish_site, 'remote_digest', side_effect=['stale'] * 5 + ['expected']) as request, \
                 patch.object(publish_site.time, 'sleep') as sleep:
             publisher.verify(publish_site.RECEIPT, 'expected')
-            self.assertEqual(request.call_count, 2)
-            sleep.assert_called_once_with(2)
+            self.assertEqual(request.call_count, 6)
+            self.assertEqual(sleep.call_args_list, [call(2), call(4), call(8), call(16), call(30)])
 
     def test_temporary_host_denial_waits_and_revalidates_a_fresh_url(self):
         denied = HTTPError('https://example.invalid/a.js', 403, 'Forbidden', {}, None)
@@ -151,6 +151,8 @@ class PublishTests(unittest.TestCase):
         sleep.assert_called_once_with(2)
         urls = [entry.args[0].full_url for entry in request.call_args_list]
         self.assertNotEqual(urls[0], urls[1])
+        self.assertEqual(request.call_args.args[0].get_header('Pragma'), 'no-cache')
+        self.assertEqual(request.call_args.args[0].get_header('Cache-control'), 'no-cache, no-store')
 
     def test_persistent_host_denial_reports_the_failed_path(self):
         denied = HTTPError('https://example.invalid/a.js', 403, 'Forbidden', {}, None)
