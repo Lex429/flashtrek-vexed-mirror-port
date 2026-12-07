@@ -4,7 +4,22 @@
 #collectable-transport-action[hidden]{display:none}
 .collectable-marker[data-targeted=true] img,.collectable-marker[data-preview=true] img{filter:drop-shadow(0 0 3px #d6b4ff) drop-shadow(0 0 8px #d6b4ff70)}
 .collectable-marker { position: absolute; width: max(44px,calc(48px * var(--relic-scale,1)),var(--collectable-hit-size,0px),calc(var(--collectable-size,6px) + 12px)); height: max(44px,calc(48px * var(--relic-scale,1)),var(--collectable-hit-size,0px),calc(var(--collectable-size,6px) + 12px)); transform: translate(-50%,-50%); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; pointer-events: auto; isolation: isolate; }
-.collectable-marker img { position: absolute; left: 50%; top: 50%; display: block; width: var(--collectable-size,6px); height: var(--collectable-size,6px); transform: translate(-50%,-50%) rotate(var(--collectable-roll,0rad)); object-fit: contain; filter: drop-shadow(0 0 1px #b3fff36b) drop-shadow(0 0 2px #70dfe933); animation: collectable-signal-glow 3.8s ease-in-out var(--collectable-glow-delay,0s) infinite; }
+.collectable-marker img, .collectable-marker .pizza-truck-lights { position: absolute; left: 50%; top: 50%; display: block; width: var(--collectable-size,6px); height: var(--collectable-size,6px); transform: translate(-50%,-50%) rotate(var(--collectable-roll,0rad)); }
+.collectable-marker img { object-fit: contain; filter: drop-shadow(0 0 1px #b3fff36b) drop-shadow(0 0 2px #70dfe933); animation: collectable-signal-glow 3.8s ease-in-out var(--collectable-glow-delay,0s) infinite; }
+.pizza-truck-lights { overflow: visible; pointer-events: none; }
+.pizza-truck-lights [data-lamp=upper-headlight] { animation: truck-upper-headlight 6.2s linear infinite; }
+.pizza-truck-lights [data-lamp=lower-headlight] { opacity: .92; animation: truck-lower-headlight 9.1s linear -2s infinite; }
+@keyframes truck-upper-headlight {
+  0%, 26%, 44%, 76%, 89%, 100% { opacity: 1; }
+  29%, 32% { opacity: .25; }
+  35%, 39% { opacity: .74; }
+  80%, 84% { opacity: .48; }
+}
+@keyframes truck-lower-headlight {
+  0%, 51%, 70%, 100% { opacity: .92; }
+  55%, 60% { opacity: .36; }
+  64% { opacity: .76; }
+}
 .collectable-marker:hover { background: transparent; }
 .collectable-marker:focus-visible { background: transparent; outline: 2px solid #8de8e7; outline-offset: 3px; }
 .collectable-marker-label, .collectable-marker small { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; text-shadow: 0 1px 5px #000; }
@@ -19,6 +34,8 @@
 .collectable-transporter { position: relative; display: grid; place-items: center; min-height: 370px; overflow: hidden; background: radial-gradient(ellipse at 50% 55%,#6be7f327,transparent 62%); }
 .collectable-pattern { position: relative; z-index: 1; width: 74%; height: 240px; display: grid; place-items: center; }
 .collectable-pattern img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 16px #68e3ef33); }
+.collectable-pattern .pizza-truck-lights { position: absolute; inset: 0; width: 100%; height: 100%; }
+#collectable-reveal[data-phase=transport] .pizza-truck-lights { display: none; }
 .collectable-pad { position: absolute; bottom: 40px; width: 66%; height: 26px; border: 1px solid #9cfaff66; border-radius: 50%; opacity: .45; box-shadow: 0 0 12px #7af4ff22,inset 0 0 14px #7af4ff22; transition: opacity .35s ease,box-shadow .35s ease; }
 .collectable-transport-fx { position: absolute; z-index: 2; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 .collectable-transport-fx[hidden] { display: none; }
@@ -71,7 +88,10 @@
 #collectable-reveal[data-phase=transport] .collectable-pattern img { opacity: 0; }
 #collectable-reveal[data-phase=transport] .collectable-pad { opacity: 1; box-shadow: 0 0 22px #7af4ff55,inset 0 0 18px #7af4ff44; }
 #collectable-reveal[data-phase=complete] .collectable-pattern img { animation: collectable-hover 9.6s ease-in-out infinite; }
-#collectable-reveal[data-phase=complete][data-paused=true] .collectable-pattern img { animation-play-state: paused; }
+#collectable-reveal[data-lights=pizza-truck][data-phase=complete] .collectable-pattern { animation: collectable-hover 9.6s ease-in-out infinite; }
+#collectable-reveal[data-lights=pizza-truck][data-phase=complete] .collectable-pattern img { animation: none; }
+#collectable-reveal[data-phase=complete][data-paused=true] .collectable-pattern img,
+#collectable-reveal[data-lights=pizza-truck][data-phase=complete][data-paused=true] .collectable-pattern { animation-play-state: paused; }
 @keyframes collectable-hover {
   0%,100% { transform: translate(0,0) rotate(0deg); }
   25% { transform: translate(var(--collectable-hover-sway,4px),calc(var(--collectable-hover-rise,-7px) * .5)) rotate(1.4deg); }

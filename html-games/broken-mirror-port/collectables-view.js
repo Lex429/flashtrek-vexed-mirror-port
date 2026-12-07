@@ -14,10 +14,41 @@
   const buttons=new Map();
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const transporter=window.nativeCollectableTransporter.create(reveal.querySelector('.collectable-transport-fx'),reveal.querySelector('.collectable-transporter'),reveal.querySelector('.collectable-pattern'),image,complete);
+  // Coordinates follow the original 1904 × 826 sprite. SVG's centered fit matches
+  // object-fit:contain on both the rotating flight marker and the archive image.
+  function appendTruckLights(container,prefix){
+    container.insertAdjacentHTML('beforeend',`<svg class="pizza-truck-lights" viewBox="0 0 1904 826" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="${prefix}-beam"><stop stop-color="#ffe3a3" stop-opacity="0"/><stop offset=".55" stop-color="#ffe3a3" stop-opacity=".11"/><stop offset="1" stop-color="#fff2bf" stop-opacity=".44"/></linearGradient>
+        <radialGradient id="${prefix}-glow"><stop stop-color="#fff4c6" stop-opacity=".94"/><stop offset=".35" stop-color="#ffdf91" stop-opacity=".55"/><stop offset="1" stop-color="#ffcc73" stop-opacity="0"/></radialGradient>
+        <radialGradient id="${prefix}-marker"><stop stop-color="#ffdc8a"/><stop offset=".32" stop-color="#ffad3c" stop-opacity=".93"/><stop offset="1" stop-color="#ff821e" stop-opacity="0"/></radialGradient>
+        <filter id="${prefix}-soft" x="-620" y="-125" width="660" height="250" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="9"/></filter>
+        <g id="${prefix}-cone">
+          <path d="M0 -19 Q-210 -48 -575 -103 L-575 103 Q-210 48 0 19Z" fill="url(#${prefix}-beam)" filter="url(#${prefix}-soft)"/>
+          <ellipse rx="65" ry="86" fill="url(#${prefix}-glow)"/>
+        </g>
+      </defs>
+      <g data-lamp="upper-headlight">
+        <use href="#${prefix}-cone" transform="translate(160 164) rotate(5)"/>
+        <path d="M148 133 Q151 127 181 120 L174 195 Q172 201 137 210Z" fill="#fff3cd" fill-opacity=".85"/>
+      </g>
+      <g data-lamp="lower-headlight">
+        <use href="#${prefix}-cone" transform="translate(150 586) rotate(-5)"/>
+        <path d="M129 553 Q132 547 162 539 L174 611 Q174 621 139 635Z" fill="#fff1bf" fill-opacity=".88"/>
+      </g>
+      <g data-lamp="parking">
+        <ellipse cx="164" cy="664" rx="39" ry="30" fill="url(#${prefix}-marker)"/>
+      </g>
+      <g data-lamp="tail" fill="#ff4934" fill-opacity=".68">
+        <path d="M1819 641 Q1836 638 1852 629 L1847 650 Q1833 657 1815 660Z"/>
+      </g>
+    </svg>`);
+  }
   function gate(){dispatchEvent(new CustomEvent('native-flightgatechange',{detail:{at:performance.now()}}));}
   function close({restore=true}={}){
     if(reveal.hidden)return;
     transporter.stop();
+    image.parentElement.querySelector('.pizza-truck-lights')?.remove();delete reveal.dataset.lights;
     reveal.hidden=true;reveal.removeAttribute('data-phase');gate();
     for(const {node,inert} of background)node.inert=inert;background=[];
     if(restore){if(previousFocus?.isConnected&&!previousFocus.closest('[hidden]'))previousFocus.focus({preventScroll:true});else document.getElementById('space').focus({preventScroll:true});}
@@ -58,6 +89,9 @@
     const item=window.nativeCollectables.get(id);if(!item)return;
     if(!reveal.hidden)close({restore:false});
     inspecting=inspect;previousFocus=document.activeElement;reveal.dataset.mode='record';
+    if(item.lights==='pizza-truck'){
+      reveal.dataset.lights=item.lights;appendTruckLights(image.parentElement,'pizza-archive');
+    }
     image.src=item.icon;reveal.querySelector('#collectable-title').textContent=item.name;
     reveal.querySelector('[data-record-kind]').textContent=item.kind;reveal.querySelector('[data-record-year]').textContent=item.dateLabel||`LAUNCHED ${item.year}`;
     reveal.querySelector('[data-record-history]').textContent=item.history;reveal.querySelector('.collectable-source').href=item.source;reveal.querySelector('.collectable-source').textContent=`Archive reference · ${item.sourceLabel||'NASA mission record'} ↗`;
@@ -105,7 +139,9 @@
         button.style.setProperty('--collectable-glow-delay',`${-item.index*.45}s`);
         const art=document.createElement('img');art.src=item.icon;art.alt='';art.draggable=false;
         const label=document.createElement('span');label.className='collectable-marker-label';label.textContent=item.name;
-        const hint=document.createElement('small');button.append(art,label,hint);
+        const hint=document.createElement('small');button.append(art);
+        if(item.lights==='pizza-truck')appendTruckLights(button,'pizza-flight-'+item.index);
+        button.append(label,hint);
         button.onpointerdown=event=>event.stopPropagation();
         button.onclick=event=>{event.stopPropagation();const result=bridge?.select?.(item.id);if(result?.ok&&event.detail===2)recover(item.id);};
         markers.append(button);buttons.set(item.id,button);

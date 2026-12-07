@@ -90,7 +90,11 @@
     {id:'crossover-planet-express',mass:7,aspect:1280/750,name:'Planet Express Ship',file:'planet-express-ship.png',year:'1999',dateLabel:'SERIES DEBUT · 1999',kind:'Interplanetary delivery ship',spaceSize:20,minPixels:46,sourceLabel:'Hulu · Futurama',
       description:'A red pinstripe runs from the blue cockpit to the tail of this green delivery ship. Two slim engine pods flank the hull.',
       history:'In Futurama, Leela captains the Planet Express ship on delivery runs from New New York. Fry and Bender are usually aboard, and a routine delivery rarely stays routine for long.',
-      source:'https://www.hulu.com/guides/futurama'}
+      source:'https://www.hulu.com/guides/futurama'},
+    {id:'crossover-pizza-planet',mass:0.9,aspect:1904/826,name:'Pizza Planet Truck',file:'pizza-planet-truck.png',year:'1995',dateLabel:'FILM DEBUT · 1995',kind:'Pizza delivery pickup',spaceSize:5,minPixels:48,lights:'pizza-truck',sourceLabel:'Disney D23 · Pizza Planet truck',
+      description:'Rust has eaten through patches of the yellow hood. Two headlights still shine beneath the chipped red-and-white rocket on the cab.',
+      history:'In Toy Story, Woody and Buzz hitch a ride on this delivery truck after being stranded at a gas station. The pickup went on to turn up in other Pixar films, including A Bug’s Life and Monsters, Inc.',
+      source:'https://d23.com/where-to-find-the-iconic-pizza-planet-trucks-in-pixar-films/'}
   // Presentation uses the game's ship scale with readable screen-space floors
   // so artifacts stay findable rather than shrinking into star-sized specks.
   ].map((item,index)=>Object.freeze({...item,icon:art+item.file,index,site:window.nativeCollectableSites.get(item.id),spaceSize:Math.max(item.spaceSize,item.minPixels/2.25),
