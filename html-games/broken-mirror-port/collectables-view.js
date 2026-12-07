@@ -14,10 +14,51 @@
   const buttons=new Map();
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const transporter=window.nativeCollectableTransporter.create(reveal.querySelector('.collectable-transport-fx'),reveal.querySelector('.collectable-transporter'),reveal.querySelector('.collectable-pattern'),image,complete);
+  // Fixture coordinates use the uncropped artwork so object-fit, roll and archive sway stay in register.
+  const droidFixtures={
+    'r2-upper':{
+      part:'upper',viewBox:'0 0 799 813',lens:[322,203],wire:[232,765],light:'#ff6849',spark:'#86caff',
+      indicator:'<ellipse rx="22" ry="19" fill="#ff8661"/><ellipse cx="-4" cy="-4" rx="11" ry="9" fill="#ffb090"/>',
+      arc:'M0 0 l-8 10 -3 -5 -12 16 -1 -9 -11 6 m10 -6 -6 -3 -4 3',
+      flecks:'M-34 17 l-15 12 m-1 -18 -8 2 m32 24 -4 8',direction:[-50,35],
+    },
+    'r2-lower':{
+      part:'lower',viewBox:'0 0 1085 933',lens:[634,310],wire:[529,349],light:'#64dcf2',spark:'#ffae57',
+      indicator:'<ellipse rx="7" ry="5" fill="#d1fcff"/><ellipse cx="-12" cy="16" rx="6" ry="4" fill="#9cecf4"/><ellipse cx="27" cy="5" rx="5" ry="6" fill="#90dfec"/>',
+      arc:'M0 0 l-10 -12 -1 5 -16 -22 1 7 -12 -13 m19 20 -3 -10 -7 -5',
+      flecks:'M-37 -32 l-16 -18 m21 1 -5 -13 m-14 38 -10 -5',direction:[-52,-45],
+    },
+  };
+  function appendDroidEffect(container,item,scope){
+    const fixture=droidFixtures[item.lights];
+    if(!fixture)return;
+    const {part,viewBox,lens,wire,light,spark,indicator,arc,flecks,direction}=fixture;
+    const prefix=`r2-${part}-${scope}`;
+    container.insertAdjacentHTML('beforeend',`<svg class="r2-salvage-effect" data-r2-part="${part}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"
+      style="--r2-eject-x:${direction[0]}px;--r2-eject-y:${direction[1]}px">
+      <defs>
+        <radialGradient id="${prefix}-light"><stop stop-color="${light}" stop-opacity=".95"/><stop offset=".32" stop-color="${light}" stop-opacity=".43"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>
+        <radialGradient id="${prefix}-heat"><stop stop-color="#fff4d6"/><stop offset=".2" stop-color="${spark}" stop-opacity=".9"/><stop offset="1" stop-color="${spark}" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g data-r2-light="" transform="translate(${lens.join(' ')})">
+        <ellipse rx="57" ry="49" fill="url(#${prefix}-light)"/>${indicator}
+      </g>
+      <g transform="translate(${wire.join(' ')})">
+        <circle r="15" fill="url(#${prefix}-heat)" opacity=".35"/>
+        <g data-r2-spark="" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <circle r="40" fill="url(#${prefix}-heat)"/>
+          <path d="${arc}" stroke="${spark}" stroke-width="2.1" vector-effect="non-scaling-stroke"/>
+          <path d="${arc}" stroke="#fff4d7" stroke-width=".8" vector-effect="non-scaling-stroke"/>
+          <path class="r2-spark-flecks" d="${flecks}" stroke="${spark}" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+        </g>
+      </g>
+    </svg>`);
+  }
   function gate(){dispatchEvent(new CustomEvent('native-flightgatechange',{detail:{at:performance.now()}}));}
   function close({restore=true}={}){
     if(reveal.hidden)return;
     transporter.stop();
+    image.parentElement.querySelector('.r2-salvage-effect')?.remove();
     reveal.hidden=true;reveal.removeAttribute('data-phase');gate();
     for(const {node,inert} of background)node.inert=inert;background=[];
     if(restore){if(previousFocus?.isConnected&&!previousFocus.closest('[hidden]'))previousFocus.focus({preventScroll:true});else document.getElementById('space').focus({preventScroll:true});}
@@ -58,6 +99,7 @@
     const item=window.nativeCollectables.get(id);if(!item)return;
     if(!reveal.hidden)close({restore:false});
     inspecting=inspect;previousFocus=document.activeElement;reveal.dataset.mode='record';
+    appendDroidEffect(image.parentElement,item,'archive');
     image.src=item.icon;reveal.querySelector('#collectable-title').textContent=item.name;
     reveal.querySelector('[data-record-kind]').textContent=item.kind;reveal.querySelector('[data-record-year]').textContent=item.dateLabel||`LAUNCHED ${item.year}`;
     reveal.querySelector('[data-record-history]').textContent=item.history;reveal.querySelector('.collectable-source').href=item.source;reveal.querySelector('.collectable-source').textContent=`Archive reference · ${item.sourceLabel||'NASA mission record'} ↗`;
@@ -105,7 +147,9 @@
         button.style.setProperty('--collectable-glow-delay',`${-item.index*.45}s`);
         const art=document.createElement('img');art.src=item.icon;art.alt='';art.draggable=false;
         const label=document.createElement('span');label.className='collectable-marker-label';label.textContent=item.name;
-        const hint=document.createElement('small');button.append(art,label,hint);
+        const hint=document.createElement('small');button.append(art);
+        appendDroidEffect(button,item,'flight');
+        button.append(label,hint);
         button.onpointerdown=event=>event.stopPropagation();
         button.onclick=event=>{event.stopPropagation();const result=bridge?.select?.(item.id);if(result?.ok&&event.detail===2)recover(item.id);};
         markers.append(button);buttons.set(item.id,button);

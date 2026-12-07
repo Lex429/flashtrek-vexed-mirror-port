@@ -56,7 +56,7 @@ try:
    page.wait_for_selector(f'[data-collectable-id="{item_id}"]:not([hidden])')
    page.wait_for_function('id=>{const img=document.querySelector(`[data-collectable-id="${id}"] img`);return img?.complete&&img.naturalWidth>0;}',arg=item_id)
   approach('earth-roadster')
-  total=page.evaluate('nativeCollectables.catalog.length');assert total==22
+  total=page.evaluate('nativeCollectables.catalog.length');assert total==24
   assert page.evaluate('nativeCollectables.available(__relicState).length')==total
   motion_id=page.locator('.collectable-marker:not([hidden])').first.get_attribute('data-collectable-id')
   def pickup_sample():
@@ -179,6 +179,16 @@ try:
   archive_records=[]
   for item_id in remaining:
    approach(item_id)
+   droid_part={'crossover-r2-upper':'upper','crossover-r2-lower':'lower'}.get(item_id)
+   if droid_part:
+    effect=page.locator(f'[data-collectable-id="{item_id}"] .r2-salvage-effect[data-r2-part="{droid_part}"]')
+    for selector in ('[data-r2-light]','[data-r2-spark]'):
+     lamps=effect.locator(selector)
+     assert lamps.count()>0 and lamps.evaluate_all('nodes=>nodes.some(n=>n.getAnimations().some(a=>new Set(a.effect.getKeyframes().map(k=>k.opacity)).size>1))')
+    page.emulate_media(reduced_motion='reduce')
+    assert effect.locator('[data-r2-light]').evaluate_all('nodes=>nodes.every(n=>!n.getAnimations().length&&Number(getComputedStyle(n).opacity)>0)')
+    assert effect.locator('[data-r2-spark]').evaluate_all('nodes=>nodes.every(n=>!n.getAnimations().length&&Number(getComputedStyle(n).opacity)===0)')
+    page.emulate_media(reduced_motion='no-preference')
    click_pickup(item_id)
    if item_id=='earth-vanguard-1':
     page.wait_for_function('()=>nativeCollectablesView.transport.progress>.1')
@@ -191,6 +201,9 @@ try:
    if item_id=='earth-voyager':
     assert page.locator('.collectable-transport-fx').is_hidden() and not page.evaluate('nativeCollectablesView.transport.active');page.emulate_media(reduced_motion='no-preference')
    record=page.evaluate('id=>nativeCollectables.get(id)',item_id)
+   archive_effect=page.locator('#collectable-reveal .r2-salvage-effect')
+   assert archive_effect.count()==(1 if droid_part else 0)
+   if droid_part:assert archive_effect.get_attribute('data-r2-part')==droid_part
    assert page.locator('#collectable-title').inner_text()==record['name']
    assert page.locator('[data-record-year]').inner_text()==record.get('dateLabel',f'LAUNCHED {record["year"]}')
    assert page.locator('[data-record-history]').inner_text()==record['history']
