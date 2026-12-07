@@ -29,9 +29,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     env:
       BROWSER_CHANNEL: ''
     steps:
@@ -47,7 +47,7 @@ jobs:
           python -m pip install -r requirements-test.txt
           python -m playwright install --with-deps chromium
       - name: Run existing browser regressions
-        run: python tools/run_browser_ci.py --shard ${{ matrix.shard }} --shards 8
+        run: python tools/run_browser_ci.py --shard ${{ matrix.shard }} --shards 16
       - uses: actions/upload-artifact@v4
         if: always()
         with:

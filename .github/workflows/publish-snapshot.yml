@@ -1,0 +1,51 @@
+name: Publish an explicitly requested snapshot as-is
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact current main commit to publish
+        required: true
+        type: string
+      publish_as_is:
+        description: Publish this snapshot despite existing gameplay regression failures
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && inputs.publish_as_is
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: vexedmirror-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://vexedmirror.com/html-games/broken-mirror-port/index.html
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require the explicitly selected current main commit
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          test "$SOURCE_COMMIT" = "$GITHUB_SHA"
+          current=$(git ls-remote origin refs/heads/main | cut -f1)
+          test "$current" = "$SOURCE_COMMIT"
+      - name: Check public dependencies and JavaScript syntax
+        run: python tools/validate_release.py
+      - name: Check publication integrity
+        run: python -m unittest discover -s tests -p test_publish_site.py -v
+      - name: Publish exact snapshot bytes and verify public SHA-256 hashes
+        env:
+          VEXED_FTP_HOST: ${{ secrets.VEXED_FTP_HOST }}
+          VEXED_FTP_USERNAME: ${{ secrets.VEXED_FTP_USERNAME }}
+          VEXED_FTP_PASSWORD: ${{ secrets.VEXED_FTP_PASSWORD }}
+        run: python tools/publish_site.py
