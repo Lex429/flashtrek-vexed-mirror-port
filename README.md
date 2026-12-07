@@ -5,10 +5,13 @@ Browser port of FlashTrek: Vexed Mirror, extracted from the local Games Hub.
 ## Public website
 
 The public game is **https://vexedmirror.com/html-games/broken-mirror-port/index.html**.
-GitHub `main` is its source of truth. Pushes to `main` run the Node and Python
-regressions and all existing browser suites in eight parallel groups. Only a
-fully passing revision can publish; pull requests and other branches cannot
-deploy. The `regression` check remains the local sync service's success gate.
+GitHub `main` is its source of truth. Pushes to `main` publish as soon as the
+public dependency, JavaScript syntax and publication integrity checks pass.
+The full Node, Python and browser regressions run in parallel, with sixteen
+browser groups; their results remain visible without delaying publication.
+New pushes supersede older unit and browser jobs to free runner capacity.
+Pull requests and other branches cannot deploy. The `regression` check remains
+the local sync service's success gate for pulling GitHub changes.
 
 GitHub Actions publishes `index.html` and `html-games/` directly from that commit,
 without rebuilding or rewriting the game. Hosting credentials are stored in the
@@ -23,12 +26,21 @@ It revalidates hosted files on an ordinary reload, so the hosting service's
 Unchanged files retain HTTP cache validation; the first registration refreshes
 the menu once to take control, while an active game stays open. Local development does not register this worker.
 
-The publisher compares SHA-256 content hashes, uploads dependencies before entry
-pages, verifies the public code and changed assets, then writes
+The publisher compares SHA-256 content hashes and uploads only changed files,
+using four parallel workers. It uploads dependencies before entry pages, verifies
+every changed file plus all HTML pages and the release cache worker, then writes
 **https://vexedmirror.com/deployment.json**. This receipt records the published
 source commit and each file's SHA-256 hash and byte count. If checks or an upload
 fail, the Actions run reports the failure; it does not claim a successful release.
-Only files listed in an earlier receipt can be removed by a later deployment.
+Only files recorded by this repository's prior receipt or interrupted upload
+can be removed. A private pending manifest records changes before uploading,
+so a retry repairs interrupted files even when the next release reverts them.
+The manifest is cleared only after the public receipt passes hash verification,
+including retries for temporarily stale public responses.
+Unchanged files retain their previously verified hashes instead of being
+downloaded again on every release. The first publication compares every existing
+file; `python tools/publish_site.py --verify-all` requests a complete public hash
+audit. Progress and elapsed times are reported for transfers and verification.
 
 Use **Actions → Ship systems and persistent lives → Run workflow → main** to
 retry a release after correcting its cause. A deployment can be prepared without
