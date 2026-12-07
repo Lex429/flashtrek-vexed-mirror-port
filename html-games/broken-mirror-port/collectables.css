@@ -92,3 +92,31 @@
 }
 @media(max-height:600px) and (min-width:621px) { .collectable-transporter { min-height: 300px; }.collectable-reveal-info { padding-block: 30px; } }
 @media(prefers-reduced-motion:reduce) { #collectable-markers *,#collectable-markers *::after,#collectable-reveal * { animation: none !important; transition: none !important; } }
+/* The same sprite-space light rig is used for the drifting item and its recovered archive image. */
+.r2-salvage-effect { pointer-events: none; overflow: visible; }
+.collectable-marker .r2-salvage-effect { position: absolute; left: 50%; top: 50%; width: var(--collectable-size,6px); height: var(--collectable-size,6px); transform: translate(-50%,-50%) rotate(var(--collectable-roll,0rad)); }
+.collectable-pattern .r2-salvage-effect { position: absolute; inset: 0; width: 100%; height: 100%; }
+#collectable-reveal[data-phase=transport] .r2-salvage-effect { display: none; }
+#collectable-reveal[data-phase=complete] .collectable-pattern:has(.r2-salvage-effect) { animation: collectable-hover 9.6s ease-in-out infinite; }
+#collectable-reveal[data-phase=complete] .collectable-pattern:has(.r2-salvage-effect) img { animation: none; }
+#collectable-reveal[data-phase=complete][data-paused=true] .collectable-pattern:has(.r2-salvage-effect) { animation-play-state: paused; }
+.r2-salvage-effect [data-r2-light] { opacity: .78; animation: r2-status-light 5.4s ease-in-out infinite; }
+.r2-salvage-effect [data-r2-spark] { opacity: 0; animation: r2-discharge var(--r2-cycle,4.6s) linear infinite; }
+.r2-spark-flecks { animation: r2-eject var(--r2-cycle,4.6s) ease-out infinite; }
+.r2-salvage-effect[data-r2-part=lower] { --r2-cycle: 5.8s; }
+.r2-salvage-effect[data-r2-part=lower] [data-r2-light] { animation-duration: 6.8s; animation-delay: -1.4s; }
+@keyframes r2-status-light {
+  0%, 36%, 71%, 100% { opacity: .94; }
+  44%, 52% { opacity: .42; }
+  61% { opacity: .78; }
+}
+@keyframes r2-discharge {
+  0%, 12%, 32%, 100% { opacity: 0; }
+  14% { opacity: .96; }
+  20% { opacity: .14; }
+  24% { opacity: .75; }
+}
+@keyframes r2-eject {
+  0%, 12% { transform: translate(0,0); }
+  32%, 100% { transform: translate(var(--r2-eject-x),var(--r2-eject-y)); }
+}

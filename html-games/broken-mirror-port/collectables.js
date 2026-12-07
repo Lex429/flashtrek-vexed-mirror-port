@@ -90,7 +90,15 @@
     {id:'crossover-planet-express',mass:7,aspect:1280/750,name:'Planet Express Ship',file:'planet-express-ship.png',year:'1999',dateLabel:'SERIES DEBUT · 1999',kind:'Interplanetary delivery ship',spaceSize:20,minPixels:46,sourceLabel:'Hulu · Futurama',
       description:'A red pinstripe runs from the blue cockpit to the tail of this green delivery ship. Two slim engine pods flank the hull.',
       history:'In Futurama, Leela captains the Planet Express ship on delivery runs from New New York. Fry and Bender are usually aboard, and a routine delivery rarely stays routine for long.',
-      source:'https://www.hulu.com/guides/futurama'}
+      source:'https://www.hulu.com/guides/futurama'},
+    {id:'crossover-r2-upper',mass:0.35,aspect:799/813,name:'R2-D2 – Upper Half',file:'r2-d2-upper-half.png',year:'1977',dateLabel:'FILM DEBUT · 1977',kind:'Astromech upper assembly',spaceSize:1,minPixels:42,lights:'r2-upper',sourceLabel:'Star Wars Databank · R2-D2',
+      description:'A round black eye sits in the blue-and-silver dome. A red light still glows beside it, and loose wires hang from the torn white shell.',
+      history:'In Star Wars: A New Hope, Princess Leia hides the Death Star plans in R2-D2 and records a message for Obi-Wan Kenobi. Artoo leaves Luke’s homestead on Tatooine to deliver it.',
+      source:'https://www.starwars.com/databank/r2-d2'},
+    {id:'crossover-r2-lower',mass:0.55,aspect:1085/933,name:'R2-D2 – Lower Half',file:'r2-d2-lower-half.png',year:'1977',dateLabel:'FILM DEBUT · 1977',kind:'Astromech drive chassis',spaceSize:1.2,minPixels:44,lights:'r2-lower',sourceLabel:'Star Wars Databank · R2-D2',
+      description:'Three feet hang beneath a blue-and-white chassis. The break at the waist exposes its drive shaft, cooling fins and copper wiring.',
+      history:'R2-D2 is a starship mechanic as well as a pilot’s assistant. He rode in Luke Skywalker’s X-wing during the attack on the first Death Star and helped keep the fighter flying.',
+      source:'https://www.starwars.com/databank/r2-d2'}
   // Presentation uses the game's ship scale with readable screen-space floors
   // so artifacts stay findable rather than shrinking into star-sized specks.
   ].map((item,index)=>Object.freeze({...item,icon:art+item.file,index,site:window.nativeCollectableSites.get(item.id),spaceSize:Math.max(item.spaceSize,item.minPixels/2.25),
