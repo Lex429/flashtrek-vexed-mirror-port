@@ -11,9 +11,9 @@ function fixture(extra={}){
  const approach=(id,frame=api.get(id).site.system)=>{state.system=frame;state.localBody=3;const item=api.available(state).find(i=>i.id===id),offset=frame===1?window.vexedSolFlight.shipPosition({...state,x:0,y:0}):{x:0,y:0};state.x=item.x-offset.x;state.y=item.y-offset.y;return item;};
  return {api,state,approach,window,motion:window.nativeCollectableMotion,storage:window.nativeSaveStorage};
 }
-test('all 21 artifacts have fixed galactic sites in ordinary and Dev play, with all real spacecraft far from Sol',()=>{
+test('all 22 artifacts have fixed galactic sites in ordinary and Dev play, with all real spacecraft far from Sol',()=>{
  const {api,state:s}=fixture(),before=JSON.stringify(s),items=api.available(s);
- assert.equal(items.length,21);assert.equal(new Set(items.map(item=>item.id)).size,items.length);
+ assert.equal(items.length,22);assert.equal(new Set(items.map(item=>item.id)).size,items.length);
  for(const item of items){assert.ok(fs.existsSync(path.join(root,item.icon)));assert.notEqual(item.site.system,1);assert.ok(item.site.recovery.length>100);if(item.site.realWorld)assert.ok(Math.hypot(item.gx,item.gy)>=100000,item.id);}
  assert.equal(JSON.stringify(s),before);
  for(const devMode of [false,true])for(const faction of [0,1,2,3,4,5,6,7])for(const system of [1,2,31]){
@@ -91,14 +91,15 @@ test('a completed original seven-item save keeps its slots and leaves later arti
  assert.equal(JSON.stringify(restored.collectables),before);assert.equal(api.available(restored).length,api.catalog.length-oldIds.length);assert.ok(api.available(restored).every(item=>!oldIds.includes(item.id)));
 });
 
-test('previously complete 16-slot saves keep their records and can recover all five crossover artifacts',()=>{
+test('complete 16-slot and 21-slot saves preserve recoveries and gain the missing crossover artifacts',()=>{
  const original=['earth-roadster','earth-vanguard-1','earth-voyager','earth-lageos-1','earth-pioneer-10','earth-pioneer-11','earth-snoopy','earth-phoenix',
   'earth-les-1','earth-botany-bay','earth-ares-iv','earth-nx-alpha','earth-friendship-1','earth-conestoga','earth-kataan-probe','earth-nomad'];
- const additions=['crossover-delorean','crossover-ecto-1','crossover-iron-giant-head','crossover-visitor-saucer','crossover-dead-kenny'];
- for(const devMode of [false,true]){
+ const catalogIds=[...original,'crossover-delorean','crossover-ecto-1','crossover-iron-giant-head','crossover-visitor-saucer','crossover-dead-kenny','crossover-planet-express'];
+ for(const count of [16,21])for(const devMode of [false,true]){
   const {api,state:s,storage,motion,approach}=fixture({devMode}),mode=devMode?'dev':'normal';
-  assert.deepEqual(Array.from(api.catalog,item=>item.id),[...original,...additions]);
-  const manifest=original.map(id=>({id,name:api.get(id).name,collectedAt:{day:17,system:api.get(id).site.system}}));
+  assert.deepEqual(Array.from(api.catalog,item=>item.id),catalogIds);
+  const additions=catalogIds.slice(count);
+  const manifest=catalogIds.slice(0,count).map(id=>({id,name:api.get(id).name,collectedAt:{day:17,system:api.get(id).site.system}}));
   s.collectables=manifest.slice();s.collectableMotion={version:3,layout:2,items:{}};
   assert.ok(storage.write(s).ok);Object.assign(s,storage.read(mode));motion.initialize(s);
   assert.deepEqual(Object.keys(s.collectableMotion.items),additions);
@@ -107,8 +108,8 @@ test('previously complete 16-slot saves keep their records and can recover all f
    assert.ok(api.clues(s,id).available);approach(id);assert.ok(api.collect(s,id).ok,id);
   }
   const restored=storage.read(mode);
-  assert.equal(JSON.stringify(restored.collectables.slice(0,16)),JSON.stringify(manifest));
-  assert.equal(restored.collectables.length,21);assert.equal(api.available(restored).length,0);
+  assert.equal(JSON.stringify(restored.collectables.slice(0,count)),JSON.stringify(manifest));
+  assert.deepEqual(Array.from(restored.collectables,item=>item.id),catalogIds);assert.equal(api.available(restored).length,0);
  }
 });
 

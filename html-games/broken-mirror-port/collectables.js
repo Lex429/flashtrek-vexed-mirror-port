@@ -86,7 +86,11 @@
     {id:'crossover-dead-kenny',mass:0.5,aspect:0.750000,name:'Dead Kenny',file:'dead-kenny.png',year:'1997',dateLabel:'SERIES DEBUT · 1997',kind:'South Park castaway',spaceSize:1,minPixels:28,sourceLabel:'South Park Studios · Kenny',
       description:'An orange parka, brown mittens and a decidedly lifeless face. Somehow it is Kenny McCormick again.',
       history:'Kenny’s repeated deaths became a running joke on South Park. In the early seasons he could meet a spectacular end, then turn up beside his friends again in another episode.',
-      source:'https://southpark.cc.com/news/9etmll/fan-question-is-there-an-official-death-count-for-kenny'}
+      source:'https://southpark.cc.com/news/9etmll/fan-question-is-there-an-official-death-count-for-kenny'},
+    {id:'crossover-planet-express',mass:7,aspect:1280/750,name:'Planet Express Ship',file:'planet-express-ship.png',year:'1999',dateLabel:'SERIES DEBUT · 1999',kind:'Interplanetary delivery ship',spaceSize:20,minPixels:46,sourceLabel:'Hulu · Futurama',
+      description:'A red pinstripe runs from the blue cockpit to the tail of this green delivery ship. Two slim engine pods flank the hull.',
+      history:'In Futurama, Leela captains the Planet Express ship on delivery runs from New New York. Fry and Bender are usually aboard, and a routine delivery rarely stays routine for long.',
+      source:'https://www.hulu.com/guides/futurama'}
   // Presentation uses the game's ship scale with readable screen-space floors
   // so artifacts stay findable rather than shrinking into star-sized specks.
   ].map((item,index)=>Object.freeze({...item,icon:art+item.file,index,site:window.nativeCollectableSites.get(item.id),spaceSize:Math.max(item.spaceSize,item.minPixels/2.25),

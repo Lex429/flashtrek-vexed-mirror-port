@@ -56,7 +56,7 @@ try:
    page.wait_for_selector(f'[data-collectable-id="{item_id}"]:not([hidden])')
    page.wait_for_function('id=>{const img=document.querySelector(`[data-collectable-id="${id}"] img`);return img?.complete&&img.naturalWidth>0;}',arg=item_id)
   approach('earth-roadster')
-  total=page.evaluate('nativeCollectables.catalog.length');assert total==21
+  total=page.evaluate('nativeCollectables.catalog.length');assert total==22
   assert page.evaluate('nativeCollectables.available(__relicState).length')==total
   motion_id=page.locator('.collectable-marker:not([hidden])').first.get_attribute('data-collectable-id')
   def pickup_sample():

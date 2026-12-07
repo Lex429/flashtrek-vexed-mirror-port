@@ -45,7 +45,9 @@
     {id:'crossover-visitor-saucer',clue:'A survey camera near Rime in Denmark photographed a dark disc with colored lights around its rim. Every frame shows the same little green dome.',system:17,body:101,dx:420,dy:340,location:'Denmark · Rime survey orbit',
       recovery:'A survey crew pointed a camera at the ice on Rime and kept getting pictures of this saucer instead. They filed the final plate thirty years ago. The same green dome and crooked row of colored lamps finally turned up beyond the camera’s field of view.'},
     {id:'crossover-dead-kenny',clue:'A lost-property beacon near Erasariel Farpoint in Erasariel lists an orange parka. The recovery photo shows the mittens are still occupied.',system:49,body:100,dx:-390,dy:-330,location:'Erasariel · Farpoint lost-property beacon',
-      recovery:'The Farpoint station logged an orange parka as lost property twenty years ago. Nobody had checked inside the hood. A name sewn into the collar finally identifies the little figure drifting beside the beacon: Kenny McCormick. His mittens are still on.'}
+      recovery:'The Farpoint station logged an orange parka as lost property twenty years ago. Nobody had checked inside the hood. A name sewn into the collar finally identifies the little figure drifting beside the beacon: Kenny McCormick. His mittens are still on.'},
+    {id:'crossover-planet-express',clue:'A parcel locker near Namaris in Epsilon keeps asking for a signature. Its docking camera shows a green hull with a red stripe.',system:8,body:302,dx:490,dy:-320,location:'Epsilon · Namaris parcel locker',
+      recovery:'The parcel locker at Namaris has spent thirty years asking the same question: can someone sign for a delivery addressed to the locker itself? The green courier ship is still drifting beside it. The box on the loading ramp contains a replacement for the broken signature pad.'}
   ].map(site=>Object.freeze(site)));
   const byId=new Map(sites.map(site=>[site.id,site]));
   function position(id){
