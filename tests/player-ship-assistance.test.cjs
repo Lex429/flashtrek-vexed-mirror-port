@@ -31,12 +31,14 @@ test('help launches owned DOTs, pauses, reloads, repairs the other hull and spen
  let f=await setup(),{s,api,ref,casualty:e}=f;const budget=api.playerAssistanceQuote(s,ref).cost,material=s.deuranium,credits=s.latinum;
  const ids=Object.keys(s.shipEquipment.instances);let saves=0;
  const result=api.assistPlayer(s,ref,{save:()=>{saves++;return save();}});assert.equal(result.ok,true);assert.equal(saves,1);
- assert.equal(e.hull,10);assert.equal(s.deuranium,material);assert.equal(api.assistPlayer(s,ref,{save}).ok,false);
+ assert.equal(e.captainJournal?.entries.some(event=>event.kind==='help')||false,false);
+ assert.equal(e.captainTrust,undefined);assert.equal(e.hull,10);assert.equal(s.deuranium,material);assert.equal(api.assistPlayer(s,ref,{save}).ok,false);
  assert.equal(s.shipRepairs.missions.find(m=>m.id===result.missionId).playerAssistance,true);
  f.w.nativeShipCommsView={active:true};f.step(20);assert.equal(e.hull,10);f.w.nativeShipCommsView.active=false;
  until(f,()=>e.hull>11);f=await setup(copy(s));({s,api,ref,casualty:e}=f);
  until(f,()=>s.shipRepairs.missions.find(m=>m.id===result.missionId)?.status==='completed');
- near(e.hull,f.w.nativeShipDefinitions.forEntity(s,e).hull);near(s.deuranium,material-budget);near(s.shipRepairs.ledger.consumed,budget);
+ const remembered=e.captainJournal.entries.filter(event=>event.kind==='help');assert.equal(remembered.length,1);assert.ok(remembered[0].player);
+ assert.equal(e.captainTrust.score,7);near(e.hull,f.w.nativeShipDefinitions.forEntity(s,e).hull);near(s.deuranium,material-budget);near(s.shipRepairs.ledger.consumed,budget);
  assert.equal(s.hull,50);assert.equal(s.latinum,credits);assert.equal(e.cargo.tons,3);assert.notEqual(e.phase,'disabled');
  assert.deepEqual(Object.keys(s.shipEquipment.instances),ids);assert.equal(api.playerDronesDeployed(s),false);
 });
@@ -65,6 +67,6 @@ test('help also uses the existing moving-hull repair path and can assist a disab
   if(category==='tug'){s.system=1;Object.assign(e,{system:1,x:9100,y:9000,hull:10,phase:'disabled',shields:0,repairDeuranium:0,lifeLeg:null});}
   s.vx=1;const target=api.ref(category,e),result=api.assistPlayer(s,target,{save});assert.equal(result.ok,true,JSON.stringify({category,result}));
   assert.equal(s.shipRepairs.missions.find(m=>m.id===result.missionId).attachmentVersion,1);
-  until(f,()=>e.hull>10);assert.ok(s.deuranium<30);assert.ok(w.nativeShipRepairs.drones(s,s.system).length);
+  until(f,()=>e.hull>10);assert.equal(e.captainTrust.score,7);assert.ok(s.deuranium<30);assert.ok(w.nativeShipRepairs.drones(s,s.system).length);
  }
 });

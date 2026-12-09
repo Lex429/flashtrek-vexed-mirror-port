@@ -1041,6 +1041,7 @@
       cargo:{fromSystem:job.origin.system,fromPort:job.origin.port,toSystem:job.destination.system,toPort:job.destination.port,transactionId:`load:${job.id}`}});
     if(!settled.ok){interrupt(state,ship,settled.error,at);return;}
     release(state,ship,true);job.loadedAt=at;job.phase='loaded';
+    window.nativeCaptainExperiences?.freight(ship,'loaded',at,ship.cargo.tons,window.nativeSolEconomy.goods[ship.cargo.good],ship.system===1?window.nativeSolEconomy.names[ship.port]:undefined);
     event(state,ship,'loaded',`Loaded ${ship.cargo.tons} t ${window.nativeSolEconomy.goods[ship.cargo.good]}`,at,{stock:source.stock[ship.cargo.good],transactionId:ship.cargo.transactionId});depart(state,ship,at);
   }
   function unload(state,ship,at){
@@ -1072,6 +1073,7 @@
     if(!settled.ok){release(state,ship);recoverPayment(state,ship,at);return;}
     release(state,ship);
     job.deliveredAt=at;job.deliveredTons=cargo.tons;job.payment=payment;job.transactionId=`unload:${job.id}`;ship.deliveries=finite(ship.deliveries)+1;
+    window.nativeCaptainExperiences?.freight(ship,'delivered',at,cargo.tons,window.nativeSolEconomy.goods[cargo.good],ship.system===1?window.nativeSolEconomy.names[ship.port]:undefined);
     event(state,ship,'delivered',`Delivered ${cargo.tons} t ${window.nativeSolEconomy.goods[cargo.good]} and received ${payment} credits`,at,{transactionId:job.transactionId,stock:destination.stock[cargo.good]});
     const cargoCost=window.nativeFleetMissions?.cargoCost(ship,cargo)||0;
     ship.cargo=null;
@@ -1299,6 +1301,7 @@
       const goal=repairs.rendezvous(state,c,ship);
       if(Math.hypot(ship.x-goal.x,ship.y-goal.y)>50){localLeg(state,ship,goal,at,'rescue-approach');return;}
       ship.phase='medical-service';job.phase='rescue-service';window.nativeShipMotion.stop(ship);
+      window.nativeCaptainExperiences?.record(ship,'medical',ship.system,at,'We answered a distress call and reached the casualty.');
       event(state,ship,'medical','At casualty; launching medical repair drones',at);
     }
     if(job.phase==='rescue-service'){
@@ -1406,6 +1409,7 @@
     for(const i of indices)state.asteroidOreDrops[rock.slotId]&=~(1<<i);
     ship.oreHold=finite(ship.oreHold)+indices.length;ship.mined=finite(ship.mined)+indices.length;ship.task.minedAt=at;ship.task.minedTons=indices.length;
     delete initialize(state).reservations[`rock:${rock.slotId}`];delete ship.miningReservation;ship.miningRockSlot=null;
+    if(indices.length)window.nativeCaptainExperiences?.record(ship,'mined',ship.system,at,`We cut an asteroid and brought aboard ${indices.length} t of ${rock.oreLabel||'ore'}.`);
     event(state,ship,'mined',`Consumed asteroid claim and collected ${indices.length} t ore once`,at);
     const destination=ship.task.destination;
     const good=oreGood(rock.oreType);
@@ -1494,6 +1498,7 @@
       a.socialNextAt=b.socialNextAt=at+45;a.talkingUntil=b.talkingUntil=at+7;value.conversations++;spoken++;
       const mining=[a,b].some(s=>['mining','mining-flight','collecting'].includes(s.phase)||s.task?.phase==='mining-survey'),text=mining?'Mining operations here. Please keep the approach clear.':a.cargo||b.cargo?'Exchanging port prices and traffic reports.':'Clear passage. Safe travels, captain.';
       window.nativeCivilianTraffic.hail(state,a,text);window.nativeCivilianTraffic.hail(state,b,mining?'Understood. Watching your mining beam.':'Acknowledged. Safe travels.');
+      for(const [crew,partner] of [[a,b],[b,a]])window.nativeCaptainExperiences?.record(crew,'hail',crew.system,at,`We spoke to ${partner.name} on the local channel.`,{who:partner.name});
       event(state,a,'conversation',text,at,{partner:b.id});event(state,b,'conversation','Exchanged a local traffic hail with '+a.name,at,{partner:a.id});
       value.seed=(Math.imul(value.seed,1664525)+1013904223)>>>0;
       const confrontational=s=>!medical(s)&&!window.nativeFactionDefence?.isFaction(s)&&!policy(s).combat.survivalFirst&&window.nativeCivilianCombatAI.traits(s).aggression>.5&&stats(s).capabilities.armed;
@@ -1690,7 +1695,7 @@
     }
     if(job.phase==='mining'){mine(state,ship,at);return;}
     if(job.phase==='collecting'){const rock=rockById(job.requirements.rockId,ship.system);if(rock)claimMined(state,ship,rock,at);else interrupt(state,ship,'resource unavailable',at);return;}
-    if(job.phase==='repairing'){ship.hull=job.requirements.hull;ship.shields=job.requirements.shields;event(state,ship,'repaired','Paid repair completed',at);finish(state,ship,at);return;}
+    if(job.phase==='repairing'){ship.hull=job.requirements.hull;ship.shields=job.requirements.shields;event(state,ship,'repaired','Paid repair completed',at);window.nativeCaptainExperiences?.record(ship,'repaired',ship.system,at,'We paid the yard to repair our ship.');finish(state,ship,at);return;}
     if(job.phase==='idle'){if(ship.activityOfferUntil>=at){job.status='completed';job.phase='completed';job.completedAt=at;choose(state,ship,at);}else finish(state,ship,at);return;}
     choose(state,ship,at);
   }
@@ -1905,17 +1910,22 @@
   // port market. Quoting protects active cargo and unspent job commitments.
   function tradeWithPlayer(state,ref,options,save){
     const offer=window.nativeShipComms.quote(state,ref,options);if(!offer.ok)return offer;
-    const holder=offer.holder,oldMoney={player:state.latinum,npc:holder.credits};
+    const holder=offer.holder,oldJournal=holder.captainJournal,oldTrust=holder.captainTrust,oldMoney={player:state.latinum,npc:holder.credits};
     const result=window.nativeFleetTransfers.stage(state,offer.from,offer.to,offer.row.key,offer.quantity);
     if(!result.ok)return result;
     const refresh=()=>{window.nativeShipSystems?.refreshShip(state,state,'player');window.nativeShipSystems?.refreshShip(state,holder,ref.category);};
     try{
       const payment=offer.direction==='buy'?offer.total:-offer.total;
       state.latinum=finite(oldMoney.player)-payment;holder.credits=finite(oldMoney.npc)+payment;
+      const verb=offer.direction==='buy'?'sold you':'bought from you';
+      const lot=`${offer.quantity}${offer.row.unit||''} ${offer.row.name}`,bars=Number(offer.total.toFixed(3));
+      window.nativeCaptainExperiences?.recordPlayer(state,holder,'trade',holder.system,now(state),`We ${verb} ${lot} for ${bars} bars.`,{verb:offer.direction==='buy'?'sold':'bought',lot,bars});
       refresh();const written=(save||(()=>window.nativeSaveStorage.write(state)))();
       if(!written?.ok)throw Error(written?.error||'Unable to save this trade.');
       return {ok:true,destinationKey:result.destinationKey,quantity:offer.quantity,total:offer.total,message:`${offer.direction==='buy'?'Bought':'Sold'} ${offer.quantity.toLocaleString()}${offer.row.unit||''} ${offer.row.name} for ${Number(offer.total.toFixed(3)).toLocaleString()} latinum.`};
     }catch(error){
+      if(oldTrust===undefined)delete holder.captainTrust;else holder.captainTrust=oldTrust;
+      if(oldJournal===undefined)delete holder.captainJournal;else holder.captainJournal=oldJournal;
       result.undo();if(oldMoney.player===undefined)delete state.latinum;else state.latinum=oldMoney.player;if(oldMoney.npc===undefined)delete holder.credits;else holder.credits=oldMoney.npc;refresh();
       return {ok:false,error:error.message};
     }

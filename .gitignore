@@ -3,6 +3,7 @@ Thumbs.db
 *.swf
 *.log
 test-results/
+html-games/broken-mirror-port/captain-language/v1/
 __pycache__/
 .env*
 .venv/

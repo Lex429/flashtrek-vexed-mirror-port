@@ -38,10 +38,11 @@
     const seller=vendor(s,ref);if(!seller.ok)return {ok:false,error:seller.error,charts:[]};
     if(s.mineralCharts&&s.mineralCharts.version!==1)return {ok:false,error:'This star-map archive version cannot be changed.',charts:[]};
     if(!window.nativeSolAsteroids?.placements?.length)return {ok:false,error:'Star map records are loading. Try again shortly.',charts:[]};
+    const terms=seller.holder && window.nativeCaptainTrust.terms(s,seller.holder);
     const owned=receipts(s),charts=definitions(seller).map(definition=>{
       const receipt=owned.find(row=>row.id===definition.id),rows=receipt?[]:contacts(s,definition),count=rows.length;
       const ids=receipt?receipt.contacts.filter(id=>!gone(s).has(id)):rows.map(row=>row.id);
-      const price=count*Math.round(rates[types.indexOf(definition.type)]*(seller.holder?1.2:1));
+      const rate=rates[types.indexOf(definition.type)],price=count*(terms?window.nativeCaptainTrust.price(rate,'buy',terms):rate);
       const error=receipt?'Already charted.':!count?'No new deposits in this chart.':(Number(s.latinum)||0)<price?'Not enough latinum.':'';
       return {...definition,name:window.nativeRegionalMinerals.ores[definition.type].name+' chart',systemName:window.nativeSystemCatalog.name(definition.system),count,price,bought:!!receipt,ids,contacts:rows,canBuy:!error,error};
     });
@@ -57,13 +58,20 @@
     const initialCredits=ledger?.initialMarketCredits,initialGoods=ledger?.initialMarketGoods?.slice();
     const sol=s.solEconomy,stockReserved=sol?.stockReserved?{...sol.stockReserved}:null,incomingReserved=sol?.incomingReserved?{...sol.incomingReserved}:null;
     const receiver=data.seller.holder||window.nativeNpcLives.market(s,data.seller.system,data.seller.body),credits=receiver.credits;
+    const oldJournal=receiver.captainJournal,oldTrust=receiver.captainTrust;
     try{
       const granted=window.nativeAsteroidSurvey.revealChart(s,chart.contacts);if(!granted.ok)throw Error(granted.error);
       s.latinum=Number(s.latinum)-chart.price;receiver.credits=(Number(receiver.credits)||0)+chart.price;
       s.mineralCharts={version:1,purchases:[...receipts(s),{id:chart.id,type:chart.type,system:chart.system,contacts:[...chart.ids],paid:chart.price,seller:data.seller.key,day:Number(s.day)||1}]};
+      if(data.seller.holder)window.nativeCaptainExperiences.recordPlayer(s,receiver,'trade',receiver.system,window.nativeSimulation.seconds(s),
+        `We sold you a ${chart.name} for ${chart.price} bars.`,{verb:'sold',lot:chart.name,bars:chart.price});
       const result=(save||(()=>window.nativeSaveStorage.write(s)))();if(result?.ok!==true)throw Error(result?.error||'Unable to save this star map purchase.');
       return {ok:true,id:chart.id,contacts:[...chart.ids],price:chart.price,message:`${chart.count} ${window.nativeRegionalMinerals.ores[chart.type].name} ${chart.count===1?'deposit':'deposits'} marked on your map.`};
     }catch(error){
+      if(data.seller.holder){
+        if(oldJournal===undefined)delete receiver.captainJournal;else receiver.captainJournal=oldJournal;
+        if(oldTrust===undefined)delete receiver.captainTrust;else receiver.captainTrust=oldTrust;
+      }
       s.latinum=before.money;receiver.credits=credits;
       for(const [key,value] of [['mineralCharts',before.charts],['asteroidSurvey',before.survey]])if(value===undefined)delete s[key];else s[key]=value;
       if(life&&marketKeys)for(const key of Object.keys(life.markets))if(!marketKeys.has(key))delete life.markets[key];

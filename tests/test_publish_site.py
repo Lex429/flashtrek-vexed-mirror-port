@@ -160,6 +160,33 @@ class PublishTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, r'html-games/a\.js.*HTTP 403'):
                 publish_site.remote_digest('https://example.invalid', 'html-games/a.js', 'a' * 40)
 
+    def test_captain_assets_enter_the_receipt_only_with_the_pinned_hash(self):
+        with tempfile.TemporaryDirectory() as work:
+            base = Path(work)
+            repo, stage = base / 'repo', base / 'stage'
+            game = repo / Path(publish_site.ENTRY).parent
+            lock = game / 'captain-language/assets.json'
+            lock.parent.mkdir(parents=True)
+            (repo / 'index.html').write_text('start')
+            (game / 'index.html').write_text('hail')
+            upstream = base / 'sample.bin'
+            upstream.write_bytes(b'crew')
+            digest = hashlib.sha256(b'crew').hexdigest()
+            item = dict(file='model/sample.bin', bytes=4, sha256=digest, url=upstream.as_uri())
+            lock.write_text(json.dumps([item]))
+            subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+            subprocess.run(['git', '-C', str(repo), 'add', '.'], check=True)
+            subprocess.run(['git', '-C', str(repo), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                            'commit', '-qm', 'Pinned language asset'], check=True)
+            receipt = publish_site.prepare(repo, stage)
+            name = (Path(publish_site.ENTRY).parent / 'captain-language/v1/model/sample.bin').as_posix()
+            self.assertEqual(receipt['files'][name], {'bytes': 4, 'sha256': digest})
+            upstream.write_bytes(b'fake')
+            with self.assertRaises(subprocess.CalledProcessError):
+                publish_site.prepare(repo, base / 'bad')
+            self.assertFalse((base / 'bad' / name).exists())
+            self.assertFalse((base / 'bad' / publish_site.RECEIPT).exists())
+
     def test_preparation_uses_committed_bytes_and_excludes_private_or_uncommitted_files(self):
         with tempfile.TemporaryDirectory() as work:
             repo, stage = Path(work) / 'repo', Path(work) / 'stage'

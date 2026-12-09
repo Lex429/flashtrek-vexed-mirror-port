@@ -58,7 +58,7 @@ test('a failed first chart sale also rolls back creation of a new port treasury'
 test('ship charts belong to an existing captain and conserve both balances, stock, jobs and cargo',async()=>{
  const {w,s,api,h,seller}=await shipSeller(),charts=api.offers(s,seller).charts;assert.equal(charts.length,2);
  const chart=charts.find(c=>c.canBuy),before=copy(h),money=s.latinum;assert.ok(api.buy(s,seller,chart.id,{save}).ok);
- assert.equal(s.latinum,money-chart.price);assert.equal(h.credits,before.credits+chart.price);const {credits,...after}=copy(h),{credits:old,...prior}=before;assert.deepEqual(after,prior);
+ assert.equal(s.latinum,money-chart.price);assert.equal(h.credits,before.credits+chart.price);const {credits,captainJournal,captainTrust,...after}=copy(h);assert.equal(captainJournal.entries[0].bars,chart.price);assert.equal(captainTrust.score,1);const {credits:old,...prior}=before;assert.deepEqual(after,prior);
  const other=api.offers(s,seller).charts.find(c=>c.canBuy);const failed=JSON.stringify(s);assert.equal(api.buy(s,seller,other.id,{save:()=>({ok:false})}).ok,false);assert.equal(JSON.stringify(s),failed);
  h.commsHostility={until:w.nativeSimulation.seconds(s)+100};assert.equal(api.offers(s,seller).ok,false);
 });
@@ -85,4 +85,14 @@ test('the bounded survey archive retains purchased contacts and the selected tar
  assert.ok(api.buy(s,planet,chart.id,{save}).ok);assert.equal(s.asteroidSurvey.contacts.length,4096);assert.equal(s.asteroidSurvey.target,target);
  assert.ok(w.nativeAsteroidSurvey.scan(s).ok);assert.ok(s.asteroidSurvey.contacts.length<=4096);assert.ok(s.asteroidSurvey.contacts.some(row=>row.id===target));
  for(const id of chart.ids)assert.ok(s.asteroidSurvey.contacts.some(row=>row.id===id&&row.chart===chart.id));
+});
+test('a captain applies personal terms to charts and rechecks a stale price before taking payment',async()=>{
+ const {w,s,h,api,seller}=await shipSeller(),old=api.offers(s,seller).charts.find(c=>c.canBuy);
+ w.nativeCaptainExperiences.record(h,'help',h.system,0,'The drones repaired our hull.',{player:true});
+ const offer=api.offers(s,seller).charts.find(c=>c.id===old.id),wallet=s.latinum;
+ assert.ok(offer.price<old.price);
+ assert.equal(api.buy(s,seller,old.id,{price:old.price,save}).ok,false);
+ assert.equal(s.latinum,wallet);assert.equal(h.captainTrust.score,7);
+ assert.equal(api.buy(s,seller,offer.id,{price:offer.price,save}).ok,true);
+ assert.equal(s.latinum,wallet-offer.price);assert.equal(h.captainTrust.score,8);
 });

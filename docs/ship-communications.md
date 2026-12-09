@@ -108,6 +108,62 @@ unavailable to voluntary trade. Stock, both balances and receiving cargo capacit
 are rechecked at settlement. A failed verified write undoes inventory, payment
 and arrangement changes. Mode-separated save ownership remains unchanged.
 
+Ordinary ship hails use the first Flash game's one-based `trdtxt` IDs.
+`ship-hail-dialogue.js` includes 77 greetings, including 19 beyond the original
+73-entry draw. The crew ID, category and life generation select a stable reply
+even for older saves. A cargo scan can take precedence on opening; Greet still
+returns the crew's greeting. Cargo scans and trade previews use real stock,
+free space and uncommitted credits. The scan does not authorize a sale.
+
+Withhold IDs 2, 4, 7, 11, 13, 14, 22, 23, 33–35, 46, 47, 61, 68, 77 and 91
+until their quests, access rules, venues or transactions are playable. The
+Blender fleet sighting (12) requires a populated Dominion system. The attack
+warning (40) also requires hostile local standing. Iconia's artifact lead (39)
+already points to a collectible.
+
+**Talk to captain** opens a typed channel. The bundled JavaScript rules run on
+Send and use ship-specific cargo, mission, destination, faction, hostility and
+unlocked collectible clues. The cargo and clue topics survive a verified save,
+are keyed to the ship's life generation, and are checked against current stock
+and recovery state on follow-ups. The shared 40-entry log keeps recent turns.
+Asking for a price is informational. Use Request trade to complete a sale or
+the surrender controls to accept an offer. Direct threats and apologies use the
+same consequences as the buttons. An unsuccessful save keeps the typed draft.
+
+A crew's category, ID and life generation also select a permanent speaking
+style. The classic, trader, deckhand and storyteller deliveries share the same
+cargo, location and event facts. Each of the 77 greetings has a second beat.
+The artifact dialogue draws from the 24 real collectible sites. The speaker
+keeps the same style in a trade preview, a typed follow-up and a later hail,
+including when recalling a journal entry from an older save.
+
+A captain gives the home port from their saved base on the first home question.
+That answer survives a transfer to another operating base. Their feelings about
+home follow the same crew across visits. Work and destination answers use the
+current assignment. Completed player dealings record the flag flown at the
+time. A crew keeps one encounter per flag beyond the short journal. An older
+log with no flag still supports personal recognition.
+
+Common questions use the built-in text rules immediately. Opening the typed
+channel starts a single-threaded, same-origin MiniLM sentence matcher in a
+worker when supported. Data Saver skips it. Once ready, the matcher can route
+an unfamiliar phrase to an authored answer. It receives only the current
+question. Its topics are read-only. A low-confidence match, slow response or
+unavailable download falls back to the regular dialogue. The first model
+download is about 34 MB including the tokenizer and one WebAssembly engine.
+
+For a local checkout, run `python tools/prepare_captain_language.py` once
+to install the pinned assets. The publisher performs the same step before
+creating the deployment receipt. Source URLs, byte lengths and SHA-256 hashes
+are in `captain-language/assets.json`. Run the typed browser test with
+`--captain-chat --captain-model` to exercise an offline paraphrase after loading.
+
+Run the dedicated end-to-end typed conversation test with
+`python tests/browser-ship-comms.py --captain-chat`. Append `--webkit` to
+exercise touch controls with the iPhone device profile. The Chromium scenario
+uses 4× CPU throttling during the conversation. Both test offline replies,
+persisted follow-ups, failure recovery and viewport sizes.
+
 Contact memory and the latest 40 communication records live in the additive
 `state.shipCommunications` version 1 document; no migration is needed for older
 saves. Greeting and threat responses are saved immediately and roll back on a

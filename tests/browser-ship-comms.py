@@ -3,6 +3,7 @@ import functools
 import http.server
 import json
 import os
+import sys
 from pathlib import Path
 import threading
 from playwright.sync_api import sync_playwright
@@ -18,15 +19,21 @@ errors=[]
 try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
-        browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        page=browser.new_page(viewport={'width':1440,'height':1000})
+        chat_test='--captain-chat' in sys.argv
+        touch=chat_test and '--webkit' in sys.argv
+        if touch:
+            browser=p.webkit.launch(executable_path=p.webkit.executable_path)
+            page=browser.new_page(**p.devices['iPhone 13'])
+        else:
+            browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            page=browser.new_page(viewport={'width':1440,'height':1000})
         page.emulate_media(reduced_motion='reduce')
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
         page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
         page.evaluate('startNativeDevGame()')
         page.wait_for_function('()=>nativeNpcDev.getState()&&nativeSolAsteroids.placements.length',timeout=120000)
-        page.evaluate('''()=>{
+        page.evaluate('''voice=>{
           const s=JSON.parse(JSON.stringify(nativeNpcDev.getState()));
           Object.assign(s,{devMode:false,captain:'Hail browser check',shipName:'Wayfarer',shipType:7,system:1,x:9000,y:9000,hull:50,shields:50,
             phase:'flight',landed:false,localCruise:null,arrivalApproach:null,journey:null,localContracts:[],minerals:{trellium:20},
@@ -35,7 +42,7 @@ try:
           nativeShipEquipment.ensure(s);
           const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(value){window.__hailState=value;return restore(value);};
           if(!nativeSaveStorage.write(s).ok)throw Error('Fixture save failed');resumeNativeGame('normal');
-          const live=__hailState,h=live.civilianTraffic.ships.find(v=>v.hull>0&&!v.playerOwned);
+          const live=__hailState,h=live.civilianTraffic.ships.find(v=>v.hull>0&&!v.playerOwned&&(voice===null||nativeCaptainVoices.profile({category:"civilian",id:v.id,generation:v.lifeGeneration})===voice));
           window.__hailShip=h;window.__hailId=h.id;
           Object.assign(h,{system:1,shipType:7,name:'SS Meridian',x:9130,y:9000,heading:0,phase:'docked',timer:100000,scriptedDemo:true,
             hull:50,shields:50,credits:5000,cargo:{good:0,tons:2},oreHold:0,repairDeuranium:2,fleetStores:{version:1,stacks:{'freight:5':8}},
@@ -46,14 +53,26 @@ try:
           nativeNpcLives.refreshLocation(live,h);nativeShipSystems.refreshShip(live,h,'civilian');nativeShipSystems.refreshShip(live,live,'player');
           window.__hailRef=nativeShipComms.reference(nativeShipSystems.resolve(live,h.id,1));
           if(!__hailRef)throw Error('Missing hail subject');
-        }''')
+        }''', (2 if touch else 1) if chat_test else None)
         page.locator('#space').focus()
         if page.evaluate('nativeTargetingActions.snapshot().lock')!=page.evaluate('"civilian:"+__hailId'):
             page.keyboard.press('ShiftLeft')
         page.wait_for_function('()=>nativeTargetingActions.snapshot().lock==="civilian:"+__hailId')
-        page.keyboard.press('ControlLeft')
+        if touch:
+            page.locator('#hailBtn').tap()
+        else:
+            page.keyboard.press('ControlLeft')
         page.wait_for_selector('#ship-comms')
         assert page.locator('#ship-comms-title').inner_text()=='SS Meridian'
+        if chat_test:
+            from captain_chat_scenario import run
+            if not touch:
+                page.context.new_cdp_session(page).send('Emulation.setCPUThrottlingRate',{'rate':4})
+            run(page, page.context, OUT, touch=touch, model='--captain-model' in sys.argv)
+            assert not errors, errors
+            print(json.dumps({'captainChat': 'passed', 'errors': errors}))
+            browser.close()
+            sys.exit(0)
         assert page.locator('[data-comms-help]').is_hidden()
         assert page.locator('[data-comms-raid]').is_hidden()
         before=page.evaluate('nativeSimulation.seconds(__hailState)')
@@ -61,13 +80,20 @@ try:
         assert page.evaluate('nativeSimulation.seconds(__hailState)')==before
         assert page.locator('#game').evaluate('n=>n.inert')
         page.locator('[data-comms-action="greet"]').click()
-        assert 'Safe travels' in page.locator('.comms-log').inner_text()
+        greeting=page.locator('.comms-log span').inner_text()
+        assert greeting==page.evaluate('nativeShipHailDialogue.greeting(__hailState,__hailRef)')
+        page.keyboard.press('Escape')
+        page.keyboard.press('ControlLeft')
+        page.wait_for_selector('#ship-comms')
+        page.locator('[data-comms-action="greet"]').click()
+        assert page.locator('.comms-log span').inner_text()==greeting
         page.locator('[data-comms-action="work"]').click()
         assert 'Deliver ore to Earth' in page.locator('.comms-log').inner_text()
         page.locator('[data-comms-action="trade"]').click()
         page.wait_for_selector('.comms-trade')
         assert page.locator('.comms-conversation').is_hidden()
-        assert page.locator('#ship-comms input').count()==0
+        assert page.locator('.comms-trade input').count()==0
+        assert page.locator('[data-chat-input]').is_hidden()
         assert page.locator('[data-comms-key="freight:hold"]').count()==0
         assert page.locator('[data-comms-key="supply:deuranium"][data-comms-trade="buy"]').count()==0
         def find_trade(key,direction):
@@ -86,6 +112,10 @@ try:
         page.locator('[data-comms-quantity="5"]').click()
         buy=find_trade('freight:5','buy')
         assert 'Buy 5' in buy.inner_text() and '95 L' in buy.inner_text()
+        buy.hover()
+        assert page.evaluate("nativeCaptainVoices.speak(__hailRef,'hoverSell','8','Food','19')") == page.locator('.comms-notice').inner_text()
+        page.locator('#ship-comms-title').hover()
+        assert page.evaluate("nativeCaptainVoices.speak(__hailRef,'busy')") in page.locator('.comms-notice').inner_text()
         # Buying and selling are visible together on the same item row.
         assert buy.locator('..').locator('[data-comms-trade="sell"]').count()==1
         buy.click()
@@ -151,7 +181,7 @@ try:
         page.locator('[data-comms-action="threaten"]').click()
         assert page.locator('.comms-trade').is_hidden()
         page.locator('[data-comms-action="trade"]').click()
-        assert 'refuse trade' in page.locator('.comms-log').inner_text()
+        assert page.evaluate("nativeCaptainVoices.speak(__hailRef,'tradeThreat')") in page.locator('.comms-log').inner_text()
         assert page.locator('.comms-trade').is_hidden()
         page.screenshot(path=str(OUT/'threat-refused.png'))
         page.keyboard.press('Escape')
@@ -160,7 +190,7 @@ try:
         page.wait_for_function('before=>nativeSimulation.seconds(__hailState)>before',arg=before,timeout=15000)
         page.keyboard.press('ControlRight')
         page.wait_for_selector('#ship-comms')
-        assert 'remember your threat' in page.locator('.comms-log').inner_text()
+        assert page.evaluate("nativeCaptainVoices.speak(__hailRef,'threatOpen')") in page.locator('.comms-log').inner_text()
         # Continue restores trades and the ship's remembered response.
         page.keyboard.press('Escape')
         page.evaluate('()=>{if(!nativeSaveStorage.write(__hailState).ok)throw Error("Save failed");}')

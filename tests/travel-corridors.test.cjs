@@ -34,6 +34,9 @@ test('a funded journey promotes without a position jump, remains targetable and 
  const saved=copy(s),reload=await setup({saved}),r=reload.lives.find(reload.state,e.id);assert.ok(r.travelResume);near(reload.lives.galaxyPosition(reload.state,r).x,current.x);
  observe(reload,{x:4000000,y:4000000});until(reload,()=>r.journey&&!r.travelResume,2);assert.equal(r.task.id,task);assert.deepEqual(copy(r.cargo),cargo);
  until(reload,()=>r.deliveries===1,180);assert.equal(r.task.id,task);assert.equal(r.task.deliveredTons,4);assert.equal(r.cargo,null);assert.equal(reload.lives.market(reload.state,2,0).fundsReserved,0);
+ const entries=r.captainJournal.entries;
+ assert.ok(entries.some(entry=>entry.kind==='hit'&&entry.player),'a real player weapon hit is remembered through reload');
+ assert.ok(entries.some(entry=>entry.kind==='delivered'&&entry.system===2&&entry.line.includes('4 t of Food')));
  for(let i=0;i<60;i++)reload.step();assert.equal(r.deliveries,1);
 });
 test('local conversations run with persistent lives and cannot spend committed cargo or escrow',async()=>{
@@ -42,6 +45,7 @@ test('local conversations run with persistent lives and cannot spend committed c
  const b={...copy(a),id:9001,name:'Passing freighter',x:a.x+120,task:{...copy(a.task),id:'reserved-b'}};s.civilianTraffic.ships.push(b);l.initialize(s);
  s.civilianTraffic.life.social={version:1,nextAt:0,cursor:0,conversations:0,disputes:0,seed:1};const before=copy([a.cargo,b.cargo,a.credits,b.credits,l.initialize(s).reservations]);
  l.social(s);assert.equal(s.civilianTraffic.life.social.conversations,1);assert.ok(s.civilianTraffic.hails.length>=2);assert.match(a.talkingText,/prices/);assert.deepEqual(copy([a.cargo,b.cargo,a.credits,b.credits,l.initialize(s).reservations]),before);
+ assert.equal(a.captainJournal.entries[0].who,b.name);assert.equal(b.captainJournal.entries[0].who,a.name);
  l.social(s);assert.equal(s.civilianTraffic.life.social.conversations,1,'same clock does not repeat an exchange');
 });
 test('existing miners reserve corridor ore, keep a partial cut through reload and collect it exactly once',async()=>{
@@ -95,9 +99,29 @@ test('nearby mining disagreements use ordinary weapons and preserve real claims 
  a.miningRockSlot=a.task.requirements.rockId;
  const b={...copy(a),id:9001,name:'Another prospector',phase:'holding',x:a.x+160,task:{...copy(a.task),id:'claim-b',requirements:{...copy(a.task.requirements),rockId:w.nativeTravelCorridors.rockIds(site)[3]}}};
  s.civilianTraffic.ships.push(b);l.initialize(s);const life=l.initialize(s);life.reservations['rock:'+a.miningRockSlot]={owner:a.id,taskId:a.task.id};life.reservations['rock:'+b.task.requirements.rockId]={owner:b.id,taskId:b.task.id};
+ const witness=(id,name,x)=>({...copy(a),id,name,x,phase:'holding',socialNextAt:999999,task:null});
+ const near=witness(9002,'Near observer',a.x+240),far=witness(9003,'Far observer',a.x+2000);
+ s.civilianTraffic.ships.push(near,far);l.initialize(s);
  life.social={version:1,nextAt:0,cursor:0,conversations:0,disputes:0,seed:2000};const claims=copy(life.reservations);l.social(s);
  assert.equal(s.civilianTraffic.disputes.length,1);const dispute=s.civilianTraffic.disputes[0];assert.match(dispute.reason,/mining claim/);assert.deepEqual(copy(life.reservations),claims);
+ const memory=w.nativeCaptainExperiences;
+ const ask=(ship,words,topic={})=>memory.recall(s,{target:{entity:ship},contact:{}},words,topic);
+ assert.match(ask(a,'your story').text,/dispute with Another prospector over mining claim/);
+ const report=ask(near,'have you seen a fight');
+ assert.ok(report.text.includes(a.name)&&report.text.includes(b.name));assert.match(report.text,/Couldn't tell what started it/);
+ assert.match(ask(far,'have you seen a fight').text,/Nothing I've seen/);
+ assert.match(ask(near,'were they destroyed',report.memory).text,/as much as I can vouch for/);
+ assert.match(ask(near,'where was that',report.memory).text,/Sol/);
  until(f,()=>dispute.volleys>0,12);assert.ok(s.weaponCombat.events.length>0,'dispute launches through the shared weapon owner');assert.equal(a.cargo,null);assert.equal(b.cargo,null);assert.deepEqual(copy(life.reservations),claims);
+ // One observer leaves before the engines fail. Another arrives in time to see the casualty.
+ for(const [ship,x] of [[near,a.x+5000],[far,(a.x+b.x)/2]]) {
+  delete ship.localLeg;Object.assign(ship,{x,y:(a.y+b.y)/2,speed:0});l.refreshLocation(s,ship);w.nativeShipSystems.refreshShip(s,ship,'civilian');
+ }
+ assert.equal(w.nativeCivilianTraffic.hit(s,b.id,9999,{nonlethal:true,source:'ai',sourceId:a.id}).disabled,true);
+ until(f,()=>!s.civilianTraffic.disputes.includes(dispute),2);
+ assert.match(ask(near,'how did it end',report.memory).text,/as much as I can vouch for/);
+ const late=ask(far,'have you seen a fight');assert.ok(late.text.includes(b.name+"'s engines went offline"),late.text);
+ assert.doesNotMatch(late.text,/mining claim|facing off/);
 });
 test('blocked local navigation leaves an actual funded warp journey and its escrow unchanged',async()=>{
  const f=await setup(),{state:s,ship:e,lives:l,window:w}=f;const buyer=l.market(s,2,0);buyer.stock[5]=0;buyer.target[5]=100;buyer.credits=10000;

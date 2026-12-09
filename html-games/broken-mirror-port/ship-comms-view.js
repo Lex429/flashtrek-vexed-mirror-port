@@ -1,14 +1,16 @@
 /* Local communications and the same direct Buy / Sell flow as planet markets. */
 (()=>{
  'use strict';
+ const dialogue=window.nativeShipHailDialogue;
  const api=()=>window.nativeShipComms,fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:3});
  const panel=document.createElement('section');panel.id='ship-comms';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','ship-comms-title');
  panel.innerHTML=`<div class="comms-console"><header><div><small data-comms-heading>SUBSPACE COMMUNICATIONS</small><h2 id="ship-comms-title"></h2><p data-comms-identity></p></div><div class="comms-header-actions"><button type="button" data-comms-back hidden>← Conversation</button><button type="button" data-comms-close>End hail <kbd>Esc</kbd></button></div></header>
  <div class="comms-body"><aside><div class="comms-ship"><canvas data-ship-preview role="img" aria-label="Contacted ship"></canvas><span>CHANNEL OPEN</span></div><p data-comms-contact></p></aside>
- <main><section class="comms-conversation"><div class="comms-log" role="log" aria-live="polite" aria-label="Crew reply"></div><section class="comms-offer" hidden aria-label="Surrender offer"><div><small>THEIR OFFER</small><strong data-comms-offer-items></strong><p data-comms-offer-status></p></div><button type="button" data-comms-take-offer>Take offer</button></section><nav aria-label="Communication options"><button type="button" data-comms-action="greet">Greet</button><button type="button" data-comms-action="work">Ask about their work</button><button type="button" data-comms-action="trade">Request trade</button><button type="button" data-comms-action="threaten"><span data-comms-threat-label>Threaten</span><small>They may fight or surrender</small></button></nav></section>
+ <main><section class="comms-conversation"><div class="comms-log" role="log" aria-live="polite" aria-label="Crew reply"></div><section class="comms-offer" hidden aria-label="Surrender offer"><div><small>THEIR OFFER</small><strong data-comms-offer-items></strong><p data-comms-offer-status></p></div><button type="button" data-comms-take-offer>Take offer</button></section><nav aria-label="Communication options"><button type="button" data-comms-action="greet">Greet</button><button type="button" data-comms-action="work">Ask about their work</button><button type="button" data-comms-action="trade">Request trade</button><button type="button" data-comms-action="threaten"><span data-comms-threat-label>Threaten</span><small>May fight or surrender</small></button></nav></section>
+ <section class="comms-chat" aria-label="Talk to the captain" hidden><div class="comms-transcript" role="log" aria-live="polite" aria-label="Conversation history"></div><form class="comms-compose"><input data-chat-input aria-label="Message to the captain" placeholder="Message the captain…" maxlength="240" autocomplete="off" enterkeyhint="send"><button type="submit">Send</button></form></section>
  <section class="comms-trade" hidden><div class="encounter-trade-top"><div><strong data-comms-wallet></strong><span> latinum</span><small data-comms-hold></small></div><div class="comms-captain-funds"><span>Their funds</span><strong data-comms-funds></strong></div></div>
  <div class="comms-market-tools"><div class="encounter-service-tabs" role="group" aria-label="Trade items"><button type="button" data-comms-category="goods" aria-pressed="true">Goods</button><button type="button" data-comms-category="equipment" aria-pressed="false">Equipment</button></div><div class="encounter-trade-quantity" role="group" aria-label="Trade quantity"><span>Units</span><button type="button" data-comms-quantity="1" aria-pressed="true">1</button><button type="button" data-comms-quantity="5" aria-pressed="false">5</button><button type="button" data-comms-quantity="10" aria-pressed="false">10</button><button type="button" data-comms-quantity="max" aria-pressed="false">Max</button></div></div>
- <div class="comms-items encounter-trade-list" role="group" aria-label="Trade goods"></div><div class="comms-pages encounter-service-pages"><button type="button" data-comms-page="previous" aria-label="Previous items">←</button><span data-comms-page-label></span><button type="button" data-comms-page="next" aria-label="Next items">→</button></div></section></main></div><footer><p class="comms-notice" role="status"></p></footer></div>`;
+ <div class="comms-items encounter-trade-list" role="group" aria-label="Trade goods"></div><div class="comms-pages encounter-service-pages"><button type="button" data-comms-page="previous" aria-label="Previous items">←</button><span data-comms-page-label></span><button type="button" data-comms-page="next" aria-label="Next items">→</button></div></section></main></div><footer><p class="comms-notice" role="status"></p><button type="button" data-comms-talk>Talk to captain</button></footer></div>`;
  document.body.append(panel);
  const launch=document.createElement('button');launch.id='hailBtn';launch.type='button';launch.hidden=true;launch.textContent='Hail ship [Ctrl]';launch.setAttribute('aria-haspopup','dialog');document.querySelector('.game-actions').append(launch);
  const $=selector=>panel.querySelector(selector),log=$('.comms-log'),trade=$('.comms-trade'),manifest=$('.comms-items');
@@ -19,7 +21,72 @@
  const gate=()=>dispatchEvent(new CustomEvent('native-flightgatechange',{detail:{at:performance.now()}}));
  function reply(speaker,text){const entry=document.createElement('p'),label=document.createElement('strong'),body=document.createElement('span');label.textContent=speaker;body.textContent=text;entry.append(label,body);log.replaceChildren(entry);}
  function notice(text){$('.comms-notice').textContent=text||'';}
+ // Quote previews yield to purchases, errors and other transaction feedback.
+ function previewReply(button,getText,onLeave){
+  let spoken='',previous='';
+  const show=()=>{
+   const text=getText();if(!text||text===spoken)return;
+   previous=$('.comms-notice').textContent;spoken=text;notice(text);
+  };
+  const leave=()=>{
+   if(spoken&&$('.comms-notice').textContent===spoken)notice(onLeave||previous);
+   spoken='';
+  };
+  button.onpointerenter=show;button.onpointerleave=leave;
+  button.onfocus=show;button.onblur=leave;
+ }
+ const chat=$('.comms-chat'),transcript=$('.comms-transcript'),input=$('[data-chat-input]');
+ function bubble(speaker,text,player=false){
+  const entry=document.createElement('p'),label=document.createElement('strong'),body=document.createElement('span');
+  entry.className=player?'outgoing':'incoming';label.textContent=speaker;body.textContent=text;entry.append(label,body);transcript.append(entry);
+ }
+ let chatSession=0, waiting=false;
+ function resetChat(){
+  chatSession++;waiting=false;input.readOnly=false;
+ }
+ function showChat(){
+  resetChat();
+  window.nativeCaptainIntents.warm();
+  const history=api().chatHistory(state,ref);
+  transcript.replaceChildren();
+  if(!history.length){
+   const opening=api().opening(state,ref);if(!opening.ok){notice(opening.error);return;}
+   bubble(opening.name,opening.text);
+  }
+  for(const turn of history){bubble('You',turn.message,true);bubble(turn.name,turn.text);}
+  chat.hidden=false;trade.hidden=true;$('.comms-conversation').hidden=true;
+  $('[data-comms-talk]').hidden=true;$('[data-comms-back]').hidden=false;
+  $('[data-comms-heading]').textContent='CAPTAIN CHANNEL';panel.dataset.view='chat';
+  notice('Ask about home, work, other factions, or your last encounter.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
+ }
+ $('[data-comms-talk]').onclick=showChat;
+ $('.comms-compose').onsubmit=async event=>{
+  event.preventDefault();if(chat.hidden||!ref||!input.value.trim())return;
+  if(waiting)return;
+  const message=input.value.trim(),session=chatSession,matcher=window.nativeCaptainIntents;
+  let hint=null;
+  if(matcher.ready){
+   const contact=api().status(state,ref);
+   if(contact.ok&&window.nativeCaptainConversation.answer(state,ref,contact,message).unrecognized){
+    waiting=true;input.readOnly=true;
+    hint=await matcher.match(message);
+    if(session!==chatSession)return;
+    waiting=false;input.readOnly=false;
+   }
+  }
+  const result=api().respond(state,ref,'chat',bridge.save,message,hint);
+  if(!result.ok){notice(result.error);return;}
+  const status=api().status(state,ref);
+  input.value='';bubble('You',message,true);bubble(status.name,result.text);
+  while(transcript.children.length>80)transcript.firstElementChild.remove();
+  transcript.scrollTop=transcript.scrollHeight;
+  if(result.attack){close();bridge.message(status.name+': '+result.text);return;}
+  renderOffer();notice(result.apology?(result.accepted?'Ceasefire agreed.':'Combat continues.'):status.contact.extortionOffer?'Return to conversation controls to review their offer.':'');
+  input.focus();
+ };
  function showTrade(show){
+  resetChat();
+  chat.hidden=true;$('[data-comms-talk]').hidden=show;
   trade.hidden=!show;$('.comms-conversation').hidden=show;$('[data-comms-back]').hidden=!show;panel.dataset.view=show?'trade':'conversation';
   $('[data-comms-heading]').textContent=show?'SHIP EXCHANGE':'SUBSPACE COMMUNICATIONS';
   notice(show?'Choose units, then Buy or Sell. Fitted equipment and reserved cargo stay aboard.':'Choose a message to send to the crew.');
@@ -27,6 +94,7 @@
  }
  function close({restore=true}={}){
   if(panel.hidden)return;
+  resetChat();
   cancelAnimationFrame(resizeFrame);window.nativeOutfittingView.stopPreview(panel);panel.hidden=true;document.body.classList.remove('ship-comms-open');gate();
   for(const {node,inert}of background)node.inert=inert;background=[];bridge?.clearInput();ref=null;state=null;
   if(restore)(previousFocus?.isConnected&&!previousFocus.closest('[hidden]')?previousFocus:document.getElementById('space')).focus({preventScroll:true});
@@ -68,8 +136,8 @@
  function purchase(row,direction,focusId){
   const offer=offerFor(row,direction);if(!offer.ok){notice(offer.error);return;}
   const result=window.nativeNpcLives.tradeWithPlayer(state,ref,{direction,key:row.key,quantity:offer.quantity},bridge.save);
-  if(result.ok)bridge.refresh();renderTrade();notice(result.message||result.error);
-  const next=[...manifest.querySelectorAll('[data-comms-trade]')].find(b=>b.dataset.commsRow===focusId&&b.dataset.commsTrade===direction&&!b.disabled)||manifest.querySelector('button:not(:disabled)')||$('[data-comms-category="'+category+'"]');next.focus({preventScroll:true});
+  if(result.ok)bridge.refresh();renderTrade();
+  const next=[...manifest.querySelectorAll('[data-comms-trade]')].find(b=>b.dataset.commsRow===focusId&&b.dataset.commsTrade===direction&&!b.disabled)||manifest.querySelector('button:not(:disabled)')||$('[data-comms-category="'+category+'"]');next.focus({preventScroll:true});notice(result.message||result.error);
  }
  function renderTrade(){
   const a=api().status(state,ref);if(!a.ok){showTrade(false);notice(a.error);return;}
@@ -81,7 +149,7 @@
   $('.encounter-trade-quantity').hidden=category==='equipment'||category==='charts';
   if(category==='charts'){
    manifest.innerHTML=window.nativeMineralChartShop.markup(state,{kind:'ship',ref},!a.tradeError);$('.comms-pages').hidden=true;
-   window.nativeMineralChartShop.bind(manifest,{state:()=>state,seller:()=>({kind:'ship',ref}),buy:(id,price)=>window.nativeMineralCharts.buy(state,{kind:'ship',ref},id,{save:bridge.save,price}),show:ids=>{close({restore:false});window.nativeGalaxyMap.showChart(ids);},result:result=>{if(result.ok)bridge.refresh();renderTrade();notice(result.message||result.error);}});return;
+   window.nativeMineralChartShop.bind(manifest,{state:()=>state,seller:()=>({kind:'ship',ref}),buy:(id,price)=>window.nativeMineralCharts.buy(state,{kind:'ship',ref},id,{save:bridge.save,price}),show:ids=>{close({restore:false});window.nativeGalaxyMap.showChart(ids);},result:result=>{if(result.ok)bridge.refresh();renderTrade();}});return;
   }
   $('.comms-pages').hidden=false;
   const rows=marketRows(),style=getComputedStyle(manifest),rowHeight=parseFloat(style.getPropertyValue('--comms-row-height'))||76,gap=parseFloat(style.rowGap)||7;
@@ -103,6 +171,8 @@
     const verb=direction==='buy'?'Buy':'Sell';button.append(document.createTextNode(verb+(source?' '+fmt(offer.quantity||1):'')));
     cost.textContent=source&&offer.quantity>0?fmt(source.unitPrice*offer.quantity)+' L':direction==='buy'?'No stock':'None aboard';button.append(cost);button.disabled=!offer.ok;
     button.title=offer.ok?`${verb} ${fmt(offer.quantity)} ${item.name} for ${fmt(offer.total)} latinum.`:offer.error;
+    const preview=offer.ok&&dialogue.tradeQuote(direction,source,offer.maximum,ref);
+    if(preview)previewReply(button,()=>preview,window.nativeCaptainVoices.speak(ref,'busy'));
     button.setAttribute('aria-label',button.title);button.onclick=()=>purchase(source,direction,item.id);actions.append(button);
    }
    article.append(product,actions);manifest.append(article);
@@ -135,7 +205,7 @@
   $('[data-comms-action="trade"]').disabled=!!status.fighting;
   $('[data-comms-action="trade"]').title=status.fighting?'Trading is unavailable during this fight.':'';
   $('[data-comms-threat-label]').textContent=status.fighting?'Apologize':contact.extortionOffer||contact.acceptedDemands?'Demand more':'Threaten';
-  $('[data-comms-action="threaten"] small').textContent=status.fighting?'Ask their fleet to cease fire':'They may fight or surrender';
+  $('[data-comms-action="threaten"] small').textContent=status.fighting?'Ask their fleet to cease fire':'May fight or surrender';
   if(!current.offer)return;
   $('[data-comms-offer-items]').textContent=current.summary||api().offerText(current.offer);
   $('[data-comms-offer-status]').textContent=current.ok?(current.partial?'Take what fits now; the rest stays in the offer.':'Free transfer. You pay nothing.'):current.error;
@@ -149,7 +219,7 @@
   reply(api().status(state,ref).name,result.text);
   if(action==='threaten')$('[data-comms-contact]').textContent='Wary contact · Trade refused';
   if(action==='greet'&&!api().status(state,ref).hostile&&!api().status(state,ref).threatened)$('[data-comms-contact]').textContent='Friendly contact · Channel open';
-  if(action==='apologize')$('[data-comms-contact]').textContent=result.accepted?'Ceasefire agreed':'Apology rejected ? Combat continues';
+  if(action==='apologize')$('[data-comms-contact]').textContent=result.accepted?'Ceasefire agreed':'Apology rejected · Combat continues';
   showTrade(action==='trade'&&result.trade);renderOffer();
   if(!trade.hidden)$('[data-comms-category="'+category+'"]').focus({preventScroll:true});
  }
@@ -170,14 +240,16 @@
   const reference={...ref};close({restore:false});window.nativeShipLootView.open({reference});
  };
  $('[data-comms-close]').onclick=()=>close();launch.onclick=open;
- $('[data-comms-back]').onclick=()=>{showTrade(false);$('[data-comms-action="trade"]').focus({preventScroll:true});};
+ $('[data-comms-back]').onclick=()=>{const fromChat=!chat.hidden;showTrade(false);renderOffer();$(fromChat?'[data-comms-talk]':'[data-comms-action="trade"]').focus({preventScroll:true});};
+ previewReply($('[data-comms-action="threaten"]'),()=>ref&&api().status(state,ref).fighting?window.nativeCaptainVoices.speak(ref,'challenge'):'');
  for(const b of panel.querySelectorAll('[data-comms-action]'))b.onclick=()=>communicate(b.dataset.commsAction==='threaten'&&api().status(state,ref).fighting?'apologize':b.dataset.commsAction);
  for(const b of panel.querySelectorAll('[data-comms-category]'))b.onclick=()=>{category=b.dataset.commsCategory;page=0;renderTrade();};
  for(const b of panel.querySelectorAll('[data-comms-quantity]'))b.onclick=()=>{units=b.dataset.commsQuantity==='max'?'max':Number(b.dataset.commsQuantity);renderTrade();};
  for(const b of panel.querySelectorAll('[data-comms-page]'))b.onclick=()=>{page+=b.dataset.commsPage==='next'?1:-1;renderTrade();if(b.disabled)(b.dataset.commsPage==='next'?$('[data-comms-page="previous"]'):$('[data-comms-page="next"]')).focus({preventScroll:true});};
  panel.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
-  if(event.key==='Tab'){const nodes=[...panel.querySelectorAll('button:not(:disabled)')].filter(n=>n.getClientRects().length),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
+  if(event.target===input&&event.key!=='Tab'){event.stopPropagation();return;}
+  if(event.key==='Tab'){const nodes=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(n=>n.getClientRects().length),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
  });
  const resize=new ResizeObserver(()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(!panel.hidden&&!trade.hidden)renderTrade();});});resize.observe(manifest);
  function update(s,target,{visible=false}={}){launch.hidden=!visible||!api().reference(target);if(!panel.hidden&&(s!==state||!api().status(s,ref).ok))close({restore:false});}

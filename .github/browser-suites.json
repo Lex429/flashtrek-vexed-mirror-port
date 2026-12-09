@@ -638,5 +638,9 @@
   {
     "name": "Real worker startup, normal/Dev Sol traffic and durable old-save migration.",
     "run": "python tests/browser-sol-traffic.py"
+  },
+  {
+    "name": "Typed captain conversations, offline trade quotes, follow-ups and Continue",
+    "run": "python tools/prepare_captain_language.py && python tests/browser-ship-comms.py --captain-chat --captain-model"
   }
 ]
