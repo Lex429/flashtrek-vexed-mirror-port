@@ -19,7 +19,10 @@ async function start() {
   env.localModelPath = root;
   env.backends.onnx.wasm.wasmPaths = root + 'runtime/';
   env.backends.onnx.wasm.numThreads = 1;
-  const embed = await pipeline('feature-extraction','model',{quantized:true});
+  const response = await fetch(root + 'model/minilm-architecture.json');
+  if (!response.ok) throw Error('Captain language model metadata is unavailable.');
+  const config = await response.json();
+  const embed = await pipeline('feature-extraction','model',{quantized:true,config});
   const options = {pooling:'mean', normalize:true};
   const labels = Object.entries(examples).flatMap(([intent, samples]) => samples.map(text => ({intent,text})));
   const anchors = await embed(labels.map(sample => sample.text),options);

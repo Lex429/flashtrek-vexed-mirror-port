@@ -16,7 +16,7 @@
     if (worker || Date.now() < retryAt || typeof Worker === 'undefined' ||
         typeof WebAssembly === 'undefined' || navigator.connection?.saveData) return;
     try {
-      worker = new Worker('captain-intents-worker.js?v=1', {type:'module'});
+      worker = new Worker('captain-intents-worker.js?v=2', {type:'module'});
       worker.onerror = stop;
       worker.onmessage = ({data}) => {
         if (data.failed) return stop();
