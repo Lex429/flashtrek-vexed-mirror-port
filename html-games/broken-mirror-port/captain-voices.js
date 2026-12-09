@@ -4,6 +4,90 @@
 (() => {
   'use strict';
   const replies = {
+    "trustUnknown": [
+      "We're just getting acquainted, Captain.",
+      "Too early to put you in my good book.",
+      "First time I've had cause to size you up.",
+      "Give it a voyage or two. I'll have an opinion then.",
+    ],
+    "trustDeal": [
+      "I remember doing business with you. You kept your end.",
+      "Your last deal cleared. I like seeing your name on a receipt.",
+      "We traded. Everything counted out.",
+      "I checked the manifest afterwards. Came out square, right down to the last bar.",
+    ],
+    "trustHelp": [
+      "I remember your repair drones, Captain. My engineer says we owe you one.",
+      "I'd have had quite a repair bill without those drones of yours.",
+      "Your drones patched our hull. I remember that.",
+      "My engineer still asks who sent those little drones. I told her to remember your ship.",
+    ],
+    "trustThreat": [
+      "I remember when you threatened this crew.",
+      "Last time you made demands I wasn't sure we'd keep our cargo.",
+      "Heard your threat myself. So did the whole bridge.",
+      "Last time you made demands, my pilot put her hand on the distress switch. She remembers.",
+    ],
+    "trustHit": [
+      "Your weapons hit this ship. My crew hasn't forgotten.",
+      "I've got your weapons fire entered on the wrong side of my ledger.",
+      "You shot us. I was aboard.",
+      "I heard your shots from the bridge. A captain tends to remember that sound.",
+    ],
+    "flagFriend": [
+      "Your {0} transponder carries some weight with this crew.",
+      "I see {0} on the registry. That opens a few doors around here.",
+      "Flag reads {0}. You're welcome alongside.",
+      "I read {0} on the scope and told my mate to open the channel.",
+    ],
+    "flagWary": [
+      "Your flag reads {0}. My crew has reason to be cautious.",
+      "A {0} transponder makes my partners nervous.",
+      "{0}, eh? We'll keep some distance.",
+      "My first officer saw {0} on the scope. Took some talking to get her to answer.",
+    ],
+    "flagNeutral": [
+      "I see {0} on your registry. I judge the captain myself.",
+      "{0}? Fine by me. I look at the transaction.",
+      "I read {0}. Let's see how you do.",
+      "Registry says {0}. It doesn't tell me much about the person in the chair.",
+    ],
+    "termsNormal": [
+      "You get the usual terms.",
+      "You're looking at my regular rate.",
+      "Same terms I'd offer a new ship.",
+      "If someone else hailed me today, I'd open my books to the same page.",
+    ],
+    "termsGood": [
+      "I can do better than the usual rate for you.",
+      "For you? A little off what I sell, a little extra on what I buy.",
+      "Better rates, both ways. You've got them.",
+      "I'd quote most ships a different figure. I'll give you the better end of this one.",
+    ],
+    "termsWary": [
+      "I allow for the risk in my price. Some stores stay aboard.",
+      "I charge for the risk both ways. I'm keeping part of each load.",
+      "Risk costs. Some stock stays here.",
+      "My engineer wants a little left in the hold when you go. I priced that risk in, too.",
+    ],
+    "trustClosed": [
+      "My crew won't trade with you after what's happened.",
+      "I'm closing my books to you, Captain.",
+      "No exchange. My crew's seen enough.",
+      "I asked the crew if they'd open the hold to you. Nobody moved.",
+    ],
+    "trustKeep": [
+      "I'm keeping that much aboard. Take a look at the quantity I offered.",
+      "My offer covers a smaller lot than that, Captain.",
+      "Over the limit. Check the offer.",
+      "That takes us past the amount I told my quartermaster to release.",
+    ],
+    "trustEarn": [
+      "Keep your bargains. If you find us disabled, a hull repair goes a long way.",
+      "Deals that clear catch my eye. Repair drones when we're stranded will get my attention quicker.",
+      "Deal straight. Send drones if you find us holed.",
+      "If you ever see us drifting with a hole in the hull, lend us your drones. Until then an honest trade counts.",
+    ],
     "noCourse": [
       "No course plotted. For once the helm is quiet.",
       "No destination. Even a fellow like me can run out of appointments.",

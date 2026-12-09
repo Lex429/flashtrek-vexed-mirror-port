@@ -295,7 +295,7 @@
       assignment:null,good:null,tons:0,handlingTons:0,path:[],routeIndex:0,progress:0});
     note(economy,`Mars launched replacement Tug ${ship.id+1}.`);
     ship.lifeGeneration=(ship.lifeGeneration||0)+1;ship.lifeLeg=null;ship.lifeEventAt=null;
-    delete ship.captainJournal;
+    delete ship.captainJournal;delete ship.captainTrust;
     lifeEvent(economy,ship,'replacement',`Replacement hull generation ${ship.lifeGeneration}; previous cargo was not restored.`);
     syncTask(economy,ship);
   }

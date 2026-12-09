@@ -14,6 +14,7 @@
     const entries = ship.captainJournal ? journal(ship) : legacy(ship);
     // One attack can register many impacts. Keep one recollection per burst.
     if (kind === 'hit' && entries.some(e => e.kind === kind && e.system === system && at >= e.at && at - e.at < 60)) return;
+    window.nativeCaptainTrust.observe(ship, kind, at, facts);
     const lastSerial = ship.captainJournal?.generation === generation(ship) ? ship.captainJournal.serial : 0;
     const serial = (lastSerial || 0) + 1;
     const id = facts.incident == null ? serial : 'dispute-' + facts.incident;
@@ -173,15 +174,15 @@
       entry = index < 0 ? undefined : options[index + (next ? 1 : 0)];
     }
     if (!entry) {
-      let text = speak(ref, 'quietWatch');
-      if (follow) text = next || memory.id == null ? speak(ref, 'noMore') : speak(ref, 'forgot');
-      else if (filter === 'sold') text = speak(ref, 'neverSold');
-      else if (filter === 'bought') text = speak(ref, 'neverBought');
-      else if (filter === 'trade') text = speak(ref, 'neverTraded');
-      else if (filter === 'help') text = speak(ref, 'neverHelped');
-      else if (filter === 'player') text = status.contact.lastContactAt != null ? speak(ref, 'knownHail') : speak(ref, 'stranger');
-      else if (filter === 'witness') text = speak(ref, 'noWitness');
-      return {text, memory: follow ? memory : {topic: 'experience', filter}};
+      if (follow) return {text:speak(ref, next || memory.id == null ? 'noMore' : 'forgot'), memory};
+      const personal = window.nativeCaptainTrust.read(ship);
+      if (personal && filter === 'player') return {text:window.nativeCaptainTrust.reason(ref,{personal}), memory:{topic:'trust'}};
+      if (personal && (personal.deals?.[filter] || filter === 'trade' && personal.times.trade != null || filter === 'help' && personal.times.help != null)) {
+        return {text:speak(ref, filter === 'help' ? 'trustHelp' : 'trustDeal'), memory:{topic:'trust'}};
+      }
+      const empty = {sold:'neverSold', bought:'neverBought', trade:'neverTraded', help:'neverHelped', witness:'noWitness',
+        player:status.contact.lastContactAt != null ? 'knownHail' : 'stranger'};
+      return {text:speak(ref, empty[filter] || 'quietWatch'), memory:{topic:'experience', filter}};
     }
     const where = place(entry.system), location = [entry.port, where].filter(Boolean).join(', ');
     let text = story(ref, entry) + (entry.outcome ? ' ' + outcome(ref, entry) : '');

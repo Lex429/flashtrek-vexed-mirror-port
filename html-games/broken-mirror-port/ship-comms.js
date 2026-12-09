@@ -78,7 +78,8 @@
   const player=window.nativeShipDefinitions.describe(s,s,{category:'player'});out.distance=Math.hypot(target.x-player.x,target.y-player.y);
   if(out.distance>range)return fail('Move within 1,800 units to hail this ship.');
   out.fighting=fighting(s,ship,ref.category);out.hostile=hostile(s,ship,ref.category);out.threatened=qty(out.contact.threatUntil)>time(s);
-  out.tradeError=out.fighting?speak(ref, 'tradeFight'):out.hostile?speak(ref, 'tradeHostile'):out.threatened?speak(ref, 'tradeThreat'):ship.phase==='disabled'?speak(ref, 'tradeDisabled'):window.nativeNpcPrometheus?.active(ship)?speak(ref, 'theirSections'):window.nativePrometheus?.blockedTravel(s)?speak(ref, 'yourSections'):out.distance>tradeRange?speak(ref, 'tradeRange'):'';
+  out.terms=window.nativeCaptainTrust.terms(s,ship);
+  out.tradeError=out.fighting?speak(ref, 'tradeFight'):out.hostile?speak(ref, 'tradeHostile'):out.threatened?speak(ref, 'tradeThreat'):ship.phase==='disabled'?speak(ref, 'tradeDisabled'):window.nativeNpcPrometheus?.active(ship)?speak(ref, 'theirSections'):window.nativePrometheus?.blockedTravel(s)?speak(ref, 'yourSections'):out.distance>tradeRange?speak(ref, 'tradeRange'):out.terms.tier==='closed'?speak(ref,'trustClosed'):'';
   return {...out,ok:true};
  }
  function faction(ship){
@@ -94,7 +95,9 @@
   else if(a.hostile)text=speak(ref, 'hostileOpen');
   else if(a.contact.extortionOffer?.until>time(s))text=speak(ref, 'offerStands');
   else if(a.threatened)text=speak(ref, 'threatOpen');
-  else{
+  else if(a.terms.personal){
+   text=window.nativeCaptainTrust.reason(ref,a.terms);topic={topic:'trust'};
+  }else{
    text=dialogue.greeting(s,ref);topic=dialogue.topic(s,ref);
    if(!a.tradeError&&!a.target.entity.playerOwned){
     const wanted='freight:'+dialogue.wantedFreight(ref,window.nativeSolEconomy.goods);
@@ -104,6 +107,7 @@
      topic={topic:'cargo',key:cargo.key,product:wanted,name:cargo.name,direction:'sell'};
     }
    }
+   if(a.terms.bias)text=window.nativeCaptainTrust.flagReason(ref,a.terms)+' '+text;
   }
   return {...a,text,topic};
  }
@@ -176,7 +180,7 @@
  function respond(s,ref,action,save,message){
   const a=status(s,ref);if(!a.ok)return a;
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
-  const journalBefore=ship.captainJournal,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
+  const journalBefore=ship.captainJournal,trustBefore=ship.captainTrust,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
   let turn=null;
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
@@ -188,7 +192,10 @@
   if(action==='chat')text=turn.text;
   else if(action==='greet'){
    text=a.hostile?speak(ref, 'hostileGreet'):a.threatened?speak(ref, 'threatGreet'):dialogue.greeting(s,ref);
-   if(!a.hostile&&!a.threatened)patch={greeted:true};
+   if(!a.hostile&&!a.threatened){
+    if(a.terms.personal||a.terms.bias)text=window.nativeCaptainTrust.reason(ref,a.terms)+' '+text;
+    patch={greeted:true};
+   }
   }else if(action==='work'){
    const job=ship.task;
    const work={freight:'a freight delivery',delivery:'a cargo delivery',trade:'a supply run',mining:'a mining run',repair:'a repair mission',rescue:'a rescue mission',patrol:'patrol duty',reposition:'our next port of call',idle:'standby duty'};
@@ -216,7 +223,7 @@
   if(attack){const oldPeace=ceasefireFor(s,ship,ref.category);if(oldPeace){next.ceasefires=next.ceasefires.filter(c=>c.id!==oldPeace.id);next.peacePending=(next.peacePending||[]).filter(id=>id!==oldPeace.id);}}
   if(action==='threaten'||action==='apologize'){
    const account=action==='threaten'?'You threatened my crew over an open channel.':accepted?'You asked for a ceasefire. I agreed.':'You asked for a ceasefire. I turned you down.';
-   window.nativeCaptainExperiences?.record(ship,action,ship.system,time(s),account,{player:true});
+   if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.record(ship,action,ship.system,time(s),account,{player:true});
   }
   if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
   else if(turn)patch.chat=turn.memory;
@@ -225,7 +232,7 @@
   next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);
   s.shipCommunications=next;
   try{const written=(save||(()=>window.nativeSaveStorage.write(s)))();if(!written?.ok)throw Error(written?.error||'Unable to save this communication.');}
-  catch(error){if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
+  catch(error){if(trustBefore===undefined)delete ship.captainTrust;else ship.captainTrust=trustBefore;if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
   if(peace)window.nativeCivilianTraffic.applyCeasefires(s);
   if(ref.category==='civilian')window.nativeCivilianTraffic.hail(s,ship,text);
   return {ok:true,text,attack,apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};
@@ -242,15 +249,16 @@
    }
    if(holder.tons>0)out.push({key:'assigned-freight',name:window.nativeSolEconomy.goods[holder.good]||'Assigned freight',amount:holder.tons,unit:' t',blocked:'Reserved delivery cargo is not for sale.'});
   }
-  return out.map(r=>({...r,unitPrice:unitPrice(r,direction)}));
+  const trust=window.nativeCaptainTrust,terms=trust.terms(s,target.entity);
+  return out.map(r=>({...r,available:trust.available(r,direction,terms),unitPrice:unitPrice(r,direction,terms)}));
  }
- function unitPrice(row,direction){
+ function unitPrice(row,direction,terms){
   const [kind,id]=(row.destinationKey||row.key).split(':');let base=0;
   if(row.equipment){base=qty(row.model.price)*(.25+.75*(window.nativeShipEquipment.condition(row.instance)??100)/100);base*=1+Math.max(0,(Number(row.instance.grade)||1)-1)*.15;}
   else if(kind==='freight')base=window.nativeNpcLives.tradePrices[Number(id)]||0;
   else if(kind==='mineral')base=window.nativeRegionalMinerals.ores[id]?.value||0;
   else if(kind==='supply')base={antimatter:30,dilithium:32,deuranium:55,food:16}[id]||0;
-  return Math.max(1,Math.round(base*(direction==='buy'?1.2:.65)));
+  return window.nativeCaptainTrust.price(base,direction,terms);
  }
  function funds(ship){return Math.max(0,qty(ship.credits)-Math.max(qty(ship.fundsReserved),ship.task?.status==='active'&&!ship.cargo?qty(ship.task.requirements?.credits):0));}
  function quote(s,ref,{direction='buy',key:itemKey,quantity=1}={}){
@@ -274,11 +282,12 @@
   const reserved=to!==s?(ref.category==='tug'?Math.max(0,qty(holder.assignment?.tons)-qty(holder.tons)):holder.task?.status==='active'&&!holder.cargo?qty(s.civilianTraffic?.life?.reservations?.[holder.task.id]?.tons):0):0;
   const free=Math.max(0,window.nativeShipDefinitions.forEntity(s,to).cargo-window.nativeShipEquipment.cargoUsed(s,to)-reserved);
   const mass=row.mass&&!(to===s&&s.devMode&&row.destinationKey==='supply:deuranium')?row.mass:0;
-  const balance=direction==='buy'?qty(s.latinum):funds(holder),maximum=Math.max(0,Math.min(row.amount,mass?free/mass:row.amount,balance/row.unitPrice));
+  const balance=direction==='buy'?qty(s.latinum):funds(holder),maximum=Math.max(0,Math.min(row.available,mass?free/mass:row.amount,balance/row.unitPrice));
   const out={row,holder,from,to,quantity,maximum:row.equipment?Math.floor(maximum):Math.floor(maximum*1000)/1000,free,total:row.unitPrice*quantity,direction};
   if(row.blocked)return {...out,ok:false,error:row.blocked};
   if(!Number.isFinite(quantity)||quantity<=0||row.equipment&&quantity!==1)return {...out,ok:false,error:'Choose a positive quantity.'};
   if(quantity>row.amount)return {...out,ok:false,error:'That quantity is no longer aboard.'};
+  if(quantity>row.available)return {...out,ok:false,error:speak(ref,'trustKeep')};
   if(out.total>balance)return {...out,ok:false,error:direction==='buy'?speak(ref, 'poorPlayer'):speak(ref, 'poorShip')};
   if(mass&&quantity*mass>free)return {...out,ok:false,error:speak(ref, 'holdFull')};
   return {...out,ok:true};

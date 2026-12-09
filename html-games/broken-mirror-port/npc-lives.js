@@ -1910,7 +1910,7 @@
   // port market. Quoting protects active cargo and unspent job commitments.
   function tradeWithPlayer(state,ref,options,save){
     const offer=window.nativeShipComms.quote(state,ref,options);if(!offer.ok)return offer;
-    const holder=offer.holder,oldJournal=holder.captainJournal,oldMoney={player:state.latinum,npc:holder.credits};
+    const holder=offer.holder,oldJournal=holder.captainJournal,oldTrust=holder.captainTrust,oldMoney={player:state.latinum,npc:holder.credits};
     const result=window.nativeFleetTransfers.stage(state,offer.from,offer.to,offer.row.key,offer.quantity);
     if(!result.ok)return result;
     const refresh=()=>{window.nativeShipSystems?.refreshShip(state,state,'player');window.nativeShipSystems?.refreshShip(state,holder,ref.category);};
@@ -1924,6 +1924,7 @@
       if(!written?.ok)throw Error(written?.error||'Unable to save this trade.');
       return {ok:true,destinationKey:result.destinationKey,quantity:offer.quantity,total:offer.total,message:`${offer.direction==='buy'?'Bought':'Sold'} ${offer.quantity.toLocaleString()}${offer.row.unit||''} ${offer.row.name} for ${Number(offer.total.toFixed(3)).toLocaleString()} latinum.`};
     }catch(error){
+      if(oldTrust===undefined)delete holder.captainTrust;else holder.captainTrust=oldTrust;
       if(oldJournal===undefined)delete holder.captainJournal;else holder.captainJournal=oldJournal;
       result.undo();if(oldMoney.player===undefined)delete state.latinum;else state.latinum=oldMoney.player;if(oldMoney.npc===undefined)delete holder.credits;else holder.credits=oldMoney.npc;refresh();
       return {ok:false,error:error.message};

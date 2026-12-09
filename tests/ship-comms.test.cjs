@@ -439,7 +439,7 @@ test('each authored exchange keeps all four deliveries, the original facts, and 
  }
  const source=fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/captain-voices.js'),'utf8');
  const keys=[...source.matchAll(/^    "([a-z][A-Za-z]+)": \[$/gm)].map(match=>match[1]);
- assert.equal(keys.length,112);
+ assert.equal(keys.length,126);
  const args=['<Captain $& {1}>','{x} $1','Ore {0}','Epsilon'];
  for(const key of keys){
   const lines=refs.map(crew=>voices.speak(crew,key,...args));
@@ -511,4 +511,100 @@ test('saved repair memories recall the speaker, then the original location in th
   const second=w.nativeCaptainConversation.answer(s,copy(crew),restored,'Where was that?');
   assert.equal(second.text,expected[index][1]);
  }
+});
+
+test('the same flag gives two crews the same first impression; only the crew helped changes its offers',async()=>{
+ const {s,h,w,api,ref}=await setup({full:true}),trust=w.nativeCaptainTrust;
+ const other=s.civilianTraffic.ships.find(v=>v!==h&&v.hull>0);
+ Object.assign(h,{ownerGovernmentId:1,cargo:{good:5,tons:8}});
+ Object.assign(other,{ownerGovernmentId:1,system:s.system,x:s.x+130,y:s.y,hull:50,phase:'holding',cargo:{good:5,tons:8},task:null});
+ delete other.journey;w.nativeNpcLives.refreshLocation(s,other);w.nativeShipSystems.refreshShip(s,other,'civilian');
+ const otherRef=api.reference(w.nativeShipSystems.resolve(s,other.id,s.system));
+ const start=(faction,crew)=>{s.faction=faction;return trust.terms(s,crew);};
+ assert.equal(start(1,h).tier,'friendly');assert.equal(start(2,h).tier,'wary');
+ assert.equal(start(0,h).tier,'standard');assert.equal(start(2,other).tier,'wary');
+ const quote=r=>api.previewQuote(s,r,'buy','freight:hold');
+ const ask=(r,words)=>api.respond(s,r,'chat',save,words).text;
+ h.cargo.tons=24;assert.equal(quote(ref).maximum,8);
+ h.cargo.tons=8;const hostileFlag=quote(ref);
+ assert.equal(hostileFlag.maximum,6);assert.equal(quote(otherRef).row.unitPrice,hostileFlag.row.unitPrice);
+ assert.match(ask(ref,'What about my flag?'),/Klingon Empire/);
+ api.respond(s,ref,'trade',save);
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:7},save).ok,false);
+ assert.equal(h.captainTrust,undefined);
+ w.nativeCaptainExperiences.record(h,'help',1,0,'Your drones repaired my hull.',{player:true});
+ assert.match(api.opening(s,ref).text,/drone/i);assert.match(api.opening(s,otherRef).text,/Klingon Empire/);
+ const answer=ask(ref,'Do you trust me?'),detail=ask(ref,'Tell me more');
+ assert.match(detail,/drone/i);assert.notEqual(detail,answer);
+ assert.match(ask(ref,'Where was that?'),/Sol/);
+ const friendly=quote(ref);
+ assert.equal(friendly.maximum,8);assert.ok(friendly.row.unitPrice<hostileFlag.row.unitPrice);
+ assert.equal(quote(otherRef).maximum,6);assert.equal(quote(otherRef).row.unitPrice,hostileFlag.row.unitPrice);
+ assert.equal(ask(ref,'How much for Food?').includes(String(friendly.row.unitPrice)),true);
+ assert.match(ask(ref,'Why that price?'),/drone/i);
+ assert.equal(api.status(s,ref).contact.chat.key,'freight:hold');
+ assert.match(ask(ref,'How much?'),new RegExp(friendly.row.unitPrice+' bars'));
+ const hover=w.nativeShipHailDialogue.tradeQuote('buy',friendly.row,friendly.maximum,ref);
+ assert.ok(hover.includes(String(friendly.row.unitPrice)));
+ const wallet=s.latinum,paid=w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:1},save);
+ assert.equal(paid.total,friendly.row.unitPrice);assert.equal(s.latinum,wallet-paid.total);
+ const back=api.previewQuote(s,ref,'sell','freight:5');
+ assert.ok(back.row.unitPrice>api.previewQuote(s,otherRef,'sell','freight:5').row.unitPrice);
+ assert.match(ask(ref,'Can I sell you Food?'),new RegExp(String(back.row.unitPrice)));
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{direction:'sell',key:'freight:5',quantity:1},save).total,back.row.unitPrice);
+ assert.ok(paid.total>back.row.unitPrice);
+ h.task={status:'active',kind:'delivery'};assert.match(quote(ref).error,/reserved/i);
+ assert.equal(start(1,h).tier,'trusted');assert.equal(start(1,other).tier,'friendly');
+ assert.equal(h.captainTrust.score,8);assert.equal(other.captainTrust,undefined);
+});
+
+test('only completed deals earn trust; rollbacks, rapid split deals and offers cannot inflate it',async()=>{
+ const {s,h,w,api,ref}=await setup(),buy=writer=>w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:1},writer);
+ h.cargo.tons=18;api.respond(s,ref,'trade',save);
+ const terms=()=>api.status(s,ref).terms;
+ const quote=()=>api.previewQuote(s,ref,'buy','freight:hold');
+ const initial=quote().row.unitPrice;
+ assert.equal(quote().maximum,12);
+ for(let i=0;i<5;i++)api.respond(s,ref,'chat',save,'How much for Food?');
+ assert.equal(terms().personal,null);assert.equal(buy(()=>({ok:false})).ok,false);assert.equal(h.captainTrust,undefined);
+ for(let i=0;i<3;i++)assert.equal(buy(save).total,initial);
+ assert.equal(terms().personal.score,1);
+ for(let i=0;i<2;i++){w.nativeSimulation.advance(s,61);assert.equal(buy(save).total,initial);}
+ assert.equal(terms().tier,'friendly');assert.equal(quote().maximum,13);assert.ok(quote().row.unitPrice<initial);
+ const saved=JSON.stringify(h.captainTrust);w.nativeSimulation.advance(s,61);
+ assert.equal(buy(()=>{throw Error('out of space');}).ok,false);assert.equal(JSON.stringify(h.captainTrust),saved);
+ assert.equal(api.respond(s,ref,'threaten',()=>({ok:false})).ok,false);assert.equal(JSON.stringify(h.captainTrust),saved);
+});
+
+test('an apology ends combat while a prior threat and damaging fire still affect this captain',async()=>{
+ const f=demandFixture(await setup()),{api,s,h,w,ref}=f;
+ const terms=()=>api.status(s,ref).terms, hit=(args,amount=1)=>w.nativeCaptainExperiences.playerHit(s,h,{amount,destroyed:false},args);
+ hit({source:'ai',sourceId:506});hit({source:'player',physicalContact:true});hit({source:'player'},0);
+ assert.equal(terms().personal,null);
+ api.respond(s,ref,'threaten',save);assert.equal(terms().personal.score,-4);
+ for(let i=0;i<8;i++)hit({source:'player'});
+ assert.equal(terms().personal.score,-13);
+ h.retaliationTargetId='player';h.retaliationUntil=w.nativeSimulation.seconds(s)+30;
+ const contact=api.status(s,ref).contact;contact.apologySeed=0;
+ assert.equal(api.respond(s,ref,'apologize',save).accepted,true);assert.equal(api.status(s,ref).fighting,false);
+ assert.equal(terms().tier,'closed');assert.equal(api.respond(s,ref,'trade',save).refused,true);
+ assert.match(api.respond(s,ref,'chat',save,"Why won't you trade with me?").text,/weapons hit|weapons fire|shot/i);
+ assert.equal(api.previewQuote(s,ref,'buy','freight:hold').ok,false);
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold'},save).ok,false);
+});
+
+test('existing saves adopt firsthand history once, retain it past journal eviction, and reset for a replacement crew',async()=>{
+ const {s,h,w,api,ref}=await setup(),mem=w.nativeCaptainExperiences,trust=w.nativeCaptainTrust;
+ h.captainJournal={generation:h.lifeGeneration||0,serial:2,entries:[
+  {id:2,kind:'help',player:true,system:1,at:5,line:'Your drones repaired my hull.'},
+  {id:1,kind:'trade',player:true,system:1,at:1,verb:'bought',lot:'1 t Food',bars:10,line:'We bought from you 1 t Food for 10 bars.'}]};
+ assert.equal(trust.terms(s,h).personal.score,8);assert.equal(h.captainTrust,undefined);
+ for(let i=0;i<30;i++)mem.record(h,['loaded','delivered','hail','mined','repaired'][i%5],1,10+i,'Shipboard activity');
+ assert.equal(h.captainJournal.entries.length,12);assert.ok(h.captainJournal.entries.every(e=>!e.player));
+ const restored=copy(h);assert.equal(trust.read(restored).score,8);
+ const reply=mem.recall(s,{target:{entity:restored},contact:{}},'remember me',{},ref);
+ assert.match(reply.text,/drones/i);assert.match(mem.recall(s,{target:{entity:restored},contact:{}},'did you buy from me',{},ref).text,/business|deal|traded|manifest/i);
+ restored.lifeGeneration=(restored.lifeGeneration||0)+1;assert.equal(trust.terms(s,restored).personal,null);
+ mem.record(restored,'trade',1,70,'We traded.',{player:true,bars:5,verb:'bought'});
+ assert.equal(restored.captainTrust.score,1);assert.equal(h.captainTrust.score,8);
 });

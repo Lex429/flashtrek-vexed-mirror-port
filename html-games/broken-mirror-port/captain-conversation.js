@@ -105,6 +105,24 @@
     if (/^(?:(?:hand|turn) over your (?:cargo|goods|credits)|surrender(?: now)?|ill (?:shoot|destroy) you|i will (?:shoot|destroy) you)(?: or else)?$/.test(words)) {
       return status.fighting ? result(speak(ref, 'alreadyThreat')) : {action:'threaten', memory:{}};
     }
+    const trust = window.nativeCaptainTrust;
+    if (memory.topic === 'trust' && /^(?:why|how come|tell me more|what happened|what do you mean)$/.test(words)) {
+      const account = window.nativeCaptainExperiences.recall(state,status,'what happened between us',{},ref);
+      if (account?.memory.id != null) return account;
+      return result(speak(ref,'trustEarn'), memory);
+    }
+    const flagQuestion = /\b(my (?:flag|faction|government|transponder)|our factions|because of my flag)\b/.test(words);
+    const earn = /make it up to you/.test(words) || /\b(earn|regain|win back|build|improve|gain|restore)\b.*\b(trust|terms|reputation)\b/.test(words);
+    const priceWhy = /\b(why|better|lower|higher|cheaper|discount|surcharge|markup|deal)\b/.test(words) &&
+      /\b(why (?:so (?:much|expensive)|that (?:much|price))|prices?|rates?|terms|discount|surcharge|markup|better deal|so expensive)\b/.test(words);
+    const refusal = /why (?:wont|cant|wouldnt|dont) (?:you|we) (?:trade|deal|sell|buy)/.test(words);
+    if (flagQuestion || earn || priceWhy || refusal || /\btrust (?:me|us)|\b(?:can|do) (?:i|we) trust you|\bour (?:standing|relationship)|\b(?:like|dislike) me\b/.test(words) ||
+        memory.topic === 'cargo' && /^(?:why|how come|why is that)$/.test(words)) {
+      const terms = status.terms || trust.terms(state,ship);
+      const explanation = earn ? speak(ref,'trustEarn') : flagQuestion ? trust.flagReason(ref,terms) : trust.reason(ref,terms);
+      const policy = status.tradeError || trust.policy(ref,terms);
+      return result(explanation + ' ' + policy, memory.topic === 'cargo' ? memory : {topic:'trust'});
+    }
     if (!status.hostile && !status.threatened && memory.topic === 'greeting' &&
         (/^(?:go on|tell me more(?: about (?:it|that))?|and then|what happened next|what do you mean|why|really|how come|what else|say more)$/.test(words) ||
          memory.id === 28 && /refund|money back|foil|sandwich/.test(words))) {
@@ -116,7 +134,7 @@
     }
     if (memory.topic === 'greeting' && memory.id === 39) memory = {topic:'rumor', id:'earth-kataan-probe'};
     const experience = window.nativeCaptainExperiences?.recall(state, status, words, memory, ref);
-    if (experience && (!(status.hostile || status.threatened) || ['player','help','trade','sold','bought'].includes(experience.memory.filter))) return experience;
+    if (experience && (!(status.hostile || status.threatened) || (experience.memory.topic === 'trust' || ['player','help','trade','sold','bought'].includes(experience.memory.filter)))) return experience;
     if (status.hostile || status.threatened) return result(status.fighting ? speak(ref, 'fighting') : speak(ref, 'wary'));
     if (/\b(bounty|reward|(?:who|earth|federation).*pay.*(?:probe|relic|artifact))\b/.test(words)) return result(speak(ref, 'noBounty'), memory);
     if (memory.topic === 'rumor' && /\b(how much|worth|pay|pays|buyer|sell|value)\b/.test(words)) return result(speak(ref, 'noBuyer'), memory);

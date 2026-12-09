@@ -86,3 +86,36 @@ def run(page, browser_context, out, touch=False):
     assert where == ('Sol. Remember the place.' if touch else 'Sol. I can still put a pin in the chart for it.'), where
     assert ask('Do you remember me?') == receipt
     assert '19 bars per ton' in ask('How much for Food?')
+    browser_context.set_offline(True)
+    trust_reply = ask('Do you trust me?')
+    assert ('We traded.' if touch else 'Your last deal cleared.') in trust_reply, trust_reply
+    assert '19 bars per ton' in ask('How much?')
+    # Age the previous deal in this fixture to model separate visits without
+    # advancing moving ships while their real exchange console is paused.
+    page.locator('[data-comms-back]').click()
+    page.locator('[data-comms-action="trade"]').click()
+    while not buy.count():
+        page.locator('[data-comms-page="next"]').click()
+    wallet = page.evaluate('__hailState.latinum')
+    for _ in range(2):
+        page.evaluate('''()=>{const s=__hailState, h=s.civilianTraffic.ships.find(ship=>ship.name==="SS Meridian");
+          h.captainTrust.times.trade=nativeSimulation.seconds(s)-61;}''')
+        assert '19 latinum' in buy.get_attribute('title')
+        buy.click()
+    assert page.evaluate('__hailState.latinum') == wallet - 38
+    assert '18 latinum' in buy.get_attribute('title')
+    if not touch:
+        buy.hover()
+        assert '18' in page.locator('.comms-notice').inner_text()
+    page.locator('[data-comms-back]').click()
+    page.locator('[data-comms-talk]').click()
+    assert '18 bars per ton' in ask('How much for Food?')
+    why = ask('Why that price?')
+    assert ('Better rates' if touch else 'a little off') in why, why
+    assert '18 bars per ton' in ask('How much?')
+    page.locator('[data-comms-back]').click()
+    page.locator('[data-comms-action="trade"]').click()
+    while not buy.count():
+        page.locator('[data-comms-page="next"]').click()
+    buy.click()
+    assert page.evaluate('__hailState.latinum') == wallet - 56
