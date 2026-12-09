@@ -114,7 +114,7 @@ def run(page, browser_context, out, touch=False):
     page.locator('[data-comms-talk]').click()
     assert '18 bars per ton' in ask('How much for Food?')
     why = ask('Why that price?')
-    assert ('Better rates' if touch else 'a little off') in why, why
+    assert ('Better rates' if touch else 'A little off') in why, why
     assert '18 bars per ton' in ask('How much?')
     page.locator('[data-comms-back]').click()
     page.locator('[data-comms-action="trade"]').click()
