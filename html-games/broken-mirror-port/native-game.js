@@ -286,6 +286,8 @@ function advanceSimulation(dt,now,transitDebt=false){
    window.nativeSporeDrive.advancePhase(game,step);
    if(manual||intent){pressed={};if(!window.nativeSporeDrive.active(game))updateManualFlight(now);}
   }
+  if (!travelling() && !devGalaxyView && modal.hidden && !window.nativeGalaxyMap?.isOpen && !window.nativeSystemHub?.active && !window.nativePlanetEncounter?.active && !window.nativeSporeDrive.active(game))
+    window.nativeFarpointJelly.advance(game,step);
   window.nativePrometheus?.advance(game,step);
   window.nativeAsteroidMotion?.collide(game,step);
   window.nativeCollectableMotion?.collide(game,step);
@@ -387,6 +389,8 @@ function draw(frameTime){inputFrame++;pollController(frameTime);if(window.native
  }
  window.nativeCollectablesView?.frame(game,{cx,cy,cameraX,cameraY,w,h,scale,safeBottom,paused:paused()||document.hidden});
  window.nativeCargoContainersView?.frame(game,{cx,cy,cameraX,cameraY,w,h,scale,safeBottom,visible:flightUiVisible&&!busy()&&!game?.landed,paused:paused()||document.hidden});
+ if (flightUiVisible && !travelling() && !game.landed && !window.nativeSporeDrive.active(game))
+   window.nativeFarpointJelly.paint(ctx,game,{cx,cy,cameraX,cameraY,w,h,zoom,reducedMotion:reducedMotion.matches});
  // All ships, their lights and combat effects pass in front of planets.
  window.nativeSolAsteroids?.paint(ctx,{system:game.system,ship:scenePosition||game,cx,cy,zoom,w,h,mined:[...(game.minedAsteroids||[]),...(game.destroyedAsteroids||[])],damage:game.asteroidDamage||{},hiddenId:window.nativeAsteroidCombat?.miningId,hiddenIds:window.nativeCivilianTraffic.miningIds(game)});
  window.nativeShipSpriteCache.beginFrame?.(ctx,{width:w,height:h});window.nativeHullBatch?.begin(ctx);
