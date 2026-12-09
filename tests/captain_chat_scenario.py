@@ -105,8 +105,11 @@ def run(page, browser_context, out, touch=False):
     assert page.evaluate('__hailState.latinum') == wallet - 38
     assert '18 latinum' in buy.get_attribute('title')
     if not touch:
+        # The receipt stays on screen until the pointer enters a fresh preview.
+        page.locator('#ship-comms-title').hover()
         buy.hover()
-        assert '18' in page.locator('.comms-notice').inner_text()
+        notice = page.locator('.comms-notice')
+        assert '18 per ton' in notice.inner_text(), notice.inner_text()
     page.locator('[data-comms-back]').click()
     page.locator('[data-comms-talk]').click()
     assert '18 bars per ton' in ask('How much for Food?')
