@@ -3,6 +3,7 @@ import functools
 import http.server
 import json
 import os
+import sys
 from pathlib import Path
 import threading
 from playwright.sync_api import sync_playwright
@@ -18,8 +19,14 @@ errors=[]
 try:
     with sync_playwright() as p:
         channel=os.environ.get('BROWSER_CHANNEL','msedge')
-        browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
-        page=browser.new_page(viewport={'width':1440,'height':1000})
+        chat_test='--captain-chat' in sys.argv
+        touch=chat_test and '--webkit' in sys.argv
+        if touch:
+            browser=p.webkit.launch(executable_path=p.webkit.executable_path)
+            page=browser.new_page(**p.devices['iPhone 13'])
+        else:
+            browser=p.chromium.launch(headless=True,**({'channel':channel} if channel else {}))
+            page=browser.new_page(viewport={'width':1440,'height':1000})
         page.emulate_media(reduced_motion='reduce')
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(f'http://127.0.0.1:{server.server_port}/html-games/broken-mirror-port/index.html')
@@ -51,9 +58,21 @@ try:
         if page.evaluate('nativeTargetingActions.snapshot().lock')!=page.evaluate('"civilian:"+__hailId'):
             page.keyboard.press('ShiftLeft')
         page.wait_for_function('()=>nativeTargetingActions.snapshot().lock==="civilian:"+__hailId')
-        page.keyboard.press('ControlLeft')
+        if touch:
+            page.locator('#hailBtn').tap()
+        else:
+            page.keyboard.press('ControlLeft')
         page.wait_for_selector('#ship-comms')
         assert page.locator('#ship-comms-title').inner_text()=='SS Meridian'
+        if chat_test:
+            from captain_chat_scenario import run
+            if not touch:
+                page.context.new_cdp_session(page).send('Emulation.setCPUThrottlingRate',{'rate':4})
+            run(page, page.context, OUT, touch=touch)
+            assert not errors, errors
+            print(json.dumps({'captainChat': 'passed', 'errors': errors}))
+            browser.close()
+            sys.exit(0)
         assert page.locator('[data-comms-help]').is_hidden()
         assert page.locator('[data-comms-raid]').is_hidden()
         before=page.evaluate('nativeSimulation.seconds(__hailState)')
@@ -73,7 +92,8 @@ try:
         page.locator('[data-comms-action="trade"]').click()
         page.wait_for_selector('.comms-trade')
         assert page.locator('.comms-conversation').is_hidden()
-        assert page.locator('#ship-comms input').count()==0
+        assert page.locator('.comms-trade input').count()==0
+        assert page.locator('[data-chat-input]').is_hidden()
         assert page.locator('[data-comms-key="freight:hold"]').count()==0
         assert page.locator('[data-comms-key="supply:deuranium"][data-comms-trade="buy"]').count()==0
         def find_trade(key,direction):

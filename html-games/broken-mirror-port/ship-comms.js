@@ -88,20 +88,23 @@
  }
  function opening(s,ref){
   const a=status(s,ref);if(!a.ok)return a;
-  let text;
+  let text,topic={};
   if(a.fighting)text=dialogue.static;
   else if(a.hostile)text='We recognize your ship. State your business.';
   else if(a.contact.extortionOffer?.until>time(s))text='Our offer still stands. Take it and leave us alone.';
   else if(a.threatened)text='We remember your threat. Keep your distance.';
   else{
-   text=dialogue.greeting(s,ref);
+   text=dialogue.greeting(s,ref);topic=dialogue.topicFor(text);
    if(!a.tradeError&&!a.target.entity.playerOwned){
     const wanted='freight:'+dialogue.wantedFreight(ref,window.nativeSolEconomy.goods);
     const cargo=rows(s,ref,'sell').find(row=>!row.blocked&&(row.destinationKey||row.key)===wanted);
-    if(cargo&&quoteRow(s,ref,a,cargo,'sell',1).maximum>0)text=dialogue.scan(cargo.name);
+    if(cargo&&quoteRow(s,ref,a,cargo,'sell',1).maximum>0){
+     text=dialogue.scan(cargo.name);
+     topic={topic:'cargo',key:cargo.key,product:wanted,name:cargo.name,direction:'sell'};
+    }
    }
   }
-  return {...a,text};
+  return {...a,text,topic};
  }
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  function strength(s,holder,category){
@@ -169,12 +172,20 @@
   if(!(amount>0)&&!(offer.credits>0))return {...out,error:'Your cargo hold is full. Free space before taking this offer.'};
   return {...out,ok:true,row,quantity:amount,credits:offer.credits,partial:!!offer.item&&amount<offer.item.quantity};
  }
- function respond(s,ref,action,save){
+ function respond(s,ref,action,save,message){
   const a=status(s,ref);if(!a.ok)return a;
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
   const traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
+  let turn=null;
+  if(action==='chat'){
+   if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
+   message=message.trim();
+   turn=window.nativeCaptainConversation.answer(s,ref,a,message);
+   action=turn.action||'chat';
+  }
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
-  if(action==='greet'){
+  if(action==='chat')text=turn.text;
+  else if(action==='greet'){
    text=a.hostile?'We have your greeting. It does not cancel our orders.':a.threatened?'A greeting does not erase a threat. We are keeping this exchange on record.':dialogue.greeting(s,ref);
    if(!a.hostile&&!a.threatened)patch={greeted:true};
   }else if(action==='work'){
@@ -202,9 +213,10 @@
   const next=JSON.parse(JSON.stringify(previous||{version:1,contacts:{},history:[]}));next.contacts||={};next.history||=[];
   if(peace){next.ceasefires=[...(next.ceasefires||[]).filter(c=>c.id!==peace.id),peace].slice(-24);next.peacePending=[...new Set([...(next.peacePending||[]),peace.id])];}
   if(attack){const oldPeace=ceasefireFor(s,ship,ref.category);if(oldPeace){next.ceasefires=next.ceasefires.filter(c=>c.id!==oldPeace.id);next.peacePending=(next.peacePending||[]).filter(id=>id!==oldPeace.id);}}
+  if(turn)patch.chat=turn.memory;
   next.contacts[key(ref)]={...a.contact,...patch,lastContactAt:time(s)};
   if(attack)next.combatPending=[...(next.combatPending||[]).filter(r=>key(r)!==key(ref)),{...ref}];
-  next.history.push({at:time(s),ship:key(ref),name:a.name,action,text});next.history=next.history.slice(-40);
+  next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);
   s.shipCommunications=next;
   try{const written=(save||(()=>window.nativeSaveStorage.write(s)))();if(!written?.ok)throw Error(written?.error||'Unable to save this communication.');}
   catch(error){if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
@@ -243,6 +255,14 @@
   const row=rows(s,ref,direction).find(r=>r.key===itemKey);if(!row)return {ok:false,error:'That item is no longer aboard.'};
   return quoteRow(s,ref,a,row,direction,quantity);
  }
+ // A spoken price never authorizes a transfer. Settlement still requires quote().
+ function previewQuote(s,ref,direction,itemKey){
+  const a=status(s,ref);
+  if(!a.ok||a.tradeError)return {ok:false,error:a.error||a.tradeError};
+  const row=rows(s,ref,direction).find(entry=>entry.key===itemKey);
+  return row?quoteRow(s,ref,a,row,direction,1):{ok:false,error:'That lot is gone.'};
+ }
+ function chatHistory(s,ref){return (s.shipCommunications?.history||[]).filter(turn=>turn.ship===key(ref)&&turn.message);}
  function quoteRow(s,ref,a,row,direction,quantity){
   const holder=a.target.entity,from=direction==='buy'?holder:s,to=direction==='buy'?s:holder;
   const reserved=to!==s?(ref.category==='tug'?Math.max(0,qty(holder.assignment?.tons)-qty(holder.tons)):holder.task?.status==='active'&&!holder.cargo?qty(s.civilianTraffic?.life?.reservations?.[holder.task.id]?.tons):0):0;
@@ -257,5 +277,5 @@
   if(mass&&quantity*mass>free)return {...out,ok:false,error:'The receiving cargo hold is full.'};
   return {...out,ok:true};
  }
- window.nativeShipComms=Object.freeze({range,tradeRange,reference,resolve,status,faction,opening,respond,rows,quote,funds,threatAssessment,surrenderRows,offerStatus,offerText,fighting,ceasefireFor,ceasefireForRegion,breakCeasefire,firingAllowed,weaponFired});
+ window.nativeShipComms=Object.freeze({range,tradeRange,reference,resolve,status,faction,opening,respond,rows,quote,previewQuote,chatHistory,funds,threatAssessment,surrenderRows,offerStatus,offerText,fighting,ceasefireFor,ceasefireForRegion,breakCeasefire,firingAllowed,weaponFired});
 })();

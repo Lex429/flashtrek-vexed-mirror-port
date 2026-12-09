@@ -1,0 +1,69 @@
+"""Exercise a typed hail through the real ship console and persisted Continue flow."""
+def run(page, browser_context, out, touch=False):
+    message = page.locator('[data-chat-input]')
+    transcript = page.locator('.comms-transcript')
+    replies = transcript.locator('p.incoming span')
+
+    def ask(text, click=False):
+        count = replies.count()
+        message.fill(text)
+        if click:
+            send=page.locator('.comms-compose button')
+            send.tap() if touch else send.click()
+        else:
+            message.press('Enter')
+        assert replies.count() == count + 1
+        assert message.input_value() == ''
+        return replies.last.inner_text()
+
+    page.locator('[data-comms-talk]').click()
+    assert message.evaluate('n=>n===document.activeElement')
+    # Once the game is loaded, conversations run with the network disabled.
+    before = page.evaluate('nativeSimulation.seconds(__hailState)')
+    browser_context.set_offline(True)
+    assert 'Ore. 2 t' in ask('What are you hauling?')
+    assert 'sell you Food' in ask('Can I buy some?')
+    assert '19 bars per ton' in ask('How much?', click=True)
+    ask('Unfamiliar <captain & crew>?')
+    assert '<captain & crew>' in transcript.inner_text()
+    assert '19 bars per ton' in ask('Price?')
+    assert page.evaluate('__hailState.solFreightHold[5]') == 3
+    assert page.evaluate('__hailShip.fleetStores.stacks["freight:5"]') == 8
+    assert not page.evaluate('nativeShipComms.status(__hailState,__hailRef).contact.tradeApproved')
+    assert page.evaluate('nativeSimulation.seconds(__hailState)') == before
+    for width, height in [(360,640), (390,844), (740,420), (1366,768)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.wait_for_timeout(60)
+        assert message.is_visible() and page.locator('.comms-compose button').is_visible()
+        assert message.evaluate('n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.bottom<=innerHeight&&r.width>=100}')
+        assert page.locator('.comms-compose button').evaluate('n=>n.getBoundingClientRect().right<=innerWidth')
+        assert '19 bars per ton' in ask('How much?')
+    page.screenshot(path=str(out/'captain-chat.png'))
+    # Keep the player's draft and the transcript intact on failed durable writes.
+    page.evaluate("""()=>{window.__chatSave=nativeSaveStorage;window.nativeSaveStorage={...nativeSaveStorage,write:()=>({ok:false,error:'Storage unavailable'})};}""")
+    count = replies.count()
+    message.fill('Any rumors?')
+    message.press('Enter')
+    assert message.input_value() == 'Any rumors?' and replies.count() == count
+    assert 'Storage unavailable' in page.locator('.comms-notice').inner_text()
+    page.evaluate('window.nativeSaveStorage=__chatSave')
+    page.locator('[data-comms-back]').click()
+    assert page.locator('[data-comms-action="trade"]').is_visible()
+    page.locator('[data-comms-talk]').click()
+    assert '19 bars per ton' in replies.last.inner_text()
+    page.keyboard.press('Escape')
+    assert page.locator('#ship-comms').is_hidden()
+    browser_context.set_offline(False)
+    page.reload()
+    page.wait_for_function('()=>nativeCombatShots.isReady()&&document.querySelector("#startup").hidden',timeout=120000)
+    page.evaluate("""()=>{const restore=nativeCombatShots.restore;nativeCombatShots.restore=function(s){window.__hailState=s;return restore(s);};}""")
+    page.locator('[data-menu="continue"]').click()
+    page.wait_for_function('()=>window.__hailState?.shipCommunications?.history?.length>0')
+    page.wait_for_function('()=>document.body.classList.contains("playing")&&!nativeMenuTransition.snapshot().active')
+    page.evaluate("""()=>{const s=__hailState,h=s.civilianTraffic.ships.find(v=>v.name==='SS Meridian');h.x=s.x+120;h.y=s.y;
+      nativeNpcLives.refreshLocation(s,h);nativeShipSystems.refreshShip(s,h,'civilian');nativeCivilianTraffic.select(h.id);}""")
+    page.locator('#space').focus()
+    page.locator('#hailBtn').tap() if touch else page.keyboard.press('ControlLeft')
+    page.locator('[data-comms-talk]').click()
+    assert 'What are you hauling?' in transcript.inner_text()
+    assert '19 bars per ton' in ask('How much?')

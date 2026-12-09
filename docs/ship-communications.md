@@ -121,6 +121,21 @@ Blender fleet sighting (12) requires a populated Dominion system. The attack
 warning (40) also requires hostile local standing. Iconia's artifact lead (39)
 already points to a collectible.
 
+**Talk to captain** opens a typed channel. The bundled JavaScript rules run on
+Send and use ship-specific cargo, mission, destination, faction, hostility and
+unlocked collectible clues. The cargo and clue topics survive a verified save,
+are keyed to the ship's life generation, and are checked against current stock
+and recovery state on follow-ups. The shared 40-entry log keeps recent turns.
+Asking for a price is informational. Use Request trade to complete a sale or
+the surrender controls to accept an offer. Direct threats and apologies use the
+same consequences as the buttons. An unsuccessful save keeps the typed draft.
+
+Run the dedicated end-to-end typed conversation test with
+`python tests/browser-ship-comms.py --captain-chat`. Append `--webkit` to
+exercise touch controls with the iPhone device profile. The Chromium scenario
+uses 4× CPU throttling during the conversation. Both test offline replies,
+persisted follow-ups, failure recovery and viewport sizes.
+
 Contact memory and the latest 40 communication records live in the additive
 `state.shipCommunications` version 1 document; no migration is needed for older
 saves. Greeting and threat responses are saved immediately and roll back on a

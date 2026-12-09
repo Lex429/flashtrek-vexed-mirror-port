@@ -119,6 +119,7 @@
   }
   window.nativeShipHailDialogue = Object.freeze({
     greeting, tradeQuote,
+    topicFor: text => text === greetings[39] ? {topic: 'rumor', id: 'earth-kataan-probe'} : {},
     wantedFreight: (ref, goods) => crewHash(ref, 'freight') % goods.length,
     scan: name => `My scans indicate you have some ${name} in your cargo hold. Would you like to sell some?`,
     static: 'zzzzsssshhhhhh....',

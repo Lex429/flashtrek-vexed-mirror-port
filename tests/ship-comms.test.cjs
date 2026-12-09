@@ -3,7 +3,7 @@ const {fixture}=require('./npc-economy-fixture.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v)),save=()=>({ok:true});
 async function setup(options={}){
  const f=await fixture({full:false,economic:false,regional:true,...options}),w=f.window,s=f.state,h=f.ship;
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
  Object.assign(s,{shipName:'Wayfarer',system:1,x:90000,y:90000,hull:50,phase:'flight',landed:false,latinum:10000,deuranium:0,minerals:{trellium:10},solFreightHold:{5:6},localContracts:[]});
  Object.assign(h,{system:1,x:90100,y:90000,hull:100,phase:'holding',credits:5000,cargo:{good:5,tons:8},oreHold:0});
  for(const key of ['localLeg','journey','task','retaliationTargetId','retaliationId','factionResponse'])delete h[key];
@@ -123,7 +123,7 @@ test('a saved offer transfers real cargo and credits for free once, then further
  const f=demandFixture(await setup()),{api,ref,s,h,w}=f,before={cargo:h.cargo.tons,money:s.latinum+h.credits,latinum:s.latinum};
  assert.equal(api.respond(s,ref,'threaten',save).ok,true);const offer=api.offerStatus(s,ref);assert.equal(offer.ok,true);assert.ok(offer.quantity>0);
  const saved=copy(s),reload=await fixture({saved,economic:false,regional:true});
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
  assert.equal(reload.window.nativeShipComms.offerStatus(reload.state,ref).offer.id,offer.offer.id);
  const taken=w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save);assert.equal(taken.ok,true);assert.equal(s.latinum,before.latinum+offer.credits);assert.equal(s.latinum+h.credits,before.money);
  assert.equal(h.cargo.tons,before.cargo-offer.quantity);assert.equal(s.solFreightHold[5],6+offer.quantity);
@@ -227,7 +227,7 @@ test('accepted apologies cancel only the participating fight shots, preserve spe
  const ours=fire(h),theirs=fire(foreign),remote=fire(ally);assert.equal(ours.ok,true,JSON.stringify({error:ours.error,reason:ours.reason}));assert.equal(theirs.ok,true,JSON.stringify({error:theirs.error,reason:theirs.reason}));assert.equal(remote.ok,true);remote.event.system=2;const ready=h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt;
  assert.equal(api.respond(s,ref,'apologize',save).accepted,true);assert.equal(ours.event.cancelled,true);assert.equal(remote.event.cancelled,true);assert.notEqual(theirs.event.cancelled,true);assert.equal(h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt,ready);
  const reload=await fixture({saved:copy(s),economic:false,regional:true});
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
  const a=reload.state.civilianTraffic.ships.find(v=>v.id===h.id),b=reload.state.civilianTraffic.ships.find(v=>v.id===ally.id);
  assert.equal(reload.window.nativeShipComms.status(reload.state,ref).fighting,false);assert.equal(reload.window.nativeFactionDefence.target(reload.state,a),null);assert.equal(reload.window.nativeFactionDefence.target(reload.state,b),null);
  reload.step();assert.notEqual(a.retaliationTargetId,'player');assert.notEqual(b.retaliationTargetId,'player');
@@ -243,7 +243,7 @@ test('a durable accepted apology replays pending fleet cleanup after reload befo
  const {s,h,ally,w,api,ref}=await battle();let durable;
  assert.equal(api.respond(s,ref,'apologize',()=>{durable=copy(s);return {ok:true};}).accepted,true);
  assert.ok(durable.shipCommunications.peacePending.length);assert.equal(durable.civilianTraffic.ships.find(v=>v.id===h.id).retaliationTargetId,'player');
- const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
+ const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
  loaded.step();for(const id of [h.id,ally.id]){const ship=loaded.lives.find(loaded.state,id);assert.notEqual(ship.retaliationTargetId,'player');assert.equal(loaded.window.nativeShipComms.fighting(loaded.state,ship),false);}
  assert.equal(loaded.state.shipCommunications.peacePending.length,0);
 });
@@ -295,4 +295,90 @@ test('cargo scan requests only freight the captain can actually buy and never gr
  assert.equal(api.opening(s,ref).text,original);
  h.retaliationTargetId='player';h.retaliationUntil=w.nativeSimulation.seconds(s)+60;
  assert.equal(api.opening(s,ref).text,dialogue.static);
+});
+
+test('typed cargo questions read real cargo, switch to spare stock, then recheck the price on every follow-up',async()=>{
+ const {api,s,h,ref,w}=await setup(),ask=m=>api.respond(s,ref,'chat',save,m).text;
+ h.task={id:'delivery',status:'active',kind:'freight',destination:{system:24,port:0}};
+ h.fleetStores={version:1,stacks:{'freight:4':6}};
+ for(const question of ['What are you hauling?','whats in your hold','Carrying anything?']){
+  assert.match(ask(question),/Food\. 8 t.*spoken for/);
+ }
+ assert.match(ask('Can I buy some?'),/spoken for.*sell you Fuel/);
+ const price=api.rows(s,ref).find(row=>row.key==='freight:4').unitPrice;
+ assert.match(ask('How much?'),new RegExp(price+' bars per ton.*6 t'));
+ assert.equal(api.status(s,ref).contact.tradeApproved,undefined);
+ assert.equal(api.quote(s,ref,{key:'freight:4'}).ok,false);
+ assert.equal(h.fleetStores.stacks['freight:4'],6);
+ delete h.fleetStores.stacks['freight:4'];
+ assert.match(ask('What does that cost?'),/off the manifest/);
+ assert.match(ask('Where are you headed?'),/Iconia/);
+ assert.match(ask('who are you'),new RegExp(h.name));
+ h.task=null;assert.match(ask('Next stop?'),/No course/);
+});
+
+test('different captains, replacement crews and old saves keep independent conversation context',async()=>{
+ const {api,s,h,w,ref}=await setup({full:true});
+ api.respond(s,ref,'chat',save,'What are you hauling?');
+ const other=s.civilianTraffic.ships.find(v=>v!==h&&v.hull>0);
+ Object.assign(other,{system:1,x:s.x+130,y:s.y,hull:50,phase:'holding',cargo:{good:0,tons:3},task:null});
+ delete other.journey;w.nativeNpcLives.refreshLocation(s,other);w.nativeShipSystems.refreshShip(s,other,'civilian');
+ const next=api.reference(w.nativeShipSystems.resolve(s,other.id,1));
+ assert.deepEqual(copy(api.chatHistory(s,next)),[]);
+ assert.match(api.respond(s,next,'chat',save,'What are you carrying?').text,/Ore\. 3 t/);
+ assert.equal(api.status(s,ref).contact.chat.name,'Food');
+ assert.ok(api.respond(s,ref,'chat',save,'thanks').ok);
+ const saved=copy(s);
+ assert.deepEqual(copy(api.chatHistory(saved,ref)).map(r=>r.message),['What are you hauling?','thanks']);
+ h.lifeGeneration=(h.lifeGeneration||0)+1;w.nativeShipSystems.refreshShip(s,h,'civilian');
+ assert.equal(api.respond(s,ref,'chat',save,'hello').ok,false);
+ assert.deepEqual(copy(api.chatHistory(s,{...ref,generation:h.lifeGeneration})),[]);
+});
+
+test('typed hails use actual hostility, apologies and transactional save rollback',async()=>{
+ const f=await setup(),{api,ref,s,h,w}=f,ask=(m,write=save)=>api.respond(s,ref,'chat',write,m);
+ const previous=copy(s.shipCommunications||null);
+ assert.equal(ask('What cargo?',()=>({ok:false,error:'Disk full'})).ok,false);
+ assert.deepEqual(copy(s.shipCommunications||null),previous);
+ for(const msg of ['', '   ', 'x'.repeat(241),99])assert.equal(ask(msg).ok,false);
+ ask("I won't shoot you");assert.equal(api.status(s,ref).contact.threatCount,undefined);
+ assert.ok(ask('Surrender now').ok);assert.equal(api.status(s,ref).contact.threatCount,1);
+ h.retaliationTargetId='player';h.retaliationUntil=w.nativeSimulation.seconds(s)+60;
+ assert.match(ask('How much for fuel?').text,/ceasefire/);
+ assert.equal(ask("I'm sorry").apology,true);
+ assert.equal(api.chatHistory(s,ref).at(-1).action,'apologize');
+});
+
+test('artifact leads respect clue unlocks, inventory, follow-up locations and recovery',async()=>{
+ const {api,s,w,ref}=await setup();
+ w.nativeCollectables={catalog:[{id:'earth-kataan-probe'}],get:id=>({id}),clues:()=>({available:false})};
+ const ask=m=>api.respond(s,ref,'chat',save,m).text;
+ assert.match(ask('What have you heard about Iconia?'),/Nobody gave me coordinates/);
+ w.nativeCollectables.clues=()=>({available:true,text:'Found something near the old relay.',reference:{name:'Syrren',system:'Iconia'}});
+ assert.match(ask('Any rumors?'),/old relay/);assert.match(ask('Where exactly?'),/Syrren.*Iconia/);
+ assert.match(ask('What will Earth pay for the artifact?'),/bounty/);
+ assert.match(ask('Will Earth pay me for it?'),/buyer/);
+ s.collectables=[{id:'earth-kataan-probe'}];assert.match(ask('Where exactly?'),/your own collection/);
+ assert.match(ask('Any more leads?'),/Nothing fresh/);
+});
+
+test('typed offers distinguish player sales, blocked cargo and stale or unaffordable quotes',async()=>{
+ const {api,ref,s,h}=await setup(),ask=m=>api.respond(s,ref,'chat',save,m).text;
+ const playerPrice=api.rows(s,ref,'sell').find(row=>row.key==='freight:5').unitPrice;
+ assert.match(ask('Will you buy my food?'),new RegExp('pay '+playerPrice+' bars per ton for Food'));
+ h.credits=0;assert.match(ask('how much?'),/credits/);
+ assert.match(ask('Can I buy medicine?'),/don.t see any Medicine/);
+ ask('What cargo?');h.cargo.good=0;assert.match(ask('Can I buy it?'),/off the manifest/);
+ for(let i=0;i<45;i++)ask('thanks');
+ assert.equal(api.chatHistory(s,ref).length,40);
+});
+
+test('a first typed follow-up to a scan uses the direction and commodity in the opening hail',async()=>{
+ const {api,s,ref,w}=await setup();
+ const goods=w.nativeSolEconomy.goods,id=w.nativeShipHailDialogue.wantedFreight(ref,goods);
+ s.solFreightHold={[id]:3};
+ const opening=api.opening(s,ref);assert.match(opening.text,/scans indicate/);
+ const answer=api.respond(s,ref,'chat',save,'How much?');
+ assert.equal(answer.ok,true);assert.ok(answer.text.includes('pay')&&answer.text.includes(goods[id]));
+ assert.equal(api.status(s,ref).contact.tradeApproved,undefined);
 });
