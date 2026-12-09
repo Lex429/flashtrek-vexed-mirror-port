@@ -1,0 +1,26 @@
+VEXED MIRROR  /  GENERIC SHIPYARDS
+
+The two top-level PNGs are transparent stations with cyan service panels.
+Each canvas is 1254 × 1254 pixels. The open approach points toward the top.
+For a docking composition, place the ship beneath the station layer. Adjust the
+ship's position and scale for its hull. The previews show two example fits.
+
+CUSTOMIZE A YARD
+Open a copy of either file in templates/. Each SVG has its artwork embedded.
+In a text editor, the editable fields appear before the embedded PNG data.
+
+1. At panel-color-yard, set flood-color to a six-digit hex color.
+2. At label-yard, replace the visible yard name. For a long name, reduce
+   its font-size until the text fits inside the painted rail.
+3. For an optional emblem, put the artwork inside optional-emblem-yard.
+   The comment gives the available space. To hide the complete plaque,
+   set display="none" on the nameplate-yard group.
+
+To assemble the artwork elsewhere, layers/ contains a neutral station PNG
+and an aligned, shaded paint PNG for each yard. Multiply the paint layer's
+RGB by the desired color, preserve its alpha, and draw it over the station.
+The separate plaque and text are available in the corresponding SVG.
+
+The comparison uses #85CC4B for Gorn and #508CFF for Risa.
+The docked ship is the game's Ferengi Shuttle. The construction reference
+is the game's Galaxy Class. The previews illustrate fitting and assembly.
