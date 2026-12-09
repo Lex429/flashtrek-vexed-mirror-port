@@ -175,7 +175,7 @@
  function respond(s,ref,action,save,message){
   const a=status(s,ref);if(!a.ok)return a;
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
-  const traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
+  const journalBefore=ship.captainJournal,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
   let turn=null;
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
@@ -213,13 +213,17 @@
   const next=JSON.parse(JSON.stringify(previous||{version:1,contacts:{},history:[]}));next.contacts||={};next.history||=[];
   if(peace){next.ceasefires=[...(next.ceasefires||[]).filter(c=>c.id!==peace.id),peace].slice(-24);next.peacePending=[...new Set([...(next.peacePending||[]),peace.id])];}
   if(attack){const oldPeace=ceasefireFor(s,ship,ref.category);if(oldPeace){next.ceasefires=next.ceasefires.filter(c=>c.id!==oldPeace.id);next.peacePending=(next.peacePending||[]).filter(id=>id!==oldPeace.id);}}
+  if(action==='threaten'||action==='apologize'){
+   const account=action==='threaten'?'You threatened my crew over an open channel.':accepted?'You asked for a ceasefire. I agreed.':'You asked for a ceasefire. I turned you down.';
+   window.nativeCaptainExperiences?.record(ship,action,ship.system,time(s),account,{player:true});
+  }
   if(turn)patch.chat=turn.memory;
   next.contacts[key(ref)]={...a.contact,...patch,lastContactAt:time(s)};
   if(attack)next.combatPending=[...(next.combatPending||[]).filter(r=>key(r)!==key(ref)),{...ref}];
   next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);
   s.shipCommunications=next;
   try{const written=(save||(()=>window.nativeSaveStorage.write(s)))();if(!written?.ok)throw Error(written?.error||'Unable to save this communication.');}
-  catch(error){if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
+  catch(error){if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
   if(peace)window.nativeCivilianTraffic.applyCeasefires(s);
   if(ref.category==='civilian')window.nativeCivilianTraffic.hail(s,ship,text);
   return {ok:true,text,attack,apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};

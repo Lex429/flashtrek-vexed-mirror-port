@@ -621,6 +621,7 @@
       for(let i=0;i+1<boundaries.length;i++){
         const from=boundaries[i],to=boundaries[i+1],count=welders.filter(d=>d.lastAt<=from+EPS).length;if(!count)continue;
         const hull=Math.min((to-from)*RATE*count,limit-target.hull,missionSupplies(s,m)*HULL_PER_TON),spent=consume(s,m.carrier,hull/HULL_PER_TON),restored=spent*HULL_PER_TON;
+        if(m.playerAssistance && !m.restoredHull && restored>0)window.nativeCaptainExperiences?.record(target,'help',target.system,from,'Your repair drones patched our hull. My engineer remembers you.',{player:true});
         const beforeHull=target.hull;target.hull=Math.min(limit,target.hull+restored);if(target===s)window.nativePrometheus?.repairProgress(s,beforeHull);m.spent+=spent;m.restoredHull+=restored;
         if(target.hull>=limit-EPS||missionSupplies(s,m)<=EPS){stopAt(from+restored/(RATE*count));break;}
       }
@@ -729,6 +730,7 @@
       for(let i=0;i+1<boundaries.length;i++){
         const from=boundaries[i],to=boundaries[i+1],count=welders.filter(d=>d.lastAt<=from+EPS).length;if(!count)continue;
         const hull=Math.min((to-from)*RATE*count,limit-target.hull,missionSupplies(s,m)*HULL_PER_TON),spent=consume(s,m.carrier,hull/HULL_PER_TON),restored=spent*HULL_PER_TON;
+        if(m.playerAssistance && !m.restoredHull && restored>0)window.nativeCaptainExperiences?.record(target,'help',target.system,from,'Your repair drones patched our hull. My engineer remembers you.',{player:true});
         const beforeHull=target.hull;target.hull=Math.min(limit,target.hull+restored);if(target===s)window.nativePrometheus?.repairProgress(s,beforeHull);m.spent+=spent;m.restoredHull+=restored;
         if(target.hull>=limit-EPS||missionSupplies(s,m)<=EPS){stopAt(from+restored/(RATE*count));break;}
       }

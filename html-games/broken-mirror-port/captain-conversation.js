@@ -104,6 +104,8 @@
     if (/^(?:(?:hand|turn) over your (?:cargo|goods|credits)|surrender(?: now)?|ill (?:shoot|destroy) you|i will (?:shoot|destroy) you)(?: or else)?$/.test(words)) {
       return status.fighting ? result("You've made your intentions clear, Captain.") : {action:'threaten', memory:{}};
     }
+    const experience = window.nativeCaptainExperiences?.recall(state, status, words, memory);
+    if (experience && (!(status.hostile || status.threatened) || ['player','help','trade','sold','bought'].includes(experience.memory.filter))) return experience;
     if (status.hostile || status.threatened) return result(status.fighting ? 'You opened a channel. Are you calling for a ceasefire?' : 'My crew remembers you. Keep your distance.');
     if (/\b(bounty|reward|(?:who|earth|federation).*pay.*(?:probe|relic|artifact))\b/.test(words)) return result("I didn't offer a bounty, Captain.", memory);
     if (memory.topic === 'rumor' && /\b(how much|worth|pay|pays|buyer|sell|value)\b/.test(words)) return result("I only passed along the sighting. I haven't got a buyer.", memory);
@@ -129,7 +131,7 @@
     if (/\b(damage|repairs?|hurt|okay|ok)\b/.test(words)) return result(status.disabled ? 'Engines out. Open the hail controls if you can spare a repair crew.' : `Hull reads ${number(ship.hull)}. We're still answering hails.`);
     if (/^(hello|hey|hi|hail|greetings|howdy)\b/.test(words)) return {action:'greet', memory:{}};
     if (/^(thanks|thank you|cheers)\b/.test(words)) return result('Safe passage, Captain.', memory);
-    return result("Didn't catch your meaning. You asking about our hold, our heading, or something you've heard?", memory);
+    return result("Didn't catch your meaning. You asking about our hold, our heading, or what's happened to us?", memory);
   }
   window.nativeCaptainConversation = Object.freeze({limit, answer});
 })();

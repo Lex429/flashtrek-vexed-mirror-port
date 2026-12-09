@@ -51,6 +51,18 @@ def run(page, browser_context, out, touch=False):
     assert page.locator('[data-comms-action="trade"]').is_visible()
     page.locator('[data-comms-talk]').click()
     assert '19 bars per ton' in replies.last.inner_text()
+    page.locator('[data-comms-back]').click()
+    page.locator('[data-comms-action="trade"]').click()
+    buy = page.locator('[data-comms-key="freight:5"][data-comms-trade="buy"]')
+    while not buy.count():
+        following = page.locator('[data-comms-page="next"]')
+        assert following.is_enabled(), 'Food missing from the manifest'
+        following.click()
+    buy.click()
+    assert page.evaluate('__hailShip.fleetStores.stacks["freight:5"]') == 7
+    page.locator('[data-comms-back]').click()
+    page.locator('[data-comms-talk]').click()
+    assert 'sold you 1 t Food for 19 bars' in ask('Have we traded before?')
     page.keyboard.press('Escape')
     assert page.locator('#ship-comms').is_hidden()
     browser_context.set_offline(False)
@@ -66,4 +78,7 @@ def run(page, browser_context, out, touch=False):
     page.locator('#hailBtn').tap() if touch else page.keyboard.press('ControlLeft')
     page.locator('[data-comms-talk]').click()
     assert 'What are you hauling?' in transcript.inner_text()
-    assert '19 bars per ton' in ask('How much?')
+    where = ask('Where was that?')
+    assert 'Sol' in where, where
+    assert 'sold you 1 t Food for 19 bars' in ask('Do you remember me?')
+    assert '19 bars per ton' in ask('How much for Food?')

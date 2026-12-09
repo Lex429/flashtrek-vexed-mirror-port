@@ -295,6 +295,7 @@
       assignment:null,good:null,tons:0,handlingTons:0,path:[],routeIndex:0,progress:0});
     note(economy,`Mars launched replacement Tug ${ship.id+1}.`);
     ship.lifeGeneration=(ship.lifeGeneration||0)+1;ship.lifeLeg=null;ship.lifeEventAt=null;
+    delete ship.captainJournal;
     lifeEvent(economy,ship,'replacement',`Replacement hull generation ${ship.lifeGeneration}; previous cargo was not restored.`);
     syncTask(economy,ship);
   }
@@ -314,6 +315,7 @@
     const descriptor=window.nativeShipDefinitions.describe(state,ship,{category:'tug'});
     const result=window.nativeShipDamage.apply(descriptor,damage,impact);
     if(!result.ok)return result;
+    window.nativeCaptainExperiences?.playerHit(state,ship,result,impact);
     window.nativeShipEffects.hit(state,descriptor,result,impact);
     const reputation=result.destroyed&&!['ai','environment'].includes(impact.source)?window.nativeFactionStanding.shipDestroyed(state,Number(ship.ownerGovernmentId)||solGovernmentId):null;
     if(result.destroyed)destroy(economy,ship,result.beforeStage);else if(result.disabled)disable(economy,ship);
@@ -348,6 +350,7 @@
     economy.ports[job.from][job.good]-=tons;
     ship.tons=tons;job.tons=tons;ship.good=job.good;
     note(economy,`${names[job.from]} loaded ${tons} t of ${goods[job.good]} aboard Tug ${ship.id+1} for ${names[job.to]}.`);
+    window.nativeCaptainExperiences?.freight(ship,'loaded',lifeNow(economy),tons,goods[job.good],names[job.from]);
     lifeEvent(economy,ship,'loaded',`Loaded ${tons} t of ${goods[job.good]} from ${names[job.from]} inventory for ${names[job.to]}.`);
     setCourse(ship,job.to);
   }
@@ -392,6 +395,7 @@
       if(ship.tons){
         economy.ports[ship.port][ship.good]=stock(economy,ship.port,ship.good)+ship.tons;
         note(economy,`${names[ship.port]} received ${ship.tons} t of ${goods[ship.good]} from Tug ${ship.id+1}.`);
+        window.nativeCaptainExperiences?.freight(ship,'delivered',lifeNow(economy),ship.tons,goods[ship.good],names[ship.port]);
         lifeEvent(economy,ship,'delivered',`Transferred ${ship.tons} t of ${goods[ship.good]} into ${names[ship.port]} inventory.`);
       }
       ship.lastDestination={to:ship.port,good:ship.good};ship.tons=0;ship.deliveries=(ship.deliveries||0)+1;ship.task.status='complete';dispatch(economy,ship);

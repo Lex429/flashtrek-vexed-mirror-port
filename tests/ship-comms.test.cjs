@@ -108,6 +108,7 @@ test('a company tug loading after reload leaves its purchased personal goods abo
  s.solEconomy.ports[5][8]=1000;s.solEconomy.ports[3][8]=0;
  const f=await fixture({saved:copy(s),economic:false,regional:true}),live=f.state.solEconomy.freighters.find(h=>h.id===t.id);
  f.window.nativeSolEconomy.advance(f.state,.1);
+ assert.match(live.captainJournal.entries[0].line,new RegExp('took on '+live.tons+' t of .+ at Mars'));
  assert.ok(live.tons>0);assert.ok(live.tons<=15);assert.equal(live.fleetStores.stacks['mineral:trellium'],cap-15);
  assert.ok(f.window.nativeShipEquipment.cargoUsed(f.state,live)<=cap);
 });
@@ -381,4 +382,51 @@ test('a first typed follow-up to a scan uses the direction and commodity in the 
  const answer=api.respond(s,ref,'chat',save,'How much?');
  assert.equal(answer.ok,true);assert.ok(answer.text.includes('pay')&&answer.text.includes(goods[id]));
  assert.equal(api.status(s,ref).contact.tradeApproved,undefined);
+});
+
+test('captains remember a settled sale, recognize the player and keep the original system across a return hail',async()=>{
+ const {api,ref,s,h,w}=await setup();
+ const ask=words=>api.respond(s,ref,'chat',save,words).text;
+ assert.match(ask('Have we met before?'),/recall dealing with you before/);
+ assert.ok(api.respond(s,ref,'trade',save).trade);
+ assert.ok(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:2},save).ok);
+ assert.match(ask('Do you remember me?'),/sold you 2 t Food/);
+ assert.match(ask('Can we trade?'),/bars per ton/);
+ assert.match(ask('Did you buy from me?'),/don't recall buying/);
+ assert.match(ask('Did you sell me anything?'),/sold you 2 t Food/);
+ assert.match(ask('Have we ever traded?'),/sold you 2 t Food/);
+ const trade=copy(h.captainJournal);
+ assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:1},()=>({ok:false})).ok,false);
+ assert.deepEqual(copy(h.captainJournal),trade);
+ s.system=h.system=2;w.nativeNpcLives.refreshLocation(s,h);w.nativeShipSystems.refreshShip(s,h,'civilian');
+ assert.match(ask('Where was that?'),/in Sol/);
+ assert.match(ask('How long ago?'),/ship clock/);
+ assert.match(ask('What else?'),/all I remember/);
+});
+
+test('a captain recalls threats even while hostile, while another crew has its own answer',async()=>{
+ const {api,s,h,w,ref}=demandFixture(await setup(),{armed:false});
+ assert.ok(api.respond(s,ref,'threaten',save).ok);
+ assert.match(api.respond(s,ref,'chat',save,'What happened between us?').text,/You threatened my crew/);
+ const tug=s.solEconomy.freighters[0],status={target:{entity:tug},contact:{}};
+ const other=w.nativeCaptainExperiences.recall(s,status,'what happened between us',{});
+ assert.match(other.text,/recall dealing with you before/);
+ const before=copy(h.captainJournal);
+ assert.equal(api.respond(s,ref,'threaten',()=>({ok:false})).ok,false);
+ assert.deepEqual(copy(h.captainJournal),before);
+});
+
+test('older log entries have unknown locations and cannot cross a replacement generation',async()=>{
+ const {s,h,w}=await setup(),memory=w.nativeCaptainExperiences,status={target:{entity:h},contact:{}};
+ h.recentEvents=[{kind:'delivered',at:64,message:'Delivered 3 t Food and received 57 credits'},
+  {kind:'replacement',at:32},{kind:'loaded',at:16,message:'Loaded 12 t Ore'}];
+ const report=memory.recall(s,status,'your last delivery',{});
+ assert.match(report.text,/delivered 3 t of Food/);assert.match(memory.recall(s,status,'where was that',report.memory).text,/didn't log the position/);
+ assert.match(memory.recall(s,status,'anything else',report.memory).text,/all I remember/);
+ for(let i=0;i<36;i++)memory.record(h,['hail','trade','repaired','dispute','mined'][i%5],1,i,'Saved event '+i);
+ assert.equal(h.captainJournal.entries.length,12);assert.equal(new Set(h.captainJournal.entries.map(e=>e.id)).size,12);
+ h.lifeGeneration=(h.lifeGeneration||0)+1;
+ assert.match(memory.recall(s,status,'your story',{}).text,/Quiet watch/);
+ memory.freight(h,'loaded',99,4,'Water','Mars');
+ assert.equal(h.captainJournal.entries.length,1);assert.match(memory.recall(s,status,'your story',{}).text,/4 t of Water at Mars/);
 });

@@ -51,7 +51,7 @@
   chat.hidden=false;trade.hidden=true;$('.comms-conversation').hidden=true;
   $('[data-comms-talk]').hidden=true;$('[data-comms-back]').hidden=false;
   $('[data-comms-heading]').textContent='CAPTAIN CHANNEL';panel.dataset.view='chat';
-  notice('Ask about cargo, destinations or rumors.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
+  notice('Ask about cargo, rumors, or what this crew has seen.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
  }
  $('[data-comms-talk]').onclick=showChat;
  $('.comms-compose').onsubmit=event=>{

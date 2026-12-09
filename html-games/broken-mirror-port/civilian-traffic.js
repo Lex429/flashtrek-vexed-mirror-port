@@ -261,6 +261,7 @@
       anchor:preview?{...player}:midpoint,bounds:preview?{x:265,y:155}:{x:440,y:330},pending:[],volleys:0,hits:0,misses:0,blocked:0,hails:[],nextHailAt:traffic.clock+3};
     traffic.disputes.push(dispute);
     for(const ship of [a,b]){if(!ship.scriptedDemo)window.nativeNpcLives?.suspendCombat(state,ship,'Combat interrupted work');combat.begin(ship,ship===a?'claimant':'thief',traffic.clock);ship.disputeId=dispute.id;ship.phase='fighting';ship.miningRockSlot=null;miningVisuals.delete(ship.id);window.nativeShipSystems?.refreshShip?.(state,ship,'civilian',ship.system);}
+    window.nativeCaptainExperiences?.dispute(state,dispute,a,b);
     hail(state,a,reason.startsWith('mining claim')?'This mining claim is reserved. Keep clear.':reason.startsWith('theft')?'Return the ore you stole!':'Pay for that delivery!');
     queueHail(state,dispute,b,'Keep your distance. This cargo is mine.');
     note(state,`${a.name} and ${b.name} opened a dispute over ${reason}. Weapons are targeting engines.`);return true;
@@ -275,6 +276,7 @@
       }
     }
     const loser=[a,b].find(ship=>ship?.phase==='disabled');
+    if(loser)window.nativeCaptainExperiences?.dispute(state,dispute,a,b,loser);
     traffic.combatReports||=[];
     traffic.combatReports.unshift({reason:dispute.reason,duration:traffic.clock-dispute.startedAt,shots:dispute.volleys,hits:dispute.hits||0,misses:dispute.misses||0,blocked:dispute.blocked||0,disabled:loser?.id??null});
     traffic.combatReports.length=Math.min(traffic.combatReports.length,8);
@@ -653,6 +655,7 @@
     if(ship.prometheusSection&&ship.carrier?.category==='civilian')return window.nativeNpcPrometheus.hit(state,window.nativeShipDefinitions.describe(state,ship,{category:'prometheus'}),damage,impact);
     const descriptor=window.nativeShipDefinitions.describe(state,ship,{category:'civilian'}),result=window.nativeShipDamage.apply(descriptor,damage,impact);
     if(!result.ok)return result;
+    window.nativeCaptainExperiences?.playerHit(state,ship,result,impact);
     window.nativeShipEffects.hit(state,descriptor,result,impact);
     if(result.destroyed&&window.nativeNpcPrometheus?.takeCommand(state,ship))return {...result,destroyed:false,sectionDestroyed:true};
     if(ship.combatAI&&result.amount>0){
