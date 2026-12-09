@@ -2,6 +2,7 @@
    keep every item, credit and cargo commitment. No synthetic merchant stock. */
 (()=>{
  'use strict';
+ const {speak}=window.nativeCaptainVoices;
  const dialogue=window.nativeShipHailDialogue;
  const range=1800,tradeRange=350,qty=n=>Math.max(0,Number(n)||0);
  const key=ref=>`${ref.category}:${ref.id}:${ref.generation||0}`;
@@ -77,7 +78,7 @@
   const player=window.nativeShipDefinitions.describe(s,s,{category:'player'});out.distance=Math.hypot(target.x-player.x,target.y-player.y);
   if(out.distance>range)return fail('Move within 1,800 units to hail this ship.');
   out.fighting=fighting(s,ship,ref.category);out.hostile=hostile(s,ship,ref.category);out.threatened=qty(out.contact.threatUntil)>time(s);
-  out.tradeError=out.fighting?'Trading is unavailable while you are fighting this ship.':out.hostile?'They refuse to trade while hostile.':out.threatened?'They refuse trade after your threat. Give them two minutes of flight time.':ship.phase==='disabled'?'Their ship is disabled and cannot authorize trade.':window.nativeNpcPrometheus?.active(ship)?'They must rejoin their separated hull sections before trading.':window.nativePrometheus?.blockedTravel(s)?'Rejoin your separated hull sections before trading.':out.distance>tradeRange?'Move within 350 units to transport trade goods.':'';
+  out.tradeError=out.fighting?speak(ref, 'tradeFight'):out.hostile?speak(ref, 'tradeHostile'):out.threatened?speak(ref, 'tradeThreat'):ship.phase==='disabled'?speak(ref, 'tradeDisabled'):window.nativeNpcPrometheus?.active(ship)?speak(ref, 'theirSections'):window.nativePrometheus?.blockedTravel(s)?speak(ref, 'yourSections'):out.distance>tradeRange?speak(ref, 'tradeRange'):'';
   return {...out,ok:true};
  }
  function faction(ship){
@@ -89,17 +90,17 @@
  function opening(s,ref){
   const a=status(s,ref);if(!a.ok)return a;
   let text,topic={};
-  if(a.fighting)text=dialogue.static;
-  else if(a.hostile)text='We recognize your ship. State your business.';
-  else if(a.contact.extortionOffer?.until>time(s))text='Our offer still stands. Take it and leave us alone.';
-  else if(a.threatened)text='We remember your threat. Keep your distance.';
+  if(a.fighting)text=speak(ref, 'static');
+  else if(a.hostile)text=speak(ref, 'hostileOpen');
+  else if(a.contact.extortionOffer?.until>time(s))text=speak(ref, 'offerStands');
+  else if(a.threatened)text=speak(ref, 'threatOpen');
   else{
-   text=dialogue.greeting(s,ref);topic=dialogue.topicFor(text);
+   text=dialogue.greeting(s,ref);topic=dialogue.topic(s,ref);
    if(!a.tradeError&&!a.target.entity.playerOwned){
     const wanted='freight:'+dialogue.wantedFreight(ref,window.nativeSolEconomy.goods);
     const cargo=rows(s,ref,'sell').find(row=>!row.blocked&&(row.destinationKey||row.key)===wanted);
     if(cargo&&quoteRow(s,ref,a,cargo,'sell',1).maximum>0){
-     text=dialogue.scan(cargo.name);
+     text=dialogue.scan(cargo.name,ref);
      topic={topic:'cargo',key:cargo.key,product:wanted,name:cargo.name,direction:'sell'};
     }
    }
@@ -137,12 +138,12 @@
  }
  function demand(s,ref,a){
   const ship=a.target.entity,assessment=threatAssessment(s,ref),count=qty(a.contact.threatCount)+1;
-  if(window.nativeWeaponRules.playerOwned(s,ship))return {text:'We are your own crew, Captain. You already command this ship.',patch:{},attack:false};
+  if(window.nativeWeaponRules.playerOwned(s,ship))return {text:speak(ref, 'ownCrew'),patch:{},attack:false};
   let seed=a.contact.threatSeed;
   if(!Number.isInteger(seed)){seed=2166136261;for(const c of key(ref)+':'+a.name)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;}
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
   const roll=seed/4294967296,patch={tradeApproved:false,threatUntil:time(s)+120,threatCount:count,threatSeed:seed,extortionOffer:null};
-  if(a.hostile||roll<assessment.attackChance)return {text:ref.category==='civilian'&&assessment.attackChance>0?'You have pushed us too far. Weapons ready. We are engaging your ship!':'Your threats change nothing. We are following our standing orders.',patch,attack:ref.category==='civilian'&&assessment.attackChance>0};
+  if(a.hostile||roll<assessment.attackChance)return {text:ref.category==='civilian'&&assessment.attackChance>0?speak(ref, 'engage'):speak(ref, 'orders'),patch,attack:ref.category==='civilian'&&assessment.attackChance>0};
   const stock=surrenderRows(s,ref),credits=funds(ship),fraction=clamp(.12+assessment.damage*.18+Math.max(0,assessment.ratio-1)*.07+Math.min(8,count-1)*.055,.12,.75);
   // A demand keeps an existing offer unless the crew chooses to increase it,
   // refuse it or fight. Nothing is removed before explicit acceptance.
@@ -152,9 +153,9 @@
    const offeredCredits=Math.min(credits,Math.max(Math.min(1,credits),Math.floor(credits*fraction)));
    const offer={id:key(ref)+':demand:'+count,at:time(s),until:time(s)+120,item,credits:offeredCredits};
    patch.extortionOffer=offer;
-   return {text:`Please, do not fire. We will give you ${offerText(offer)}. Take it and leave our crew alone.`,patch,attack:false};
+   return {text:speak(ref, 'surrender', offerText(offer)),patch,attack:false};
   }
-  return {text:stock.length||credits>0?'No. We will not give in to your demands. Keep pushing and this may end badly.':'There is nothing left we can give you. Leave our crew alone.',patch,attack:false};
+  return {text:stock.length||credits>0?speak(ref, 'refuse'):speak(ref, 'nothingLeft'),patch,attack:false};
  }
  function offerStatus(s,ref,id){
   const a=status(s,ref);if(!a.ok)return a;
@@ -186,16 +187,16 @@
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
   if(action==='chat')text=turn.text;
   else if(action==='greet'){
-   text=a.hostile?'We have your greeting. It does not cancel our orders.':a.threatened?'A greeting does not erase a threat. We are keeping this exchange on record.':dialogue.greeting(s,ref);
+   text=a.hostile?speak(ref, 'hostileGreet'):a.threatened?speak(ref, 'threatGreet'):dialogue.greeting(s,ref);
    if(!a.hostile&&!a.threatened)patch={greeted:true};
   }else if(action==='work'){
    const job=ship.task;
    const work={freight:'a freight delivery',delivery:'a cargo delivery',trade:'a supply run',mining:'a mining run',repair:'a repair mission',rescue:'a rescue mission',patrol:'patrol duty',reposition:'our next port of call',idle:'standby duty'};
-   text=ship.phase==='disabled'?'Our ship is disabled. We need repairs before we can continue.':job?.status==='active'?`Our current assignment is ${work[job.kind]||'local operations'}.${job.reason||job.description?' '+(job.reason||job.description):''}`:`We are a working vessel in this system.`;
-   if(ship.cargo?.tons>0)text+=` We have ${ship.cargo.tons.toLocaleString()} t of ${ship.cargo.name||window.nativeSolEconomy.goods[ship.cargo.good]||'cargo'} aboard.`;
-   if(ship.assignment||job?.status==='active'&&ship.cargo)text+=' Our delivery cargo is committed and is not for sale.';
+   text=ship.phase==='disabled'?speak(ref, 'jobDisabled'):job?.status==='active'?speak(ref, 'job', work[job.kind]||'local operations', job.reason||job.description?' '+(job.reason||job.description):''):speak(ref, 'working');
+   if(ship.cargo?.tons>0)text+=speak(ref, 'carry', ship.cargo.tons.toLocaleString(), ship.cargo.name||window.nativeSolEconomy.goods[ship.cargo.good]||'cargo');
+   if(ship.assignment||job?.status==='active'&&ship.cargo)text+=speak(ref, 'jobReserved');
   }else if(action==='trade'){
-   text=a.tradeError||'Agreed. We can buy your goods and offer uncommitted supplies, spare equipment and star maps. Check our manifest.';
+   text=a.tradeError||speak(ref, 'tradeYes');
    if(!a.tradeError)patch={tradeApproved:true};
   }else if(action==='apologize'){
    if(!a.fighting)return {ok:false,error:'You are not currently fighting this ship.'};
@@ -203,8 +204,8 @@
    const seed=(Math.imul(Number.isInteger(a.contact.apologySeed)?a.contact.apologySeed:193561+Number(ref.id||0),1664525)+1013904223)>>>0;
    const chance=clamp(.5+traits.caution*.25-traits.aggression*.22+assessment.damage*.2+clamp(assessment.ratio-1,0,1)*.1-Math.min(6,qty(a.contact.threatCount))*.035-Math.min(4,qty(a.contact.acceptedDemands))*.07-Math.min(5,attempts)*.04,.05,.9);
    accepted=seed/4294967296<chance;patch={apologySeed:seed,apologyCount:attempts+1,tradeApproved:false};
-   if(accepted){peace=ceasefireScope(s,ref);Object.assign(patch,{threatUntil:0,extortionOffer:null});text=dialogue.accepted;}
-   else text=dialogue.rejected;
+   if(accepted){peace=ceasefireScope(s,ref);Object.assign(patch,{threatUntil:0,extortionOffer:null});text=speak(ref, 'accepted');}
+   else text=speak(ref, 'rejected');
   }else if(action==='threaten'){
    ({text,patch,attack}=demand(s,ref,a));
    if(attack)ship.commsHostility={version:1,until:time(s)+90,sourceId:'player',pending:true};
@@ -217,7 +218,8 @@
    const account=action==='threaten'?'You threatened my crew over an open channel.':accepted?'You asked for a ceasefire. I agreed.':'You asked for a ceasefire. I turned you down.';
    window.nativeCaptainExperiences?.record(ship,action,ship.system,time(s),account,{player:true});
   }
-  if(turn)patch.chat=turn.memory;
+  if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
+  else if(turn)patch.chat=turn.memory;
   next.contacts[key(ref)]={...a.contact,...patch,lastContactAt:time(s)};
   if(attack)next.combatPending=[...(next.combatPending||[]).filter(r=>key(r)!==key(ref)),{...ref}];
   next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);
@@ -277,8 +279,8 @@
   if(row.blocked)return {...out,ok:false,error:row.blocked};
   if(!Number.isFinite(quantity)||quantity<=0||row.equipment&&quantity!==1)return {...out,ok:false,error:'Choose a positive quantity.'};
   if(quantity>row.amount)return {...out,ok:false,error:'That quantity is no longer aboard.'};
-  if(out.total>balance)return {...out,ok:false,error:direction==='buy'?'You do not have enough latinum.':'This captain has insufficient uncommitted credits.'};
-  if(mass&&quantity*mass>free)return {...out,ok:false,error:'The receiving cargo hold is full.'};
+  if(out.total>balance)return {...out,ok:false,error:direction==='buy'?speak(ref, 'poorPlayer'):speak(ref, 'poorShip')};
+  if(mass&&quantity*mass>free)return {...out,ok:false,error:speak(ref, 'holdFull')};
   return {...out,ok:true};
  }
  window.nativeShipComms=Object.freeze({range,tradeRange,reference,resolve,status,faction,opening,respond,rows,quote,previewQuote,chatHistory,funds,threatAssessment,surrenderRows,offerStatus,offerText,fighting,ceasefireFor,ceasefireForRegion,breakCeasefire,firingAllowed,weaponFired});

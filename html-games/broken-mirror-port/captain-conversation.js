@@ -2,6 +2,7 @@
    cargo, prices, diplomacy and every consequence of a player's actions. */
 (() => {
   'use strict';
+  const {speak} = window.nativeCaptainVoices;
   const limit = 240;
   const clean = value => value.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const number = n => n.toLocaleString('en-US', {maximumFractionDigits: 3});
@@ -13,19 +14,19 @@
   const another = /\b(what else|anything else|another (?:one|lead)|any others|any more)\b/;
   const rumorIntent = /\b(rumou?rs?|gossip|news|leads?|artifacts?|artefacts?|relics?|salvage|heard anything|hear anything|have you heard|whats new|tips?|something interesting|anything interesting)\b/;
 
-  function shipDestination(ship) {
+  function shipDestination(ship, ref) {
     const job = ship.task?.status === 'active' ? ship.task.destination : null;
     const stop = job || (ship.assignment?.to != null ? {system: 1, port: ship.assignment.to} : null);
     const id = stop?.system ?? ship.destinationSystem;
     const system = window.VexedMirrorWorld.systems.find(entry => entry.id === id);
-    if (!system) return result('No course plotted. For once the helm is quiet.', {topic: 'route'});
+    if (!system) return result(speak(ref, 'noCourse'), {topic: 'route'});
     const port = window.nativeSystemCatalog?.bodies(id).find(body => body.id === stop?.port);
-    return result(port ? `Next stop is ${port.name}, in the ${system.name} system.` : `Course is set for ${system.name}.`, {topic: 'route'});
+    return result(port ? speak(ref, 'portCourse', port.name, system.name) : speak(ref, 'course', system.name), {topic: 'route'});
   }
 
   function lead(state, memory, words, ref) {
     const library = window.nativeCollectables;
-    if (!library) return result('Quiet on this frequency. Try me another time.');
+    if (!library) return result(speak(ref, 'quiet'));
     const recovered = new Set((state.collectables || []).map(item => item.id));
     let item;
     if (mention(words, 'Iconia')) item = library.get('earth-kataan-probe');
@@ -34,20 +35,20 @@
       const candidates = library.catalog.filter(entry => !recovered.has(entry.id) && library.clues(state, entry.id)?.available);
       if (candidates.length) {
         const previous = candidates.findIndex(entry => entry.id === memory.id);
-        if (previous >= 0 && candidates.length === 1 && another.test(words)) return result("That's the only lead I can vouch for.", memory);
+        if (previous >= 0 && candidates.length === 1 && another.test(words)) return result(speak(ref, 'onlyLead'), memory);
         const first = window.nativeShipHailDialogue.wantedFreight(ref, candidates);
         item = candidates[previous < 0 ? first : (previous + 1) % candidates.length];
       }
     }
-    if (!item) return result('Nothing fresh on my scanner. You seem to be ahead of the traffic.');
-    if (recovered.has(item.id)) return result('That one? Check your own collection, Captain. You beat us to it.');
+    if (!item) return result(speak(ref, 'noLead'));
+    if (recovered.has(item.id)) return result(speak(ref, 'found'));
     const clue = library.clues(state, item.id);
     const next = {topic: 'rumor', id: item.id};
-    if (!clue?.available) return result('Heard stories about that system. Nobody gave me coordinates I would trust.', next);
-    if (memory.id === item.id && /where|exactly|closer|landmark|which|coordinates/.test(words)) {
-      return result(`Try ${clue.reference.name}, in ${clue.reference.system}. That's as close as my source got.`, next);
+    if (!clue?.available) return result(speak(ref, 'noCoordinates'), next);
+    if (memory.id === item.id && /where|exactly|closer|landmark|which|coordinates|tell me more|go on/.test(words)) {
+      return result(speak(ref, 'landmark', clue.reference.name, clue.reference.system), next);
     }
-    return result(clue.text, next);
+    return result(window.nativeCaptainVoices.clue(ref, item.id, clue.text, clue.reference), next);
   }
 
   const itemMemory = (row, direction) => ({topic: 'cargo', key: row.key, product: row.destinationKey || row.key, name: row.name, direction});
@@ -64,74 +65,85 @@
     let row = explicit.find(entry => !entry.blocked) || explicit[0];
     const knownNames = [...window.nativeSolEconomy.goods, 'Antimatter', 'Dilithium', ...Object.values(window.nativeRegionalMinerals?.ores || {}).map(ore => ore.name)];
     const namedGood = knownNames.find(name => mention(words, name));
-    if (!row && namedGood) return result(`I don't see any ${namedGood} on ${direction === 'sell' ? 'your' : 'our'} manifest.`);
+    if (!row && namedGood) return result(speak(ref, 'missingGood', namedGood, direction === 'sell' ? 'your' : 'our'));
     if (!row && trading && !otherLot && memory.topic === 'cargo' && direction === memory.direction) {
       row = rows.find(entry => entry.key === memory.key && (entry.destinationKey || entry.key) === memory.product);
-      if (!row) return result(`That lot of ${memory.name} is off the manifest now.`);
+      if (!row) return result(speak(ref, 'lotGone', memory.name));
     }
     if (!row && trading && memory.topic === 'cargo' && direction !== memory.direction) {
       row = rows.find(entry => (entry.destinationKey || entry.key) === memory.product && !entry.blocked);
-      if (!row) return result(`I don't see any available ${memory.name} on that side of the deal.`);
+      if (!row) return result(speak(ref, 'otherSide', memory.name));
     }
     if (!row && !trading) row = rows.find(entry => ['freight:hold','assigned-freight','freight:ore'].includes(entry.key)) || rows.find(entry => !entry.blocked);
     if (!row && trading) row = rows.find(entry => !entry.blocked);
-    if (!row) return result(direction === 'sell' ? "You've got nothing loose to sell." : "Nothing loose in our hold. Try the next ship.");
+    if (!row) return result(direction === 'sell' ? speak(ref, 'emptyPlayer') : speak(ref, 'emptyShip'));
     const next = itemMemory(row, direction);
-    if (!trading) return result(`${row.name}. ${number(row.amount)}${row.unit} aboard.${row.blocked ? ' Already spoken for.' : ''}`, next);
+    if (!trading) return result(speak(ref, 'manifest', row.name, number(row.amount), row.unit, row.blocked ? speak(ref, 'committed') : ''), next);
     if (status.tradeError) return result(status.tradeError, next);
     if (row.blocked) {
       const spare = rows.find(entry => !entry.blocked && api.previewQuote(state, ref, direction, entry.key).maximum > 0);
-      const reason = /repair/i.test(row.blocked) ? 'My engineer needs that.' : 'That load is already spoken for.';
+      const reason = /repair/i.test(row.blocked) ? speak(ref, 'engineer') : speak(ref, 'reserved');
       if (!spare) return result(reason, next);
-      const alternative = direction === 'buy' ? `I can sell you ${spare.name}, though.` : `I could buy your ${spare.name}, though.`;
+      const alternative = direction === 'buy' ? speak(ref, 'insteadSell', spare.name) : speak(ref, 'insteadBuy', spare.name);
       return result(`${reason} ${alternative}`, itemMemory(spare, direction));
     }
     const quote = api.previewQuote(state, ref, direction, row.key);
-    if (!(quote.maximum > 0)) return result(quote.error || 'Neither of us can close that deal right now.', next);
+    if (!(quote.maximum > 0)) return result(quote.error || speak(ref, 'noDeal'), next);
     const price = number(row.unitPrice), amount = number(quote.maximum);
-    const terms = direction === 'sell' ? `I'll pay ${price} bars per ton for ${row.name}. I can take up to ${amount} t.`
-      : `${row.name}? ${price} bars per ton. Up to ${amount} t if you want it.`;
-    const bargaining = status.target.entity.ownerGovernmentId === 7 ? 'Now you’re talking business. ' : '';
+    const terms = direction === 'sell' ? speak(ref, 'buyQuote', price, row.name, amount)
+      : speak(ref, 'sellQuote', row.name, price, amount);
+    const bargaining = status.target.entity.ownerGovernmentId === 7 ? speak(ref, 'bargain') : '';
     return result(bargaining + terms, next);
   }
 
   function answer(state, ref, status, message) {
     const words = clean(message), ship = status.target.entity;
-    const memory = status.contact.chat || window.nativeShipComms.opening(state, ref).topic || {};
+    let memory = status.contact.chat || window.nativeShipComms.opening(state, ref).topic || {};
     if (/^(?:sorry\b|im sorry\b|i am sorry\b|i apologi[sz]e\b|my apologies\b|cease fire$|lets call a truce$)/.test(words)) {
-      return status.fighting ? {action: 'apologize', memory: {}} : result("We're listening. Keep your weapons down.");
+      return status.fighting ? {action: 'apologize', memory: {}} : result(speak(ref, 'peaceful'));
     }
     if (/^(?:(?:hand|turn) over your (?:cargo|goods|credits)|surrender(?: now)?|ill (?:shoot|destroy) you|i will (?:shoot|destroy) you)(?: or else)?$/.test(words)) {
-      return status.fighting ? result("You've made your intentions clear, Captain.") : {action:'threaten', memory:{}};
+      return status.fighting ? result(speak(ref, 'alreadyThreat')) : {action:'threaten', memory:{}};
     }
-    const experience = window.nativeCaptainExperiences?.recall(state, status, words, memory);
+    if (!status.hostile && !status.threatened && memory.topic === 'greeting' &&
+        (/^(?:go on|tell me more(?: about (?:it|that))?|and then|what happened next|what do you mean|why|really|how come|what else|say more)$/.test(words) ||
+         memory.id === 28 && /refund|money back|foil|sandwich/.test(words))) {
+      const reply = window.nativeCaptainVoices.followUp(ref, memory.id);
+      if ((memory.id === 12 || memory.id === 40) && window.nativeShipHailDialogue.topic(state,ref).id !== memory.id) {
+        return result(speak(ref,'noLead'));
+      }
+      if (reply) return memory.told ? result(speak(ref,'noMore'),memory) : result(reply,{...memory,told:true});
+    }
+    if (memory.topic === 'greeting' && memory.id === 39) memory = {topic:'rumor', id:'earth-kataan-probe'};
+    const experience = window.nativeCaptainExperiences?.recall(state, status, words, memory, ref);
     if (experience && (!(status.hostile || status.threatened) || ['player','help','trade','sold','bought'].includes(experience.memory.filter))) return experience;
-    if (status.hostile || status.threatened) return result(status.fighting ? 'You opened a channel. Are you calling for a ceasefire?' : 'My crew remembers you. Keep your distance.');
-    if (/\b(bounty|reward|(?:who|earth|federation).*pay.*(?:probe|relic|artifact))\b/.test(words)) return result("I didn't offer a bounty, Captain.", memory);
-    if (memory.topic === 'rumor' && /\b(how much|worth|pay|pays|buyer|sell|value)\b/.test(words)) return result("I only passed along the sighting. I haven't got a buyer.", memory);
-    if (rumorIntent.test(words) || mention(words,'Iconia') || (memory.topic === 'rumor' && (another.test(words) || /where|exactly|tell me more|coordinates|which|landmark/.test(words)))) return lead(state, memory, words, ref);
+    if (status.hostile || status.threatened) return result(status.fighting ? speak(ref, 'fighting') : speak(ref, 'wary'));
+    if (/\b(bounty|reward|(?:who|earth|federation).*pay.*(?:probe|relic|artifact))\b/.test(words)) return result(speak(ref, 'noBounty'), memory);
+    if (memory.topic === 'rumor' && /\b(how much|worth|pay|pays|buyer|sell|value)\b/.test(words)) return result(speak(ref, 'noBuyer'), memory);
+    if (rumorIntent.test(words) || mention(words,'Iconia') || (memory.topic === 'rumor' && (another.test(words) || /where|exactly|tell me more|go on|coordinates|which|landmark/.test(words)))) return lead(state, memory, words, ref);
     if (/\b(where are we|where am i|what system (?:is this|are we in))\b/.test(words)) {
       const here = window.VexedMirrorWorld.systems.find(entry => entry.id === state.system);
-      return result(here ? `You're in ${here.name}. Same patch of space as us.` : 'My chart has no fix here.');
+      return result(here ? speak(ref, 'here', here.name) : speak(ref, 'noFix'));
     }
     if (locationIntent.test(words)) {
       const named = window.VexedMirrorWorld.systems.find(entry => mention(words, entry.name));
-      if (named) return result(`${named.name} is on the chart. We're in ${window.VexedMirrorWorld.systems.find(entry => entry.id === state.system)?.name || 'local space'} right now.`, {topic:'place', id:named.id});
+      if (named) return result(speak(ref, 'namedPlace', named.name, window.VexedMirrorWorld.systems.find(entry => entry.id === state.system)?.name || 'local space'), {topic:'place', id:named.id});
       if (memory.topic === 'place' && /where|exactly|which/.test(words)) {
         const system = window.VexedMirrorWorld.systems.find(entry=>entry.id===memory.id);
-        if (system) return result(`Look for ${system.name} on the galaxy chart.`, memory);
+        if (system) return result(speak(ref, 'chart', system.name), memory);
       }
-      return shipDestination(ship);
+      return shipDestination(ship, ref);
     }
+    if (memory.topic === 'cargo' && /^(?:tell me more|go on|what are the terms)$/.test(words)) return merchandise(state, ref, status, words, memory, true);
     if (memory.topic === 'cargo' && another.test(words)) return merchandise(state, ref, status, words, memory, true);
     if (/^what about\b/.test(words) && memory.topic === 'cargo') return merchandise(state, ref, status, words, memory, true);
     if (tradeIntent.test(words) || manifestIntent.test(words)) return merchandise(state, ref, status, words, memory, tradeIntent.test(words));
-    if (/\b(who are you|your name|identify|who is this|whos this|what faction|who do you work for)\b/.test(words)) return result(`${status.name} here. ${window.nativeShipComms.faction(ship)}. Who's asking?`);
+    if (/\b(who are you|your name|identify|who is this|whos this|what faction|who do you work for)\b/.test(words)) return result(speak(ref, 'identity', status.name, window.nativeShipComms.faction(ship)));
     if (/\b(job|work|assignment|mission|doing|business)\b/.test(words)) return {action:'work', memory:{topic:'route'}};
-    if (/\b(damage|repairs?|hurt|okay|ok)\b/.test(words)) return result(status.disabled ? 'Engines out. Open the hail controls if you can spare a repair crew.' : `Hull reads ${number(ship.hull)}. We're still answering hails.`);
+    if (/\b(damage|repairs?|hurt|okay|ok)\b/.test(words)) return result(status.disabled ? speak(ref, 'disabled') : speak(ref, 'hull', number(ship.hull)));
     if (/^(hello|hey|hi|hail|greetings|howdy)\b/.test(words)) return {action:'greet', memory:{}};
-    if (/^(thanks|thank you|cheers)\b/.test(words)) return result('Safe passage, Captain.', memory);
-    return result("Didn't catch your meaning. You asking about our hold, our heading, or what's happened to us?", memory);
+    if (/^(thanks|thank you|cheers)\b/.test(words)) return result(speak(ref, 'thanks'), memory);
+    return result(speak(ref, 'confused'), memory);
   }
   window.nativeCaptainConversation = Object.freeze({limit, answer});
 })();

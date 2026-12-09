@@ -130,6 +130,13 @@ Asking for a price is informational. Use Request trade to complete a sale or
 the surrender controls to accept an offer. Direct threats and apologies use the
 same consequences as the buttons. An unsuccessful save keeps the typed draft.
 
+A crew's category, ID and life generation also select a permanent speaking
+style. The classic, trader, deckhand and storyteller deliveries share the same
+cargo, location and event facts. Each of the 77 greetings has a second beat.
+The artifact dialogue draws from the 24 real collectible sites. The speaker
+keeps the same style in a trade preview, a typed follow-up and a later hail,
+including when recalling a journal entry from an older save.
+
 Run the dedicated end-to-end typed conversation test with
 `python tests/browser-ship-comms.py --captain-chat`. Append `--webkit` to
 exercise touch controls with the iPhone device profile. The Chromium scenario

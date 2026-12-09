@@ -21,8 +21,11 @@ def run(page, browser_context, out, touch=False):
     # Once the game is loaded, conversations run with the network disabled.
     before = page.evaluate('nativeSimulation.seconds(__hailState)')
     browser_context.set_offline(True)
-    assert 'Ore. 2 t' in ask('What are you hauling?')
-    assert 'sell you Food' in ask('Can I buy some?')
+    profile = page.evaluate('nativeCaptainVoices.profile(__hailRef)')
+    assert profile == (2 if touch else 1)
+    cargo = ask('What are you hauling?')
+    assert ('Ore. Carrying 2 t.' if touch else "I've got 2 t of Ore on the books.") in cargo, cargo
+    assert ('Could sell you Food' if touch else 'I can offer you Food') in ask('Can I buy some?')
     assert '19 bars per ton' in ask('How much?', click=True)
     ask('Unfamiliar <captain & crew>?')
     assert '<captain & crew>' in transcript.inner_text()
@@ -62,7 +65,8 @@ def run(page, browser_context, out, touch=False):
     assert page.evaluate('__hailShip.fleetStores.stacks["freight:5"]') == 7
     page.locator('[data-comms-back]').click()
     page.locator('[data-comms-talk]').click()
-    assert 'sold you 1 t Food for 19 bars' in ask('Have we traded before?')
+    receipt = ask('Have we traded before?')
+    assert ('You took 1 t Food off us. Paid us 19 bars.' if touch else 'I sold you 1 t Food for 19 bars.') in receipt
     page.keyboard.press('Escape')
     assert page.locator('#ship-comms').is_hidden()
     browser_context.set_offline(False)
@@ -79,6 +83,6 @@ def run(page, browser_context, out, touch=False):
     page.locator('[data-comms-talk]').click()
     assert 'What are you hauling?' in transcript.inner_text()
     where = ask('Where was that?')
-    assert 'Sol' in where, where
-    assert 'sold you 1 t Food for 19 bars' in ask('Do you remember me?')
+    assert where == ('Sol. Remember the place.' if touch else 'Sol. I can still put a pin in the chart for it.'), where
+    assert ask('Do you remember me?') == receipt
     assert '19 bars per ton' in ask('How much for Food?')

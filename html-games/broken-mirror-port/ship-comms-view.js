@@ -151,8 +151,8 @@
     const verb=direction==='buy'?'Buy':'Sell';button.append(document.createTextNode(verb+(source?' '+fmt(offer.quantity||1):'')));
     cost.textContent=source&&offer.quantity>0?fmt(source.unitPrice*offer.quantity)+' L':direction==='buy'?'No stock':'None aboard';button.append(cost);button.disabled=!offer.ok;
     button.title=offer.ok?`${verb} ${fmt(offer.quantity)} ${item.name} for ${fmt(offer.total)} latinum.`:offer.error;
-    const preview=offer.ok&&dialogue.tradeQuote(direction,source,offer.maximum);
-    if(preview)previewReply(button,()=>preview,dialogue.busy);
+    const preview=offer.ok&&dialogue.tradeQuote(direction,source,offer.maximum,ref);
+    if(preview)previewReply(button,()=>preview,window.nativeCaptainVoices.speak(ref,'busy'));
     button.setAttribute('aria-label',button.title);button.onclick=()=>purchase(source,direction,item.id);actions.append(button);
    }
    article.append(product,actions);manifest.append(article);
@@ -221,7 +221,7 @@
  };
  $('[data-comms-close]').onclick=()=>close();launch.onclick=open;
  $('[data-comms-back]').onclick=()=>{const fromChat=!chat.hidden;showTrade(false);renderOffer();$(fromChat?'[data-comms-talk]':'[data-comms-action="trade"]').focus({preventScroll:true});};
- previewReply($('[data-comms-action="threaten"]'),()=>ref&&api().status(state,ref).fighting?dialogue.challenge:'');
+ previewReply($('[data-comms-action="threaten"]'),()=>ref&&api().status(state,ref).fighting?window.nativeCaptainVoices.speak(ref,'challenge'):'');
  for(const b of panel.querySelectorAll('[data-comms-action]'))b.onclick=()=>communicate(b.dataset.commsAction==='threaten'&&api().status(state,ref).fighting?'apologize':b.dataset.commsAction);
  for(const b of panel.querySelectorAll('[data-comms-category]'))b.onclick=()=>{category=b.dataset.commsCategory;page=0;renderTrade();};
  for(const b of panel.querySelectorAll('[data-comms-quantity]'))b.onclick=()=>{units=b.dataset.commsQuantity==='max'?'max':Number(b.dataset.commsQuantity);renderTrade();};

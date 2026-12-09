@@ -27,7 +27,8 @@
   function freight(ship, kind, at, quantity, name, port) {
     if (!(quantity > 0) || !name) return;
     const action = kind === 'loaded' ? 'took on' : 'delivered';
-    record(ship, kind, ship.system, at, `We ${action} ${quantity.toLocaleString('en-US', {maximumFractionDigits: 3})} t of ${name}${port ? ' at ' + port : ''}.`, {port});
+    const amount = quantity.toLocaleString('en-US', {maximumFractionDigits: 3});
+    record(ship, kind, ship.system, at, `We ${action} ${amount} t of ${name}${port ? ' at ' + port : ''}.`, {port, amount, cargoName:name});
   }
 
   function playerHit(state, ship, result, impact) {
@@ -101,7 +102,64 @@
     }
   }
 
-  function recall(state, status, words, memory) {
+  // Previous saves hold the captain's account in a small set of known forms.
+  // New events carry the delivery/transaction facts directly. An unfamiliar
+  // historical record is read verbatim rather than guessing its contents.
+  function story(ref, entry) {
+    const say = (key, ...args) => window.nativeCaptainVoices.speak(ref, key, ...args);
+    switch (entry.kind) {
+      case 'hit': return say('hit');
+      case 'help': return say('help');
+      case 'threaten': return say('threat');
+      case 'apologize':
+        if (entry.line.endsWith('I agreed.')) return say('peaceYes');
+        if (entry.line.endsWith('I turned you down.')) return say('peaceNo');
+        break;
+      case 'medical': return say('medic');
+      case 'repaired': return say('yard');
+      case 'hail': if (entry.who) return say('hailed', entry.who); break;
+      case 'loaded':
+      case 'delivered': {
+        const port = entry.port ? ' at ' + entry.port : '';
+        if (entry.cargoName) return say(entry.kind, entry.amount, entry.cargoName, port);
+        const body = port && entry.line.endsWith(port + '.') ? entry.line.slice(0, -port.length-1) + '.' : entry.line;
+        const match = /^We (?:took on|delivered) ([\d.,]+) t of (.+)\.$/.exec(body);
+        if (match) return say(entry.kind, match[1], match[2], port);
+        break;
+      }
+      case 'mined': {
+        const match = /^We cut an asteroid and brought aboard ([\d.,]+) t of (.+)\.$/.exec(entry.line);
+        if (match) return say('mined', match[1], match[2]);
+        break;
+      }
+      case 'trade': {
+        if (entry.lot && entry.verb) return say(entry.verb,entry.lot,entry.bars);
+        const match = /^We (sold you|bought from you) (.+) for ([\d.,]+) bars\.$/.exec(entry.line);
+        if (match) return say(match[1] === 'sold you' ? 'sold' : 'bought', match[2], match[3]);
+        break;
+      }
+      case 'dispute': {
+        const prefix = 'We had a dispute with ' + entry.who + ' over ';
+        if (entry.who && entry.line.startsWith(prefix)) return say('dispute', entry.who, entry.line.slice(prefix.length,-1));
+        break;
+      }
+      case 'witness':
+        if (entry.who && entry.line.startsWith('We saw ')) return say('witnessStart', entry.who);
+        if (entry.who && entry.line.startsWith('We picked up ')) return say('witnessEnd', entry.who);
+        break;
+    }
+    return entry.line;
+  }
+
+  function outcome(ref, entry) {
+    const line = entry.outcome, suffix = "'s engines went offline.";
+    if (line === 'Our engines went offline.') return window.nativeCaptainVoices.speak(ref, 'ourEngines');
+    if (line?.endsWith(suffix)) return window.nativeCaptainVoices.speak(ref, 'theirEngines', line.slice(0, -suffix.length));
+    return line;
+  }
+
+  function recall(state, status, words, memory, ref) {
+    const {speak} = window.nativeCaptainVoices;
     const ship = status.target.entity, question = words.replace(/^(?:and|but) /, '');
     const follow = memory.topic === 'experience' && continuation.test(question);
     const filter = follow ? memory.filter : subject(words);
@@ -115,26 +173,26 @@
       entry = index < 0 ? undefined : options[index + (next ? 1 : 0)];
     }
     if (!entry) {
-      let text = "Quiet watch. I haven't got a story on that score yet.";
-      if (follow) text = next || memory.id == null ? "That's all I remember on that subject." : "I've lost the details of that one.";
-      else if (filter === 'sold') text = "I don't recall selling you anything.";
-      else if (filter === 'bought') text = "I don't recall buying from you.";
-      else if (filter === 'trade') text = "I don't recall a deal between us, Captain.";
-      else if (filter === 'help') text = "I don't recall your drones working on our hull.";
-      else if (filter === 'player') text = status.contact.lastContactAt != null ? "I remember your hail, Captain." : "I don't recall dealing with you before, Captain.";
-      else if (filter === 'witness') text = "Nothing I've seen firsthand that I can report.";
+      let text = speak(ref, 'quietWatch');
+      if (follow) text = next || memory.id == null ? speak(ref, 'noMore') : speak(ref, 'forgot');
+      else if (filter === 'sold') text = speak(ref, 'neverSold');
+      else if (filter === 'bought') text = speak(ref, 'neverBought');
+      else if (filter === 'trade') text = speak(ref, 'neverTraded');
+      else if (filter === 'help') text = speak(ref, 'neverHelped');
+      else if (filter === 'player') text = status.contact.lastContactAt != null ? speak(ref, 'knownHail') : speak(ref, 'stranger');
+      else if (filter === 'witness') text = speak(ref, 'noWitness');
       return {text, memory: follow ? memory : {topic: 'experience', filter}};
     }
     const where = place(entry.system), location = [entry.port, where].filter(Boolean).join(', ');
-    let text = entry.line + (entry.outcome ? ' ' + entry.outcome : '');
+    let text = story(ref, entry) + (entry.outcome ? ' ' + outcome(ref, entry) : '');
     if (follow && !next) {
-      if (/^(?:and |but )?(?:where|which)/.test(words)) text = location ? `It was in ${location}.` : "I didn't log the position.";
+      if (/^(?:and |but )?(?:where|which)/.test(words) || question === 'tell me more' && !entry.outcome) text = location ? speak(ref, entry.kind === 'help' ? 'whereHelp' : 'whereEvent', location) : speak(ref, 'noPosition');
       else if (/when|ago/.test(words)) {
         const minutes = Math.floor(Math.max(0, clock(state) - entry.at) / 60);
-        text = minutes < 1 ? 'Less than a minute ago, by our ship clock.' : `About ${minutes} shipboard minute${minutes === 1 ? '' : 's'} ago.`;
-      } else if (/fired first/.test(words)) text = "I can't say who fired first.";
-      else if (/who/.test(words)) text = entry.who ? `${entry.who}. That's who I remember.` : entry.player ? 'You and my crew, Captain.' : "I didn't log another ship's name.";
-      else if (/end|next|survive|escape|destroyed|make it/.test(words)) text = entry.outcome || "That's as much as I can vouch for.";
+        text = minutes < 1 ? speak(ref, 'recent') : speak(ref, 'minutes', minutes, minutes === 1 ? '' : 's');
+      } else if (/fired first/.test(words)) text = speak(ref, 'firstShot');
+      else if (/who/.test(words)) text = entry.who ? speak(ref, 'who', entry.who) : entry.player ? speak(ref, 'us') : speak(ref, 'unknownWho');
+      else if (/end|next|survive|escape|destroyed|make it|tell me more/.test(words)) text = outcome(ref, entry) || speak(ref, 'unknownEnd');
     }
     return {text, memory: {topic:'experience', id:entry.id, filter}};
   }

@@ -84,15 +84,9 @@
   const ids = Object.keys(greetings).map(Number);
 
   // A crew's voice survives reopening, travel and reload, including old saves.
-  function crewHash(ref, topic) {
-    let hash = 2166136261;
-    for (const character of `${topic}:${ref.category}:${ref.id}:${ref.generation || 0}`) {
-      hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-    }
-    return (hash ^ (hash >>> 16)) >>> 0;
-  }
+  const {crewHash, speak} = window.nativeCaptainVoices;
 
-  function greeting(state, ref) {
+  function greetingId(state, ref) {
     const start = crewHash(ref, 'hail') % ids.length;
     for (let offset = 0; offset < ids.length; offset++) {
       const id = ids[(start + offset) % ids.length];
@@ -105,27 +99,34 @@
         if (id === 40 && (!(state.localPrestige?.[29] < 0) ||
             window.nativeShipComms.ceasefireForRegion(state, 29, 13))) continue;
       }
-      return greetings[id];
+      return id;
     }
   }
 
+  function greeting(state, ref) {
+    const id = greetingId(state, ref);
+    return window.nativeCaptainVoices.greeting(ref, id, greetings[id]);
+  }
+
+  function topic(state, ref) {
+    const id = greetingId(state, ref);
+    return {topic: 'greeting', id};
+  }
+
   const format = n => n.toLocaleString('en-US', {maximumFractionDigits: 3});
-  function tradeQuote(direction, row, maximum) {
+  function tradeQuote(direction, row, maximum, ref) {
     if (row.equipment || row.unit?.trim() !== 't' || !(maximum > 0)) return '';
     const tons = format(maximum), price = format(row.unitPrice);
     return direction === 'sell'
-      ? `I am in the market for up to ${tons} tons of ${row.name}. If you have some I'll gladly buy them for ${price} bars per ton.`
-      : `I have ${tons} tons of ${row.name} if you're interested. Price is firm at ${price} per ton.`;
+      ? speak(ref, 'hoverBuy', tons, row.name, price)
+      : speak(ref, 'hoverSell', tons, row.name, price);
   }
   window.nativeShipHailDialogue = Object.freeze({
-    greeting, tradeQuote,
+    greeting, topic, tradeQuote,
     topicFor: text => text === greetings[39] ? {topic: 'rumor', id: 'earth-kataan-probe'} : {},
     wantedFreight: (ref, goods) => crewHash(ref, 'freight') % goods.length,
-    scan: name => `My scans indicate you have some ${name} in your cargo hold. Would you like to sell some?`,
-    static: 'zzzzsssshhhhhh....',
-    busy: 'Are we done here? I am on a busy schedule.',
-    challenge: 'What do you want?',
-    accepted: 'Apology accepted...do not let it happen again.',
-    rejected: "Apology not accepted. I'm going to enjoy destroying your ship."
+    scan: (name, ref) => speak(ref, 'scan', name),
+    static: speak(null, 'static'), busy: speak(null, 'busy'), challenge: speak(null, 'challenge'),
+    accepted: speak(null, 'accepted'), rejected: speak(null, 'rejected')
   });
 })();

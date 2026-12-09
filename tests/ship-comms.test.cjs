@@ -209,7 +209,7 @@ async function battle(){
  return {...f,ally:actors[0],foreign:actors[1]};
 }
 test('combat blocks trading and replaces further threats with an apology; rejection preserves the whole fight',async()=>{
- const {s,h,ally,w,api,ref}=await battle();assert.equal(api.status(s,ref).fighting,true);assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/fighting/);
+ const {s,h,ally,w,api,ref}=await battle();assert.equal(api.status(s,ref).fighting,true);assert.equal(api.quote(s,ref,{key:'freight:hold'}).error,w.nativeCaptainVoices.speak(ref,'tradeFight'));
  assert.equal(api.respond(s,ref,'threaten',save).ok,false);
  s.shipCommunications.contacts[`${ref.category}:${ref.id}:${ref.generation}`].apologySeed=apologySeed(true);
  const result=api.respond(s,ref,'apologize',save);assert.equal(result.ok,true);assert.equal(result.accepted,false);assert.equal(h.retaliationTargetId,'player');assert.equal(ally.retaliationTargetId,'player');assert.equal(api.status(s,ref).fighting,true);assert.equal(s.shipCommunications.ceasefires,undefined);
@@ -238,7 +238,7 @@ test('a new actual player attack breaks the ceasefire while automatic fleet fire
  const automatic=w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,h,{category:'civilian'}),target:w.nativeShipDefinitions.describe(s,s,{category:'player'}),selection:{slot:0}});
  assert.equal(automatic.reason,'ceasefire');assert.equal(api.status(s,ref).fighting,false);
  w.nativeWeaponLoadout.refit(s,[15]);const fired=w.nativeCombatShots.fireFor({state:s,shooter:w.nativeShipDefinitions.describe(s,s,{category:'player'}),target:w.nativeShipSystems.resolve(s,h.id,s.system),selection:{slot:0}});
- assert.equal(fired.ok,true);assert.equal(api.ceasefireFor(s,h),null);assert.equal(api.status(s,ref).fighting,true);assert.match(api.quote(s,ref,{key:'freight:hold'}).error,/fighting/);
+ assert.equal(fired.ok,true);assert.equal(api.ceasefireFor(s,h),null);assert.equal(api.status(s,ref).fighting,true);assert.equal(api.quote(s,ref,{key:'freight:hold'}).error,w.nativeCaptainVoices.speak(ref,'tradeFight'));
 });
 test('a durable accepted apology replays pending fleet cleanup after reload before any renewed attack',async()=>{
  const {s,h,ally,w,api,ref}=await battle();let durable;
@@ -262,22 +262,23 @@ test('original hails are stable across reload and filter the two Blender reports
  const lines=()=>new Set(crewIds.map(crew=>dialogue.greeting(s,crew)));
  s.planetGovts={29:13};s.planetPopulationCounts={29:3e9};s.localPrestige={29:-1};
  const all=lines();
- assert.equal(all.size,77);
+ assert.equal(all.size,77*4);
+ assert.equal(new Set(crewIds.filter(r=>w.nativeCaptainVoices.profile(r)===0).map(r=>dialogue.greeting(s,r))).size,77);
  assert.ok([...all].some(text=>text.includes('artifacts on Iconia')));
  assert.ok([...all].some(text=>text.includes('Bajoran sailing ships')));
  for(const absent of ['Bajoran wormhole','Teposians','colonizing small planets','greatly rewarded']){
   assert.equal([...all].some(text=>text.includes(absent)),false);
  }
  s.shipCommunications={version:1,contacts:{},history:[],ceasefires:[{system:29,government:13,participants:[]}]};
- assert.equal(lines().size,76);
+ assert.equal(lines().size,76*4);
  s.shipCommunications.ceasefires=[];s.localPrestige[29]=0;
- assert.equal(lines().size,76);
+ assert.equal(lines().size,76*4);
  assert.equal([...lines()].some(text=>text.includes('attack you')),false);
  s.planetPopulationCounts[29]=0;
- assert.equal(lines().size,75);
+ assert.equal(lines().size,75*4);
  assert.equal([...lines()].some(text=>text.includes('Blender')),false);
  s.planetPopulationCounts[29]=3e9;s.planetGovts[29]=1;
- assert.equal(lines().size,75);
+ assert.equal(lines().size,75*4);
  const expected=dialogue.greeting(s,ref);
  assert.equal(api.respond(s,ref,'greet',save).text,expected);
  assert.equal(dialogue.greeting(copy(s),{...ref}),expected);
@@ -288,14 +289,14 @@ test('cargo scan requests only freight the captain can actually buy and never gr
  const wanted=dialogue.wantedFreight(ref,w.nativeSolEconomy.goods);
  s.solFreightHold={[wanted]:2};h.credits=50000;
  const original=dialogue.greeting(s,ref);
- assert.equal(api.opening(s,ref).text,dialogue.scan(w.nativeSolEconomy.goods[wanted]));
+ assert.equal(api.opening(s,ref).text,dialogue.scan(w.nativeSolEconomy.goods[wanted],ref));
  assert.equal(api.quote(s,ref,{direction:'sell',key:'freight:'+wanted}).ok,false);
  assert.equal(api.respond(s,ref,'greet',save).text,original);
  h.credits=0;assert.equal(api.opening(s,ref).text,original);h.credits=50000;
  s.solFreightHold={};s.localContracts=[{id:'sealed',good:wanted,tons:2}];
  assert.equal(api.opening(s,ref).text,original);
  h.retaliationTargetId='player';h.retaliationUntil=w.nativeSimulation.seconds(s)+60;
- assert.equal(api.opening(s,ref).text,dialogue.static);
+ assert.equal(api.opening(s,ref).text,w.nativeCaptainVoices.speak(ref,'static'));
 });
 
 test('typed cargo questions read real cargo, switch to spare stock, then recheck the price on every follow-up',async()=>{
@@ -303,19 +304,19 @@ test('typed cargo questions read real cargo, switch to spare stock, then recheck
  h.task={id:'delivery',status:'active',kind:'freight',destination:{system:24,port:0}};
  h.fleetStores={version:1,stacks:{'freight:4':6}};
  for(const question of ['What are you hauling?','whats in your hold','Carrying anything?']){
-  assert.match(ask(question),/Food\. 8 t.*spoken for/);
+  assert.equal(ask(question),w.nativeCaptainVoices.speak(ref,'manifest','Food',8,' t',w.nativeCaptainVoices.speak(ref,'committed')));
  }
- assert.match(ask('Can I buy some?'),/spoken for.*sell you Fuel/);
+ assert.equal(ask('Can I buy some?'),w.nativeCaptainVoices.speak(ref,'reserved')+' '+w.nativeCaptainVoices.speak(ref,'insteadSell','Fuel'));
  const price=api.rows(s,ref).find(row=>row.key==='freight:4').unitPrice;
  assert.match(ask('How much?'),new RegExp(price+' bars per ton.*6 t'));
  assert.equal(api.status(s,ref).contact.tradeApproved,undefined);
  assert.equal(api.quote(s,ref,{key:'freight:4'}).ok,false);
  assert.equal(h.fleetStores.stacks['freight:4'],6);
  delete h.fleetStores.stacks['freight:4'];
- assert.match(ask('What does that cost?'),/off the manifest/);
+ assert.equal(ask('What does that cost?'),w.nativeCaptainVoices.speak(ref,'lotGone','Fuel'));
  assert.match(ask('Where are you headed?'),/Iconia/);
  assert.match(ask('who are you'),new RegExp(h.name));
- h.task=null;assert.match(ask('Next stop?'),/No course/);
+ h.task=null;assert.equal(ask('Next stop?'),w.nativeCaptainVoices.speak(ref,'noCourse'));
 });
 
 test('different captains, replacement crews and old saves keep independent conversation context',async()=>{
@@ -326,7 +327,7 @@ test('different captains, replacement crews and old saves keep independent conve
  delete other.journey;w.nativeNpcLives.refreshLocation(s,other);w.nativeShipSystems.refreshShip(s,other,'civilian');
  const next=api.reference(w.nativeShipSystems.resolve(s,other.id,1));
  assert.deepEqual(copy(api.chatHistory(s,next)),[]);
- assert.match(api.respond(s,next,'chat',save,'What are you carrying?').text,/Ore\. 3 t/);
+ assert.equal(api.respond(s,next,'chat',save,'What are you carrying?').text,w.nativeCaptainVoices.speak(next,'manifest','Ore',3,' t',''));
  assert.equal(api.status(s,ref).contact.chat.name,'Food');
  assert.ok(api.respond(s,ref,'chat',save,'thanks').ok);
  const saved=copy(s);
@@ -354,22 +355,22 @@ test('artifact leads respect clue unlocks, inventory, follow-up locations and re
  const {api,s,w,ref}=await setup();
  w.nativeCollectables={catalog:[{id:'earth-kataan-probe'}],get:id=>({id}),clues:()=>({available:false})};
  const ask=m=>api.respond(s,ref,'chat',save,m).text;
- assert.match(ask('What have you heard about Iconia?'),/Nobody gave me coordinates/);
+ assert.equal(ask('What have you heard about Iconia?'),w.nativeCaptainVoices.speak(ref,'noCoordinates'));
  w.nativeCollectables.clues=()=>({available:true,text:'Found something near the old relay.',reference:{name:'Syrren',system:'Iconia'}});
- assert.match(ask('Any rumors?'),/old relay/);assert.match(ask('Where exactly?'),/Syrren.*Iconia/);
- assert.match(ask('What will Earth pay for the artifact?'),/bounty/);
- assert.match(ask('Will Earth pay me for it?'),/buyer/);
- s.collectables=[{id:'earth-kataan-probe'}];assert.match(ask('Where exactly?'),/your own collection/);
- assert.match(ask('Any more leads?'),/Nothing fresh/);
+ assert.equal(ask('Any rumors?'),w.nativeCaptainVoices.clue(ref,'earth-kataan-probe','Found something near the old relay.',{name:'Syrren',system:'Iconia'}));assert.match(ask('Where exactly?'),/Syrren.*Iconia/);
+ assert.equal(ask('What will Earth pay for the artifact?'),w.nativeCaptainVoices.speak(ref,'noBounty'));
+ assert.equal(ask('Will Earth pay me for it?'),w.nativeCaptainVoices.speak(ref,'noBuyer'));
+ s.collectables=[{id:'earth-kataan-probe'}];assert.equal(ask('Where exactly?'),w.nativeCaptainVoices.speak(ref,'found'));
+ assert.equal(ask('Any more leads?'),w.nativeCaptainVoices.speak(ref,'noLead'));
 });
 
 test('typed offers distinguish player sales, blocked cargo and stale or unaffordable quotes',async()=>{
- const {api,ref,s,h}=await setup(),ask=m=>api.respond(s,ref,'chat',save,m).text;
+ const {api,ref,s,h,w}=await setup(),ask=m=>api.respond(s,ref,'chat',save,m).text;
  const playerPrice=api.rows(s,ref,'sell').find(row=>row.key==='freight:5').unitPrice;
- assert.match(ask('Will you buy my food?'),new RegExp('pay '+playerPrice+' bars per ton for Food'));
+ assert.equal(ask('Will you buy my food?'),w.nativeCaptainVoices.speak(ref,'buyQuote',playerPrice,'Food',6));
  h.credits=0;assert.match(ask('how much?'),/credits/);
- assert.match(ask('Can I buy medicine?'),/don.t see any Medicine/);
- ask('What cargo?');h.cargo.good=0;assert.match(ask('Can I buy it?'),/off the manifest/);
+ assert.equal(ask('Can I buy medicine?'),w.nativeCaptainVoices.speak(ref,'missingGood','Medicine','our'));
+ ask('What cargo?');h.cargo.good=0;assert.equal(ask('Can I buy it?'),w.nativeCaptainVoices.speak(ref,'lotGone','Food'));
  for(let i=0;i<45;i++)ask('thanks');
  assert.equal(api.chatHistory(s,ref).length,40);
 });
@@ -378,7 +379,7 @@ test('a first typed follow-up to a scan uses the direction and commodity in the 
  const {api,s,ref,w}=await setup();
  const goods=w.nativeSolEconomy.goods,id=w.nativeShipHailDialogue.wantedFreight(ref,goods);
  s.solFreightHold={[id]:3};
- const opening=api.opening(s,ref);assert.match(opening.text,/scans indicate/);
+ const opening=api.opening(s,ref);assert.equal(opening.text,w.nativeShipHailDialogue.scan(goods[id],ref));
  const answer=api.respond(s,ref,'chat',save,'How much?');
  assert.equal(answer.ok,true);assert.ok(answer.text.includes('pay')&&answer.text.includes(goods[id]));
  assert.equal(api.status(s,ref).contact.tradeApproved,undefined);
@@ -387,27 +388,27 @@ test('a first typed follow-up to a scan uses the direction and commodity in the 
 test('captains remember a settled sale, recognize the player and keep the original system across a return hail',async()=>{
  const {api,ref,s,h,w}=await setup();
  const ask=words=>api.respond(s,ref,'chat',save,words).text;
- assert.match(ask('Have we met before?'),/recall dealing with you before/);
+ assert.equal(ask('Have we met before?'),w.nativeCaptainVoices.speak(ref,'stranger'));
  assert.ok(api.respond(s,ref,'trade',save).trade);
  assert.ok(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:2},save).ok);
  assert.match(ask('Do you remember me?'),/sold you 2 t Food/);
  assert.match(ask('Can we trade?'),/bars per ton/);
- assert.match(ask('Did you buy from me?'),/don't recall buying/);
+ assert.equal(ask('Did you buy from me?'),w.nativeCaptainVoices.speak(ref,'neverBought'));
  assert.match(ask('Did you sell me anything?'),/sold you 2 t Food/);
  assert.match(ask('Have we ever traded?'),/sold you 2 t Food/);
  const trade=copy(h.captainJournal);
  assert.equal(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:1},()=>({ok:false})).ok,false);
  assert.deepEqual(copy(h.captainJournal),trade);
  s.system=h.system=2;w.nativeNpcLives.refreshLocation(s,h);w.nativeShipSystems.refreshShip(s,h,'civilian');
- assert.match(ask('Where was that?'),/in Sol/);
- assert.match(ask('How long ago?'),/ship clock/);
- assert.match(ask('What else?'),/all I remember/);
+ assert.equal(ask('Where was that?'),w.nativeCaptainVoices.speak(ref,'whereEvent','Sol'));
+ assert.equal(ask('How long ago?'),w.nativeCaptainVoices.speak(ref,'recent'));
+ assert.equal(ask('What else?'),w.nativeCaptainVoices.speak(ref,'noMore'));
 });
 
 test('a captain recalls threats even while hostile, while another crew has its own answer',async()=>{
  const {api,s,h,w,ref}=demandFixture(await setup(),{armed:false});
  assert.ok(api.respond(s,ref,'threaten',save).ok);
- assert.match(api.respond(s,ref,'chat',save,'What happened between us?').text,/You threatened my crew/);
+ assert.equal(api.respond(s,ref,'chat',save,'What happened between us?').text,w.nativeCaptainVoices.speak(ref,'threat'));
  const tug=s.solEconomy.freighters[0],status={target:{entity:tug},contact:{}};
  const other=w.nativeCaptainExperiences.recall(s,status,'what happened between us',{});
  assert.match(other.text,/recall dealing with you before/);
@@ -429,4 +430,85 @@ test('older log entries have unknown locations and cannot cross a replacement ge
  assert.match(memory.recall(s,status,'your story',{}).text,/Quiet watch/);
  memory.freight(h,'loaded',99,4,'Water','Mars');
  assert.equal(h.captainJournal.entries.length,1);assert.match(memory.recall(s,status,'your story',{}).text,/4 t of Water at Mars/);
+});
+
+test('each authored exchange keeps all four deliveries, the original facts, and literal player-supplied text',async()=>{
+ const {w,ref}=await setup(),voices=w.nativeCaptainVoices,refs=[];
+ for(let id=0;refs.filter(Boolean).length<4;id++){
+  const crew={...ref,id:String(id)};refs[voices.profile(crew)]=crew;
+ }
+ const source=fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/captain-voices.js'),'utf8');
+ const keys=[...source.matchAll(/^    "([a-z][A-Za-z]+)": \[$/gm)].map(match=>match[1]);
+ assert.equal(keys.length,112);
+ const args=['<Captain $& {1}>','{x} $1','Ore {0}','Epsilon'];
+ for(const key of keys){
+  const lines=refs.map(crew=>voices.speak(crew,key,...args));
+  assert.equal(new Set(lines).size,4,key);
+  for(const line of lines){
+   assert.equal(line.includes('undefined'),false,key);
+   for(const arg of args)assert.equal(line.includes(arg),lines[0].includes(arg),key+' dropped a fact');
+  }
+ }
+});
+
+test('every eligible hail and artifact clue supports its own speaker across a follow-up',async()=>{
+ const f=await setup({corridors:true}),{s,w,ref,api}=f,voices=w.nativeCaptainVoices,seen=new Set(),speakers=[];
+ for(const file of ['collectable-sites.js','collectables.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
+ s.planetGovts={29:13};s.planetPopulationCounts={29:3e9};s.localPrestige={29:-1};
+ for(let id=0;id<10000&&seen.size<308;id++){
+  const crew={...ref,id:String(id)},profile=voices.profile(crew),g=w.nativeShipHailDialogue;
+  const memory=g.topic(s,crew),key=profile+'/'+memory.id;
+  if(seen.has(key))continue;
+  seen.add(key);speakers[profile]=crew;
+  const status={...api.status(s,ref),contact:{chat:memory}};
+  const greeting=g.greeting(s,crew);
+  const question=memory.id===28?'Did you get your money back?':'What happened next?';
+  const follow=w.nativeCaptainConversation.answer(s,crew,status,question);
+  assert.equal(follow.text,voices.followUp(crew,memory.id),key);
+  assert.notEqual(follow.text,greeting,key);assert.deepEqual(copy(follow.memory),{...copy(memory),told:true});
+  status.contact.chat=follow.memory;
+  assert.equal(w.nativeCaptainConversation.answer(s,crew,status,'Go on').text,voices.speak(crew,'noMore'));
+ }
+ assert.equal(seen.size,308);
+ const catalog=w.nativeCollectables.catalog;
+ assert.equal(catalog.length,24);
+ for(const item of catalog){
+  // Leave this artifact in space. All its real milestones have been earned.
+  s.collectables=catalog.filter(entry=>entry!==item).map(({id})=>({id}));
+  const clue=w.nativeCollectables.clues(s,item.id),texts=new Set();
+  assert.equal(clue.available,true);
+  for(const crew of speakers){
+   const status={...api.status(s,ref),contact:{chat:{topic:'route'}}};
+   const turn=w.nativeCaptainConversation.answer(s,crew,status,'Any artifact leads?');
+   assert.equal(turn.memory.id,item.id);
+   if(voices.profile(crew)===0)assert.equal(turn.text,clue.text);
+   texts.add(turn.text);status.contact.chat=turn.memory;
+   const next=w.nativeCaptainConversation.answer(s,crew,status,'Where exactly?');
+   assert.ok(next.text.includes(clue.reference.name)&&next.text.includes(clue.reference.system));
+   assert.equal(next.text,voices.speak(crew,'landmark',clue.reference.name,clue.reference.system));
+  }
+  assert.equal(texts.size,4,item.id);
+ }
+});
+
+test('saved repair memories recall the speaker, then the original location in that same voice',async()=>{
+ const {w,s,ref,h,api}=await setup(),speakers=[];
+ for(let id=0;speakers.filter(Boolean).length<4;id++){
+  const crew={...ref,id:String(id)};speakers[w.nativeCaptainVoices.profile(crew)]=crew;
+ }
+ w.nativeCaptainExperiences.record(h,'help',1,0,'Your repair drones patched our hull. My engineer remembers you.',{player:true});
+ const expected=[
+  ['Your repair drones patched our hull.', 'It was in Sol.'],
+  ['You patched my hull for free.', "Sol. If you're filling out an invoice, I've never heard of it."],
+  ['Heard your drones tapping through the deck.', 'Sol. Hear a noise like that anywhere else, I reach for a wrench.'],
+  ['I knew the sound of your drones before I knew your voice.', 'Sol. That\'s where you earned a very appreciative wave from this bridge.']
+ ];
+ for(const [index,crew] of speakers.entries()){
+  const status={...api.status(s,ref),contact:{chat:{topic:'route'}}};
+  const first=w.nativeCaptainConversation.answer(s,crew,status,'Remember me?');
+  assert.ok(first.text.includes(expected[index][0]));
+  const restored=copy(status);restored.target.entity.system=24;restored.contact.chat=copy(first.memory);
+  const second=w.nativeCaptainConversation.answer(s,copy(crew),restored,'Where was that?');
+  assert.equal(second.text,expected[index][1]);
+ }
 });
