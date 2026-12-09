@@ -3,7 +3,7 @@ const {fixture}=require('./npc-economy-fixture.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v)),save=()=>({ok:true});
 async function setup(options={}){
  const f=await fixture({full:false,economic:false,regional:true,...options}),w=f.window,s=f.state,h=f.ship;
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
  Object.assign(s,{shipName:'Wayfarer',system:1,x:90000,y:90000,hull:50,phase:'flight',landed:false,latinum:10000,deuranium:0,minerals:{trellium:10},solFreightHold:{5:6},localContracts:[]});
  Object.assign(h,{system:1,x:90100,y:90000,hull:100,phase:'holding',credits:5000,cargo:{good:5,tons:8},oreHold:0});
  for(const key of ['localLeg','journey','task','retaliationTargetId','retaliationId','factionResponse'])delete h[key];
@@ -124,7 +124,7 @@ test('a saved offer transfers real cargo and credits for free once, then further
  const f=demandFixture(await setup()),{api,ref,s,h,w}=f,before={cargo:h.cargo.tons,money:s.latinum+h.credits,latinum:s.latinum};
  assert.equal(api.respond(s,ref,'threaten',save).ok,true);const offer=api.offerStatus(s,ref);assert.equal(offer.ok,true);assert.ok(offer.quantity>0);
  const saved=copy(s),reload=await fixture({saved,economic:false,regional:true});
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
  assert.equal(reload.window.nativeShipComms.offerStatus(reload.state,ref).offer.id,offer.offer.id);
  const taken=w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save);assert.equal(taken.ok,true);assert.equal(s.latinum,before.latinum+offer.credits);assert.equal(s.latinum+h.credits,before.money);
  assert.equal(h.cargo.tons,before.cargo-offer.quantity);assert.equal(s.solFreightHold[5],6+offer.quantity);
@@ -228,7 +228,7 @@ test('accepted apologies cancel only the participating fight shots, preserve spe
  const ours=fire(h),theirs=fire(foreign),remote=fire(ally);assert.equal(ours.ok,true,JSON.stringify({error:ours.error,reason:ours.reason}));assert.equal(theirs.ok,true,JSON.stringify({error:theirs.error,reason:theirs.reason}));assert.equal(remote.ok,true);remote.event.system=2;const ready=h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt;
  assert.equal(api.respond(s,ref,'apologize',save).accepted,true);assert.equal(ours.event.cancelled,true);assert.equal(remote.event.cancelled,true);assert.notEqual(theirs.event.cancelled,true);assert.equal(h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt,ready);
  const reload=await fixture({saved:copy(s),economic:false,regional:true});
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
  const a=reload.state.civilianTraffic.ships.find(v=>v.id===h.id),b=reload.state.civilianTraffic.ships.find(v=>v.id===ally.id);
  assert.equal(reload.window.nativeShipComms.status(reload.state,ref).fighting,false);assert.equal(reload.window.nativeFactionDefence.target(reload.state,a),null);assert.equal(reload.window.nativeFactionDefence.target(reload.state,b),null);
  reload.step();assert.notEqual(a.retaliationTargetId,'player');assert.notEqual(b.retaliationTargetId,'player');
@@ -244,7 +244,7 @@ test('a durable accepted apology replays pending fleet cleanup after reload befo
  const {s,h,ally,w,api,ref}=await battle();let durable;
  assert.equal(api.respond(s,ref,'apologize',()=>{durable=copy(s);return {ok:true};}).accepted,true);
  assert.ok(durable.shipCommunications.peacePending.length);assert.equal(durable.civilianTraffic.ships.find(v=>v.id===h.id).retaliationTargetId,'player');
- const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
+ const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
  loaded.step();for(const id of [h.id,ally.id]){const ship=loaded.lives.find(loaded.state,id);assert.notEqual(ship.retaliationTargetId,'player');assert.equal(loaded.window.nativeShipComms.fighting(loaded.state,ship),false);}
  assert.equal(loaded.state.shipCommunications.peacePending.length,0);
 });
@@ -607,4 +607,65 @@ test('existing saves adopt firsthand history once, retain it past journal evicti
  restored.lifeGeneration=(restored.lifeGeneration||0)+1;assert.equal(trust.terms(s,restored).personal,null);
  mem.record(restored,'trade',1,70,'We traded.',{player:true,bars:5,verb:'bought'});
  assert.equal(restored.captainTrust.score,1);assert.equal(h.captainTrust.score,8);
+});
+
+test('home and temperament stay with a crew after changing jobs or its operating base',async()=>{
+ const {api,ref,s,h,w}=await setup({corridors:true});
+ h.homeBase={system:1,port:5};
+ const ask=text=>api.respond(s,ref,'chat',save,text).text;
+ const origin=ask('Where do you call home?');
+ assert.match(origin,/Mars, Sol/);
+ const sentiment=ask('Miss it?'),why=ask('How come?');
+ assert.notEqual(sentiment,why);
+ assert.equal(ask('Which system?'),origin);
+ h.homeBase={system:2,port:0};h.task={status:'active',kind:'freight',destination:{system:1,port:3},reason:'Deliver food to Earth.'};
+ assert.match(ask('What are you doing out here?'),/8 t/);
+ assert.match(ask('How come?'),/Deliver food to Earth/);
+ assert.match(ask('Next stop?'),/Earth/);
+ assert.match(ask('What are you carrying?'),/Food/);
+ assert.equal(ask('Where are you from?'),origin);
+ assert.equal(ask('Miss it?'),sentiment);
+ assert.equal(w.nativeCaptainSocial.answer(s,ref,api.status(s,ref),'where is the nearest station',{},()=>{}),null);
+});
+
+test('opinions cite the actual encounter and flag after a flag change, journal rollover and reload',async()=>{
+ const {api,ref,s,h,w}=await setup();
+ const ask=text=>api.respond(s,ref,'chat',save,text).text;
+ s.faction=2;
+ api.respond(s,ref,'trade',save);
+ assert.ok(w.nativeNpcLives.tradeWithPlayer(s,ref,{key:'freight:hold',quantity:2},save).ok);
+ const sale=h.captainJournal.entries[0];
+ assert.equal(sale.playerGovernmentId,2);
+ const receipt=w.nativeCaptainExperiences.story(ref,sale);
+ s.faction=1;
+ w.nativeCaptainExperiences.recordPlayer(s,h,'help',2,130,'Repairs completed.');
+ assert.match(ask('How do you feel about the Klingons?'),/Klingon Empire/);
+ assert.equal(ask('How come?'),receipt);
+ assert.match(ask('You mean me?'),/Klingon Empire/);
+ assert.equal(ask('Where was that?'),w.nativeCaptainVoices.speak(ref,'whereEvent','Sol'));
+ assert.match(ask('What about the Earth Empire?'),/Earth Empire/);
+ assert.equal(ask('Why?'),w.nativeCaptainVoices.speak(ref,'help'));
+ assert.match(ask('Where was that?'),/Orion/);
+ for(let i=0;i<16;i++)w.nativeCaptainExperiences.record(h,'ambient'+i,2,i+155,'Quiet watch.');
+ const restored=copy(h);
+ assert.ok(!restored.captainJournal.entries.some(e=>e.kind==='trade'));
+ const status={target:{entity:restored},contact:{}},opinion=w.nativeCaptainSocial.answer(s,ref,status,'your thoughts on klingons',{},null);
+ assert.equal(w.nativeCaptainSocial.answer(s,ref,status,'how come',opinion.memory,null).text,receipt);
+ assert.equal(w.nativeCaptainSocial.answer(s,ref,status,'wait you remember me',opinion.memory,null).text.includes(receipt),true);
+ restored.lifeGeneration=(restored.lifeGeneration||0)+1;
+ assert.equal(w.nativeCaptainSocial.answer(s,{...ref,generation:restored.lifeGeneration},status,'your thoughts on klingons',{},null).memory.event,undefined);
+});
+
+test('legacy memories and failed writes never pin a fictitious player flag or home',async()=>{
+ const {api,ref,s,h,w}=await setup();s.faction=2;
+ w.nativeCaptainExperiences.record(h,'help',2,1,'Your drones repaired us.',{player:true});
+ assert.deepEqual(w.nativeCaptainTrust.read(h).flags,undefined);
+ const ask=text=>api.respond(s,ref,'chat',save,text).text;
+ ask('Do you like Klingons?');
+ assert.doesNotMatch(ask('Why?'),/drone|repair/i);
+ assert.equal(ask('Wait, you remember me?'),w.nativeCaptainVoices.speak(ref,'help'));
+ const contact=api.status(s,ref).contact;
+ assert.equal(api.respond(s,ref,'chat',()=>({ok:false,error:'Disk full'}),'Are you homesick?').ok,false);
+ assert.deepEqual(api.status(s,ref).contact,contact);
+ assert.equal(contact.home,undefined);
 });

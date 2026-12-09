@@ -137,6 +137,27 @@ The artifact dialogue draws from the 24 real collectible sites. The speaker
 keeps the same style in a trade preview, a typed follow-up and a later hail,
 including when recalling a journal entry from an older save.
 
+A captain gives the home port from their saved base on the first home question.
+That answer survives a transfer to another operating base. Their feelings about
+home follow the same crew across visits. Work and destination answers use the
+current assignment. Completed player dealings record the flag flown at the
+time. A crew keeps one encounter per flag beyond the short journal. An older
+log with no flag still supports personal recognition.
+
+Common questions use the built-in text rules immediately. Opening the typed
+channel starts a single-threaded, same-origin MiniLM sentence matcher in a
+worker when supported. Data Saver skips it. Once ready, the matcher can route
+an unfamiliar phrase to an authored answer. It receives only the current
+question. Its topics are read-only. A low-confidence match, slow response or
+unavailable download falls back to the regular dialogue. The first model
+download is about 34 MB including the tokenizer and one WebAssembly engine.
+
+For a local checkout, run `python tools/prepare_captain_language.py` once
+to install the pinned assets. The publisher performs the same step before
+creating the deployment receipt. Source URLs, byte lengths and SHA-256 hashes
+are in `captain-language/assets.json`. Run the typed browser test with
+`--captain-chat --captain-model` to exercise an offline paraphrase after loading.
+
 Run the dedicated end-to-end typed conversation test with
 `python tests/browser-ship-comms.py --captain-chat`. Append `--webkit` to
 exercise touch controls with the iPhone device profile. The Chromium scenario

@@ -1748,7 +1748,11 @@
   }
 
   function speak(ref, key, ...values) {
-    const line = replies[key][profile(ref)];
+    return render(ref, replies[key], ...values);
+  }
+
+  function render(ref, variants, ...values) {
+    const line = variants[profile(ref)];
     return line.replace(/\{(\d+)\}/g, (_, index) => String(values[index]));
   }
 
@@ -1766,5 +1770,5 @@
     return take.replace(/\{(place|system)\}/g, (_, part) => part === 'system' ? landmark.system : landmark.name + ' in ' + landmark.system);
   }
 
-  window.nativeCaptainVoices = Object.freeze({crewHash, profile, speak, greeting, followUp, clue});
+  window.nativeCaptainVoices = Object.freeze({crewHash, profile, render, speak, greeting, followUp, clue});
 })();

@@ -14,7 +14,7 @@
     const entries = ship.captainJournal ? journal(ship) : legacy(ship);
     // One attack can register many impacts. Keep one recollection per burst.
     if (kind === 'hit' && entries.some(e => e.kind === kind && e.system === system && at >= e.at && at - e.at < 60)) return;
-    window.nativeCaptainTrust.observe(ship, kind, at, facts);
+    window.nativeCaptainTrust.observe(ship, kind, at, {...facts, system, line});
     const lastSerial = ship.captainJournal?.generation === generation(ship) ? ship.captainJournal.serial : 0;
     const serial = (lastSerial || 0) + 1;
     const id = facts.incident == null ? serial : 'dispute-' + facts.incident;
@@ -23,6 +23,11 @@
     const kept = entries.filter(e => (entry.incident == null || e.incident !== entry.incident) &&
       (e.kind !== kind || ++sameKind < 3));
     ship.captainJournal = {generation: generation(ship), serial, entries: [entry, ...kept].slice(0, limit)};
+  }
+
+  function recordPlayer(state, ship, kind, system, at, line, facts = {}) {
+    const flag = window.nativeCaptainTrust.playerFlag(state);
+    record(ship, kind, system, at, line, {...facts, player:true, ...(flag ? {playerGovernmentId:flag.id} : {})});
   }
 
   function freight(ship, kind, at, quantity, name, port) {
@@ -34,7 +39,7 @@
 
   function playerHit(state, ship, result, impact) {
     if (result.amount > 0 && !result.destroyed && !impact.physicalContact && (impact.source || impact.sourceId != null) && window.nativeFactionDefence?.sourceId(impact) === 'player')
-      record(ship, 'hit', ship.system, clock(state), 'Your weapons hit my ship. My crew remembers that.', {player: true});
+      recordPlayer(state, ship, 'hit', ship.system, clock(state), 'Your weapons hit my ship. My crew remembers that.');
   }
 
   function dispute(state, incident, a, b, disabled) {
@@ -76,7 +81,7 @@
     });
   }
 
-  const continuation = /^(?:where (?:was (?:that|it)|did (?:it|that) happen)|where(?: exactly)?|which (?:system|port)(?: was (?:that|it)(?: in)?)?|when(?: was (?:that|it))?|how long ago|who(?: was (?:it|there|involved))?|who (?:was|were) they|who fired first|what happened (?:next|to them)|how did it end|did (?:they|you) (?:survive|make it|escape)|were they destroyed|what else|anything else|another (?:one|story)|tell me more)$/;
+  const continuation = /^(?:where (?:was (?:that|it)|did (?:it|that) happen)|where(?: exactly)?|you mean me|was that me|which (?:system|port)(?: was (?:that|it)(?: in)?)?|when(?: was (?:that|it))?|how long ago|who(?: was (?:it|there|involved))?|who (?:was|were) they|who fired first|what happened (?:next|to them)|how did it end|did (?:they|you) (?:survive|make it|escape)|were they destroyed|what else|anything else|another (?:one|story)|tell me more)$/;
   const another = /^(?:what else|anything else|another (?:one|story))$/;
   function subject(words) {
     if (/\b(?:did you (?:ever )?buy|bought) from me\b/.test(words)) return 'bought';
@@ -167,6 +172,14 @@
     if (!filter) return null;
     const entries = ship.captainJournal ? journal(ship) : legacy(ship);
     const options = entries.filter(e => matches(e,filter));
+    if (['player','help','trade','sold','bought'].includes(filter)) {
+      const flags = window.nativeCaptainTrust.read(ship)?.flags || {};
+      for (const e of Object.values(flags)) {
+        if (!matches({...e, player:true},filter) || options.some(v => v.kind === e.kind && v.at === e.at && v.system === e.system)) continue;
+        options.push({...e, player:true, id:'flag-' + e.playerGovernmentId + '-' + e.kind + '-' + e.at});
+      }
+      options.sort((a,b) => b.at-a.at);
+    }
     let entry = options[0];
     const next = another.test(question);
     if (follow) {
@@ -192,11 +205,12 @@
         const minutes = Math.floor(Math.max(0, clock(state) - entry.at) / 60);
         text = minutes < 1 ? speak(ref, 'recent') : speak(ref, 'minutes', minutes, minutes === 1 ? '' : 's');
       } else if (/fired first/.test(words)) text = speak(ref, 'firstShot');
+      else if (question === 'you mean me' || question === 'was that me') text = entry.player ? speak(ref,'us') + ' ' + story(ref,entry) : speak(ref,'unknownWho');
       else if (/who/.test(words)) text = entry.who ? speak(ref, 'who', entry.who) : entry.player ? speak(ref, 'us') : speak(ref, 'unknownWho');
       else if (/end|next|survive|escape|destroyed|make it|tell me more/.test(words)) text = outcome(ref, entry) || speak(ref, 'unknownEnd');
     }
     return {text, memory: {topic:'experience', id:entry.id, filter}};
   }
 
-  window.nativeCaptainExperiences = Object.freeze({record, freight, playerHit, dispute, recall});
+  window.nativeCaptainExperiences = Object.freeze({record, recordPlayer, story, freight, playerHit, dispute, recall});
 })();

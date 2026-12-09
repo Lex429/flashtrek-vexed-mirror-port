@@ -40,7 +40,13 @@
   const entry=document.createElement('p'),label=document.createElement('strong'),body=document.createElement('span');
   entry.className=player?'outgoing':'incoming';label.textContent=speaker;body.textContent=text;entry.append(label,body);transcript.append(entry);
  }
+ let chatSession=0, waiting=false;
+ function resetChat(){
+  chatSession++;waiting=false;input.readOnly=false;
+ }
  function showChat(){
+  resetChat();
+  window.nativeCaptainIntents.warm();
   const history=api().chatHistory(state,ref);
   transcript.replaceChildren();
   if(!history.length){
@@ -51,12 +57,24 @@
   chat.hidden=false;trade.hidden=true;$('.comms-conversation').hidden=true;
   $('[data-comms-talk]').hidden=true;$('[data-comms-back]').hidden=false;
   $('[data-comms-heading]').textContent='CAPTAIN CHANNEL';panel.dataset.view='chat';
-  notice('Ask about cargo, rumors, or what this crew has seen.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
+  notice('Ask about home, work, other factions, or your last encounter.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
  }
  $('[data-comms-talk]').onclick=showChat;
- $('.comms-compose').onsubmit=event=>{
+ $('.comms-compose').onsubmit=async event=>{
   event.preventDefault();if(chat.hidden||!ref||!input.value.trim())return;
-  const message=input.value.trim(),result=api().respond(state,ref,'chat',bridge.save,message);
+  if(waiting)return;
+  const message=input.value.trim(),session=chatSession,matcher=window.nativeCaptainIntents;
+  let hint=null;
+  if(matcher.ready){
+   const contact=api().status(state,ref);
+   if(contact.ok&&window.nativeCaptainConversation.answer(state,ref,contact,message).unrecognized){
+    waiting=true;input.readOnly=true;
+    hint=await matcher.match(message);
+    if(session!==chatSession)return;
+    waiting=false;input.readOnly=false;
+   }
+  }
+  const result=api().respond(state,ref,'chat',bridge.save,message,hint);
   if(!result.ok){notice(result.error);return;}
   const status=api().status(state,ref);
   input.value='';bubble('You',message,true);bubble(status.name,result.text);
@@ -67,6 +85,7 @@
   input.focus();
  };
  function showTrade(show){
+  resetChat();
   chat.hidden=true;$('[data-comms-talk]').hidden=show;
   trade.hidden=!show;$('.comms-conversation').hidden=show;$('[data-comms-back]').hidden=!show;panel.dataset.view=show?'trade':'conversation';
   $('[data-comms-heading]').textContent=show?'SHIP EXCHANGE':'SUBSPACE COMMUNICATIONS';
@@ -75,6 +94,7 @@
  }
  function close({restore=true}={}){
   if(panel.hidden)return;
+  resetChat();
   cancelAnimationFrame(resizeFrame);window.nativeOutfittingView.stopPreview(panel);panel.hidden=true;document.body.classList.remove('ship-comms-open');gate();
   for(const {node,inert}of background)node.inert=inert;background=[];bridge?.clearInput();ref=null;state=null;
   if(restore)(previousFocus?.isConnected&&!previousFocus.closest('[hidden]')?previousFocus:document.getElementById('space')).focus({preventScroll:true});

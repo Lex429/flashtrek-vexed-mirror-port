@@ -10,6 +10,7 @@ import os
 from pathlib import Path, PurePosixPath
 import ssl
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -71,6 +72,10 @@ def prepare(repo, destination, ref='HEAD'):
     process.stderr.close()
     if process.wait():
         raise RuntimeError('git archive failed: ' + error)
+    game = destination / Path(ENTRY).parent
+    if (game / 'captain-language/assets.json').is_file():
+        subprocess.run([sys.executable, str(Path(__file__).with_name('prepare_captain_language.py')),
+                        str(game)], check=True)
     files = {}
     for path in sorted(destination.rglob('*')):
         if path.is_file():

@@ -28,12 +28,22 @@
     flags.set(start.selectionId-1, {id: start.governmentId, name, opinions});
   }
 
+  function playerFlag(state) {
+    return state.faction == null ? undefined : flags.get(Number(state.faction));
+  }
+
   function apply(record, kind, at, facts) {
     if (!facts.player || !Object.hasOwn(changes, kind) || !Number.isFinite(at)) return record;
     // Timestamped, bounded awards keep volleys and split payments from
     // multiplying the effect. A receipt can still be recalled independently.
     if (kind === 'trade' && ['bought','sold'].includes(facts.verb) && !record?.deals?.[facts.verb]) {
       record = {...(record || {score:0, times:{}}), deals:{...record?.deals, [facts.verb]:true}};
+    }
+    // Keep one firsthand example per playable flag after the short journal rolls over.
+    if (facts.playerGovernmentId != null && facts.system != null && [...flags.values()].some(flag => flag.id === facts.playerGovernmentId)) {
+      const {system, playerGovernmentId, lot, bars, verb, line} = facts;
+      const encounter = {kind, at, system, playerGovernmentId, lot, bars, verb, line};
+      record = {...(record || {score:0, times:{}}), flags:{...record?.flags, [playerGovernmentId]:encounter}};
     }
     const previous = record?.times[kind];
     if (previous != null && at-previous < debounce[kind]) return record;
@@ -63,7 +73,7 @@
   }
 
   function terms(state, ship) {
-    const flag = flags.get(Number(state.faction)), owner = window.nativeFactionDefence.allegiance(ship);
+    const flag = playerFlag(state), owner = window.nativeFactionDefence.allegiance(ship);
     let bias = 0;
     if (flag && owner && owner !== 16) {
       bias = flag.id === owner && owner !== 12 ? 3 : flag.opinions.get(owner) || 0;
@@ -103,5 +113,5 @@
     const keys = {closed:'trustClosed', wary:'termsWary', standard:'termsNormal', friendly:'termsGood', trusted:'termsGood'};
     return window.nativeCaptainVoices.speak(ref, keys[terms.tier]);
   }
-  window.nativeCaptainTrust = Object.freeze({observe, read, terms, price, available, reason, flagReason, policy});
+  window.nativeCaptainTrust = Object.freeze({playerFlag, observe, read, terms, price, available, reason, flagReason, policy});
 })();

@@ -641,6 +641,6 @@
   },
   {
     "name": "Typed captain conversations, offline trade quotes, follow-ups and Continue",
-    "run": "python tests/browser-ship-comms.py --captain-chat"
+    "run": "python tools/prepare_captain_language.py && python tests/browser-ship-comms.py --captain-chat --captain-model"
   }
 ]

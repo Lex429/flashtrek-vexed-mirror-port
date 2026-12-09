@@ -177,7 +177,7 @@
   if(!(amount>0)&&!(offer.credits>0))return {...out,error:'Your cargo hold is full. Free space before taking this offer.'};
   return {...out,ok:true,row,quantity:amount,credits:offer.credits,partial:!!offer.item&&amount<offer.item.quantity};
  }
- function respond(s,ref,action,save,message){
+ function respond(s,ref,action,save,message,hint){
   const a=status(s,ref);if(!a.ok)return a;
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
   const journalBefore=ship.captainJournal,trustBefore=ship.captainTrust,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
@@ -185,7 +185,7 @@
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
    message=message.trim();
-   turn=window.nativeCaptainConversation.answer(s,ref,a,message);
+   turn=window.nativeCaptainConversation.answer(s,ref,a,message,hint);
    action=turn.action||'chat';
   }
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
@@ -197,11 +197,7 @@
     patch={greeted:true};
    }
   }else if(action==='work'){
-   const job=ship.task;
-   const work={freight:'a freight delivery',delivery:'a cargo delivery',trade:'a supply run',mining:'a mining run',repair:'a repair mission',rescue:'a rescue mission',patrol:'patrol duty',reposition:'our next port of call',idle:'standby duty'};
-   text=ship.phase==='disabled'?speak(ref, 'jobDisabled'):job?.status==='active'?speak(ref, 'job', work[job.kind]||'local operations', job.reason||job.description?' '+(job.reason||job.description):''):speak(ref, 'working');
-   if(ship.cargo?.tons>0)text+=speak(ref, 'carry', ship.cargo.tons.toLocaleString(), ship.cargo.name||window.nativeSolEconomy.goods[ship.cargo.good]||'cargo');
-   if(ship.assignment||job?.status==='active'&&ship.cargo)text+=speak(ref, 'jobReserved');
+   text=window.nativeCaptainSocial.duty(ref,ship,'').text;
   }else if(action==='trade'){
    text=a.tradeError||speak(ref, 'tradeYes');
    if(!a.tradeError)patch={tradeApproved:true};
@@ -223,10 +219,12 @@
   if(attack){const oldPeace=ceasefireFor(s,ship,ref.category);if(oldPeace){next.ceasefires=next.ceasefires.filter(c=>c.id!==oldPeace.id);next.peacePending=(next.peacePending||[]).filter(id=>id!==oldPeace.id);}}
   if(action==='threaten'||action==='apologize'){
    const account=action==='threaten'?'You threatened my crew over an open channel.':accepted?'You asked for a ceasefire. I agreed.':'You asked for a ceasefire. I turned you down.';
-   if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.record(ship,action,ship.system,time(s),account,{player:true});
+   if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.recordPlayer(s,ship,action,ship.system,time(s),account);
   }
+  if(turn?.home)patch.home=turn.home;
   if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
   else if(turn)patch.chat=turn.memory;
+  else if(action==='work')patch.chat={topic:'duty'};
   next.contacts[key(ref)]={...a.contact,...patch,lastContactAt:time(s)};
   if(attack)next.combatPending=[...(next.combatPending||[]).filter(r=>key(r)!==key(ref)),{...ref}];
   next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);

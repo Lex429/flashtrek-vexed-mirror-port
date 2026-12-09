@@ -63,8 +63,8 @@
       const granted=window.nativeAsteroidSurvey.revealChart(s,chart.contacts);if(!granted.ok)throw Error(granted.error);
       s.latinum=Number(s.latinum)-chart.price;receiver.credits=(Number(receiver.credits)||0)+chart.price;
       s.mineralCharts={version:1,purchases:[...receipts(s),{id:chart.id,type:chart.type,system:chart.system,contacts:[...chart.ids],paid:chart.price,seller:data.seller.key,day:Number(s.day)||1}]};
-      if(data.seller.holder)window.nativeCaptainExperiences.record(receiver,'trade',receiver.system,window.nativeSimulation.seconds(s),
-        `We sold you a ${chart.name} for ${chart.price} bars.`,{player:true,verb:'sold',lot:chart.name,bars:chart.price});
+      if(data.seller.holder)window.nativeCaptainExperiences.recordPlayer(s,receiver,'trade',receiver.system,window.nativeSimulation.seconds(s),
+        `We sold you a ${chart.name} for ${chart.price} bars.`,{verb:'sold',lot:chart.name,bars:chart.price});
       const result=(save||(()=>window.nativeSaveStorage.write(s)))();if(result?.ok!==true)throw Error(result?.error||'Unable to save this star map purchase.');
       return {ok:true,id:chart.id,contacts:[...chart.ids],price:chart.price,message:`${chart.count} ${window.nativeRegionalMinerals.ores[chart.type].name} ${chart.count===1?'deposit':'deposits'} marked on your map.`};
     }catch(error){

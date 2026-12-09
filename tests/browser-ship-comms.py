@@ -68,7 +68,7 @@ try:
             from captain_chat_scenario import run
             if not touch:
                 page.context.new_cdp_session(page).send('Emulation.setCPUThrottlingRate',{'rate':4})
-            run(page, page.context, OUT, touch=touch)
+            run(page, page.context, OUT, touch=touch, model='--captain-model' in sys.argv)
             assert not errors, errors
             print(json.dumps({'captainChat': 'passed', 'errors': errors}))
             browser.close()

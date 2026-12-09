@@ -96,7 +96,7 @@
     return result(bargaining + terms, next);
   }
 
-  function answer(state, ref, status, message) {
+  function answer(state, ref, status, message, hint) {
     const words = clean(message), ship = status.target.entity;
     let memory = status.contact.chat || window.nativeShipComms.opening(state, ref).topic || {};
     if (/^(?:sorry\b|im sorry\b|i am sorry\b|i apologi[sz]e\b|my apologies\b|cease fire$|lets call a truce$)/.test(words)) {
@@ -133,6 +133,10 @@
       if (reply) return memory.told ? result(speak(ref,'noMore'),memory) : result(reply,{...memory,told:true});
     }
     if (memory.topic === 'greeting' && memory.id === 39) memory = {topic:'rumor', id:'earth-kataan-probe'};
+    if (!status.hostile && !status.threatened) {
+      const social = window.nativeCaptainSocial.answer(state, ref, status, words, memory, shipDestination);
+      if (social) return social;
+    }
     const experience = window.nativeCaptainExperiences?.recall(state, status, words, memory, ref);
     if (experience && (!(status.hostile || status.threatened) || (experience.memory.topic === 'trust' || ['player','help','trade','sold','bought'].includes(experience.memory.filter)))) return experience;
     if (status.hostile || status.threatened) return result(status.fighting ? speak(ref, 'fighting') : speak(ref, 'wary'));
@@ -161,7 +165,14 @@
     if (/\b(damage|repairs?|hurt|okay|ok)\b/.test(words)) return result(status.disabled ? speak(ref, 'disabled') : speak(ref, 'hull', number(ship.hull)));
     if (/^(hello|hey|hi|hail|greetings|howdy)\b/.test(words)) return {action:'greet', memory:{}};
     if (/^(thanks|thank you|cheers)\b/.test(words)) return result(speak(ref, 'thanks'), memory);
-    return result(speak(ref, 'confused'), memory);
+    const paraphrases = {recognize:'remember me',home:'where do you call home',homesick:'do you miss home',
+      duty:'what brings you here', cargo:'what are you hauling', route:'where are you headed',rumor:'any rumors',damage:'any damage'};
+    if (Object.hasOwn(paraphrases,hint)) return answer(state,ref,status,paraphrases[hint]);
+    if (hint) {
+      const social = window.nativeCaptainSocial.answer(state, ref, status, words, memory, shipDestination, hint);
+      if (social) return social;
+    }
+    return {...result(speak(ref, 'confused'), memory), unrecognized:true};
   }
   window.nativeCaptainConversation = Object.freeze({limit, answer});
 })();

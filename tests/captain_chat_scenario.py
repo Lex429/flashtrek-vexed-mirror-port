@@ -1,5 +1,5 @@
 """Exercise a typed hail through the real ship console and persisted Continue flow."""
-def run(page, browser_context, out, touch=False):
+def run(page, browser_context, out, touch=False, model=False):
     message = page.locator('[data-chat-input]')
     transcript = page.locator('.comms-transcript')
     replies = transcript.locator('p.incoming span')
@@ -12,17 +12,48 @@ def run(page, browser_context, out, touch=False):
             send.tap() if touch else send.click()
         else:
             message.press('Enter')
+        replies.nth(count).wait_for(timeout=5000)
         assert replies.count() == count + 1
         assert message.input_value() == ''
         return replies.last.inner_text()
 
+    if not model:
+        browser_context.route('**/captain-intents-worker.js*', lambda route: route.abort())
     page.locator('[data-comms-talk]').click()
     assert message.evaluate('n=>n===document.activeElement')
+    if model:
+        # The worker uses the released weights on this origin. Submit a paraphrase
+        # that the deterministic phrases cannot resolve even before the first hail.
+        page.wait_for_function('()=>nativeCaptainIntents.ready', timeout=90000)
+        phrase = 'Does this vessel look familiar to you?'
+        assert page.evaluate("""q=>nativeCaptainConversation.answer(__hailState,__hailRef,
+          nativeShipComms.status(__hailState,__hailRef),q).unrecognized""", phrase)
+        browser_context.set_offline(True)
+        assert ask(phrase) == page.evaluate("nativeCaptainVoices.speak(__hailRef,'stranger')")
+        assert page.evaluate("nativeCaptainIntents.match('What color are my socks?')") is None
+        # A reply that finishes after the player leaves belongs to the closed hail.
+        page.evaluate('''()=>{window.__matcher=nativeCaptainIntents;window.nativeCaptainIntents={
+          ...__matcher,ready:true,match:()=>new Promise(done=>window.__finishMatch=done)};}''')
+        message.fill(phrase)
+        message.press('Enter')
+        assert message.evaluate('n=>n.readOnly')
+        count = page.evaluate('nativeShipComms.chatHistory(__hailState,__hailRef).length')
+        page.locator('[data-comms-back]').click()
+        page.locator('[data-comms-talk]').click()
+        page.evaluate("()=>{window.nativeCaptainIntents=__matcher;__finishMatch('recognize')}")
+        assert page.evaluate('nativeShipComms.chatHistory(__hailState,__hailRef).length') == count
+        assert not message.evaluate('n=>n.readOnly')
     # Once the game is loaded, conversations run with the network disabled.
     before = page.evaluate('nativeSimulation.seconds(__hailState)')
     browser_context.set_offline(True)
     profile = page.evaluate('nativeCaptainVoices.profile(__hailRef)')
     assert profile == (2 if touch else 1)
+    duty = ask('What are you doing out here?')
+    reason = ask('Why?')
+    assert 'Ore' in duty and 'Deliver ore to Earth' in reason, (duty,reason)
+    assert 'Ore' in ask('What are you carrying?')
+    assert ask('Next stop?')
+    ask('Where are you from?')
     cargo = ask('What are you hauling?')
     assert ('Ore. Carrying 2 t.' if touch else "I've got 2 t of Ore on the books.") in cargo, cargo
     assert ('Could sell you Food' if touch else 'I can offer you Food') in ask('Can I buy some?')
@@ -122,3 +153,13 @@ def run(page, browser_context, out, touch=False):
         page.locator('[data-comms-page="next"]').click()
     buy.click()
     assert page.evaluate('__hailState.latinum') == wallet - 56
+    page.locator('[data-comms-back]').click()
+    page.locator('[data-comms-talk]').click()
+    home = ask('Where do you call home?')
+    assert ask('Miss it?') != home
+    assert ask('How come?') != home
+    assert ask('Which system?') == home
+    assert 'Klingon Empire' in ask('How do you feel about the Klingons?')
+    ask('Why?')
+    assert 'Klingon Empire' not in ask('You mean me?')
+    assert ask('Wait, you remember me?') != home

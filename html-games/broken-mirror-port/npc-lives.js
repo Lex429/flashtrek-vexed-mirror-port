@@ -1919,7 +1919,7 @@
       state.latinum=finite(oldMoney.player)-payment;holder.credits=finite(oldMoney.npc)+payment;
       const verb=offer.direction==='buy'?'sold you':'bought from you';
       const lot=`${offer.quantity}${offer.row.unit||''} ${offer.row.name}`,bars=Number(offer.total.toFixed(3));
-      window.nativeCaptainExperiences?.record(holder,'trade',holder.system,now(state),`We ${verb} ${lot} for ${bars} bars.`,{player:true,verb:offer.direction==='buy'?'sold':'bought',lot,bars});
+      window.nativeCaptainExperiences?.recordPlayer(state,holder,'trade',holder.system,now(state),`We ${verb} ${lot} for ${bars} bars.`,{verb:offer.direction==='buy'?'sold':'bought',lot,bars});
       refresh();const written=(save||(()=>window.nativeSaveStorage.write(state)))();
       if(!written?.ok)throw Error(written?.error||'Unable to save this trade.');
       return {ok:true,destinationKey:result.destinationKey,quantity:offer.quantity,total:offer.total,message:`${offer.direction==='buy'?'Bought':'Sold'} ${offer.quantity.toLocaleString()}${offer.row.unit||''} ${offer.row.name} for ${Number(offer.total.toFixed(3)).toLocaleString()} latinum.`};
