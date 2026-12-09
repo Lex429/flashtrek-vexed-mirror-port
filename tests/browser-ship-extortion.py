@@ -175,7 +175,11 @@ try:
             page.evaluate('high=>{const ref=__hailRef,c=__hailState.shipCommunications.contacts[`${ref.category}:${ref.id}:${ref.generation}`];for(let seed=0;seed<10000;seed++){const roll=((Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;if(high?roll>.999:roll<.001){c.apologySeed=seed;break;}}}',high)
         apology_seed(True)
         page.locator('[data-comms-action="threaten"]').click()
-        assert 'Apology rejected' in page.locator('.comms-log').inner_text()
+        assert 'Apology not accepted' in page.locator('.comms-log').inner_text()
+        assert page.locator('[data-comms-threat-label]').inner_text()=='Apologize'
+        page.locator('#ship-comms-title').hover()
+        page.locator('[data-comms-action="threaten"]').hover()
+        assert 'What do you want?' in page.locator('.comms-notice').inner_text()
         assert page.locator('[data-comms-action="trade"]').is_disabled()
         assert page.evaluate('__hailShip.retaliationTargetId')=='player'
         assert page.evaluate('__apologyAlly.retaliationTargetId')=='player'

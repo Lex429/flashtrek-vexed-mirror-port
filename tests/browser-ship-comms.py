@@ -61,7 +61,13 @@ try:
         assert page.evaluate('nativeSimulation.seconds(__hailState)')==before
         assert page.locator('#game').evaluate('n=>n.inert')
         page.locator('[data-comms-action="greet"]').click()
-        assert 'Safe travels' in page.locator('.comms-log').inner_text()
+        greeting=page.locator('.comms-log span').inner_text()
+        assert greeting==page.evaluate('nativeShipHailDialogue.greeting(__hailState,__hailRef)')
+        page.keyboard.press('Escape')
+        page.keyboard.press('ControlLeft')
+        page.wait_for_selector('#ship-comms')
+        page.locator('[data-comms-action="greet"]').click()
+        assert page.locator('.comms-log span').inner_text()==greeting
         page.locator('[data-comms-action="work"]').click()
         assert 'Deliver ore to Earth' in page.locator('.comms-log').inner_text()
         page.locator('[data-comms-action="trade"]').click()
@@ -86,6 +92,10 @@ try:
         page.locator('[data-comms-quantity="5"]').click()
         buy=find_trade('freight:5','buy')
         assert 'Buy 5' in buy.inner_text() and '95 L' in buy.inner_text()
+        buy.hover()
+        assert 'Price is firm at 19 per ton' in page.locator('.comms-notice').inner_text()
+        page.locator('#ship-comms-title').hover()
+        assert 'busy schedule' in page.locator('.comms-notice').inner_text()
         # Buying and selling are visible together on the same item row.
         assert buy.locator('..').locator('[data-comms-trade="sell"]').count()==1
         buy.click()

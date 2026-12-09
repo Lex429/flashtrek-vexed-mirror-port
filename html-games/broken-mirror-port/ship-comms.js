@@ -2,6 +2,7 @@
    keep every item, credit and cargo commitment. No synthetic merchant stock. */
 (()=>{
  'use strict';
+ const dialogue=window.nativeShipHailDialogue;
  const range=1800,tradeRange=350,qty=n=>Math.max(0,Number(n)||0);
  const key=ref=>`${ref.category}:${ref.id}:${ref.generation||0}`;
  function reference(target){
@@ -87,7 +88,20 @@
  }
  function opening(s,ref){
   const a=status(s,ref);if(!a.ok)return a;
-  return {...a,text:a.hostile?'We recognize your ship. State your business.':a.contact.extortionOffer?.until>time(s)?'Our offer still stands. Take it and leave us alone.':a.threatened?'We remember your threat. Keep your distance.':`This is ${a.name}. Your signal is clear. Go ahead, Captain.`};
+  let text;
+  if(a.fighting)text=dialogue.static;
+  else if(a.hostile)text='We recognize your ship. State your business.';
+  else if(a.contact.extortionOffer?.until>time(s))text='Our offer still stands. Take it and leave us alone.';
+  else if(a.threatened)text='We remember your threat. Keep your distance.';
+  else{
+   text=dialogue.greeting(s,ref);
+   if(!a.tradeError&&!a.target.entity.playerOwned){
+    const wanted='freight:'+dialogue.wantedFreight(ref,window.nativeSolEconomy.goods);
+    const cargo=rows(s,ref,'sell').find(row=>!row.blocked&&(row.destinationKey||row.key)===wanted);
+    if(cargo&&quoteRow(s,ref,a,cargo,'sell',1).maximum>0)text=dialogue.scan(cargo.name);
+   }
+  }
+  return {...a,text};
  }
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  function strength(s,holder,category){
@@ -161,7 +175,7 @@
   const traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
   if(action==='greet'){
-   text=a.hostile?'We have your greeting. It does not cancel our orders.':a.threatened?'A greeting does not erase a threat. We are keeping this exchange on record.':`Greetings, ${s.shipName||'Captain'}. Safe travels to you and your crew.`;
+   text=a.hostile?'We have your greeting. It does not cancel our orders.':a.threatened?'A greeting does not erase a threat. We are keeping this exchange on record.':dialogue.greeting(s,ref);
    if(!a.hostile&&!a.threatened)patch={greeted:true};
   }else if(action==='work'){
    const job=ship.task;
@@ -178,8 +192,8 @@
    const seed=(Math.imul(Number.isInteger(a.contact.apologySeed)?a.contact.apologySeed:193561+Number(ref.id||0),1664525)+1013904223)>>>0;
    const chance=clamp(.5+traits.caution*.25-traits.aggression*.22+assessment.damage*.2+clamp(assessment.ratio-1,0,1)*.1-Math.min(6,qty(a.contact.threatCount))*.035-Math.min(4,qty(a.contact.acceptedDemands))*.07-Math.min(5,attempts)*.04,.05,.9);
    accepted=seed/4294967296<chance;patch={apologySeed:seed,apologyCount:attempts+1,tradeApproved:false};
-   if(accepted){peace=ceasefireScope(s,ref);Object.assign(patch,{threatUntil:0,extortionOffer:null});text='Apology accepted. We are standing down and ordering our responding ships to cease fire. Do not attack us again.';}
-   else text='Apology rejected. We do not trust your intentions. Our ships will continue the engagement.';
+   if(accepted){peace=ceasefireScope(s,ref);Object.assign(patch,{threatUntil:0,extortionOffer:null});text=dialogue.accepted;}
+   else text=dialogue.rejected;
   }else if(action==='threaten'){
    ({text,patch,attack}=demand(s,ref,a));
    if(attack)ship.commsHostility={version:1,until:time(s)+90,sourceId:'player',pending:true};
@@ -227,6 +241,9 @@
   if(!a.contact.tradeApproved)return {ok:false,error:'Ask this captain to trade first.'};
   if(!['buy','sell'].includes(direction))return {ok:false,error:'Choose Buy or Sell.'};
   const row=rows(s,ref,direction).find(r=>r.key===itemKey);if(!row)return {ok:false,error:'That item is no longer aboard.'};
+  return quoteRow(s,ref,a,row,direction,quantity);
+ }
+ function quoteRow(s,ref,a,row,direction,quantity){
   const holder=a.target.entity,from=direction==='buy'?holder:s,to=direction==='buy'?s:holder;
   const reserved=to!==s?(ref.category==='tug'?Math.max(0,qty(holder.assignment?.tons)-qty(holder.tons)):holder.task?.status==='active'&&!holder.cargo?qty(s.civilianTraffic?.life?.reservations?.[holder.task.id]?.tons):0):0;
   const free=Math.max(0,window.nativeShipDefinitions.forEntity(s,to).cargo-window.nativeShipEquipment.cargoUsed(s,to)-reserved);

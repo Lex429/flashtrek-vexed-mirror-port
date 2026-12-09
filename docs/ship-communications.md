@@ -108,6 +108,19 @@ unavailable to voluntary trade. Stock, both balances and receiving cargo capacit
 are rechecked at settlement. A failed verified write undoes inventory, payment
 and arrangement changes. Mode-separated save ownership remains unchanged.
 
+Ordinary ship hails use the first Flash game's one-based `trdtxt` IDs.
+`ship-hail-dialogue.js` includes 77 greetings, including 19 beyond the original
+73-entry draw. The crew ID, category and life generation select a stable reply
+even for older saves. A cargo scan can take precedence on opening; Greet still
+returns the crew's greeting. Cargo scans and trade previews use real stock,
+free space and uncommitted credits. The scan does not authorize a sale.
+
+Withhold IDs 2, 4, 7, 11, 13, 14, 22, 23, 33–35, 46, 47, 61, 68, 77 and 91
+until their quests, access rules, venues or transactions are playable. The
+Blender fleet sighting (12) requires a populated Dominion system. The attack
+warning (40) also requires hostile local standing. Iconia's artifact lead (39)
+already points to a collectible.
+
 Contact memory and the latest 40 communication records live in the additive
 `state.shipCommunications` version 1 document; no migration is needed for older
 saves. Greeting and threat responses are saved immediately and roll back on a
