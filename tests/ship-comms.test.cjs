@@ -781,3 +781,74 @@ test('need, fairness, empathy and split proposals preserve the current offer unt
  assert.equal(contact().deal,null);
  assert.equal(s.solFreightHold[5],6);
 });
+
+test('whole-hold lowball aliases get stable crew reactions and settle only the stated lot',async()=>{
+ const f=await bargainingFixture(),{s,h,w,api}=f;
+ h.fleetStores={version:1,stacks:{'supply:antimatter':10}};
+ const initial=copy(s),seen=new Set();
+ for(let generation=0;generation<120 && seen.size<4;generation++){
+  const state=copy(initial),crew=api.resolve(state,f.ref).entity;
+  crew.lifeGeneration=generation;crew.crewTraits={version:1,aggression:.4,caution:.5};
+  const ref={...f.ref,generation};
+  const ask=q=>api.respond(state,ref,'chat',save,q).text;
+  const text=ask('one platinum for all your anti-matter');
+  assert.equal(ask('I’m gonna give you one platinum for all of your anti matter'),text);
+  assert.equal(crew.fleetStores.stacks['supply:antimatter'],10);
+  const offer=api.status(state,ref).contact.deal;
+  if(!offer){
+   assert.match(text,/Keep your offer/);
+   assert.doesNotMatch(ask('Deal'),/Transfer complete/);
+   seen.add('refused');continue;
+  }
+  const price=offer.give[0].n;
+  assert.equal(offer.take[0].n,10);
+  seen.add(price===1?'accepted':text.startsWith('Ha!')?'laughed':'countered');
+  const balances=[state.latinum,crew.credits,state.antimatter||0];
+  assert.match(ask('Deal'),/Transfer complete/);
+  assert.deepEqual([state.latinum,crew.credits,state.antimatter],[balances[0]-price,balances[1]+price,balances[2]+10]);
+  assert.equal(crew.fleetStores.stacks['supply:antimatter'],undefined);
+ }
+ assert.equal(seen.size,4);
+});
+
+test('all resolves eligible lots at quote time and refuses stale or reserved inventory',async()=>{
+ const {s,h,ask,contact}=await bargainingFixture();
+ h.fleetStores={version:1,stacks:{'freight:5':2,'supply:antimatter':8}};
+ const before=s.latinum;
+ ask('1000 platinum for all of your food');
+ assert.equal(contact().deal.take.reduce((sum,l)=>sum+l.n,0),10);
+ h.cargo.tons=1;
+ assert.doesNotMatch(ask('deal').text,/Transfer complete/);
+ assert.equal(s.latinum,before);
+ h.task={id:'reserved-food',status:'active',kind:'freight',requirements:{}};
+ ask('1000 platinum for all your food');
+ assert.equal(contact().deal.take.length,1);
+ assert.equal(contact().deal.take[0].n,2);
+ assert.match(ask('deal').text,/Transfer complete/);
+ assert.equal(h.cargo.tons,1);
+ ask('1000 platinum for all your anti-matter');
+ h.fleetStores.stacks['supply:antimatter']=12;
+ ask('deal');
+ assert.equal(h.fleetStores.stacks['supply:antimatter'],4);
+});
+
+test('captain-originated offers can be giveaways or extravagant demands and require consent',async()=>{
+ const {s,h,api,ref,w}=await bargainingFixture();
+ h.cargo=null;h.oreHold=0;h.fleetStores={version:1,stacks:{'supply:antimatter':3}};
+ w.nativeShipEquipment.grant(s,'standard-engine');
+ const seen=new Set();
+ for(let i=0;i<120 && seen.size<2;i++){
+  const state=copy(s),crew=api.resolve(state,ref).entity;
+  crew.lifeGeneration=i;crew.crewTraits={version:1,aggression:.4,caution:.5};
+  const who={...ref,generation:i},ask=q=>api.respond(state,who,'chat',save,q).text;
+  const text=ask('Make me a crazy offer');
+  const d=api.status(state,who).contact.deal;
+  assert.ok(d,text);
+  const bar=d.give[0].key==='supply:latinum';
+  if(bar && d.give[0].n===1)seen.add('giveaway');
+  else if(!bar || text.startsWith('Maybe you want it badly enough'))seen.add('extravagant');
+  assert.equal(crew.fleetStores.stacks['supply:antimatter'],3);
+  assert.match(ask('deal'),/Transfer complete/);
+ }
+ assert.equal(seen.size,2);
+});
