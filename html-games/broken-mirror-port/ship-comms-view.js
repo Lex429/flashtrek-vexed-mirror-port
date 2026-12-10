@@ -44,9 +44,21 @@
  function resetChat(){
   chatSession++;waiting=false;input.readOnly=false;
  }
+ const reviewRepairs=document.createElement('button');
+ reviewRepairs.type='button';reviewRepairs.textContent='Review repair assistance';reviewRepairs.hidden=true;
+ chat.append(reviewRepairs);
+ reviewRepairs.onclick=()=>{
+  showTrade(false);reviewingHelp=true;renderOffer();
+  const confirm=$('[data-comms-confirm-help]');
+  (confirm.disabled?$('[data-comms-help]'):confirm).focus();
+ };
+ function syncRepairReview(status){
+  reviewRepairs.hidden=!(status.disabled && status.contact.chat?.topic==='shipAssistance' && status.contact.chat.stage==='review');
+ }
  function showChat(){
   resetChat();
   window.nativeCaptainIntents.warm();
+  syncRepairReview(api().status(state,ref));
   const history=api().chatHistory(state,ref);
   transcript.replaceChildren();
   if(!history.length){
@@ -77,6 +89,7 @@
   const result=api().respond(state,ref,'chat',bridge.save,message,hint);
   if(!result.ok){notice(result.error);return;}
   const status=api().status(state,ref);
+  syncRepairReview(status);
   input.value='';bubble('You',message,true);bubble(status.name,result.text);
   while(transcript.children.length>80)transcript.firstElementChild.remove();
   transcript.scrollTop=transcript.scrollHeight;
