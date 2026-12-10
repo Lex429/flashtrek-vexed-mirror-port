@@ -140,7 +140,7 @@
  function offerText(offer){
   const parts=[];if(offer.item)parts.push(`${Number(offer.item.quantity.toFixed(3)).toLocaleString()}${offer.item.unit||''} ${offer.item.name}`);if(offer.credits>0)parts.push(`${Number(offer.credits.toFixed(3)).toLocaleString()} latinum`);return parts.join(' and ');
  }
- function demand(s,ref,a){
+ function demand(s,ref,a,amount){
   const ship=a.target.entity,assessment=threatAssessment(s,ref),count=qty(a.contact.threatCount)+1;
   if(window.nativeWeaponRules.playerOwned(s,ship))return {text:speak(ref, 'ownCrew'),patch:{},attack:false};
   let seed=a.contact.threatSeed;
@@ -154,8 +154,10 @@
   if((roll-assessment.attackChance)/Math.max(.01,1-assessment.attackChance)<assessment.surrenderChance&&(stock.length||credits>0)){
    const row=stock.find(r=>!r.equipment)||stock[0];
    let item=null;if(row){const amount=row.equipment?1:Math.min(row.amount,Math.max(Math.min(1,row.amount),Math.floor(row.amount*fraction*1000)/1000));item={key:row.key,name:row.name,unit:row.unit||'',quantity:amount};}
-   const offeredCredits=Math.min(credits,Math.max(Math.min(1,credits),Math.floor(credits*fraction)));
+   if(amount>0)item=null;
+   const offeredCredits=Math.min(amount>0?amount:Infinity,credits,Math.max(Math.min(1,credits),Math.floor(credits*fraction)));
    const offer={id:key(ref)+':demand:'+count,at:time(s),until:time(s)+120,item,credits:offeredCredits};
+   if(!item && !offeredCredits)return {text:speak(ref,'nothingLeft'),patch,attack:false};
    patch.extortionOffer=offer;
    return {text:speak(ref, 'surrender', offerText(offer)),patch,attack:false};
   }
@@ -210,7 +212,7 @@
    if(accepted){peace=ceasefireScope(s,ref);Object.assign(patch,{threatUntil:0,extortionOffer:null});text=speak(ref, 'accepted');}
    else text=speak(ref, 'rejected');
   }else if(action==='threaten'){
-   ({text,patch,attack}=demand(s,ref,a));
+   ({text,patch,attack}=demand(s,ref,a,turn?.demandAmount));
    if(attack)ship.commsHostility={version:1,until:time(s)+90,sourceId:'player',pending:true};
   }else return {ok:false,error:'Choose a communication option.'};
   const previous=s.shipCommunications;
@@ -221,6 +223,16 @@
    const account=action==='threaten'?'You threatened my crew over an open channel.':accepted?'You asked for a ceasefire. I agreed.':'You asked for a ceasefire. I turned you down.';
    if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.recordPlayer(s,ship,action,ship.system,time(s),account);
   }
+  let undoBargain;
+  if(turn?.settle){
+   try{undoBargain=window.nativeCaptainBargaining.settle(s,ref,a,turn.settle);}
+   catch(error){return {ok:false,error:error.message};}
+   patch.lastBargain=turn.settle;
+   if(turn.settle.kind==='favor')patch.giftPaid=(a.contact.giftPaid||0)+turn.settle.take[0].n;
+   window.nativeCaptainExperiences?.recordPlayer(s,ship,turn.settle.kind==='favor'?'gift':'trade',ship.system,time(s),text);
+  }
+  if(turn && Object.hasOwn(turn,'deal'))patch.deal=turn.deal;
+  if(action==='threaten')patch.deal=null;
   if(turn?.home)patch.home=turn.home;
   if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
   else if(turn)patch.chat=turn.memory;
@@ -230,7 +242,7 @@
   next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);
   s.shipCommunications=next;
   try{const written=(save||(()=>window.nativeSaveStorage.write(s)))();if(!written?.ok)throw Error(written?.error||'Unable to save this communication.');}
-  catch(error){if(trustBefore===undefined)delete ship.captainTrust;else ship.captainTrust=trustBefore;if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
+  catch(error){undoBargain?.();if(trustBefore===undefined)delete ship.captainTrust;else ship.captainTrust=trustBefore;if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
   if(peace)window.nativeCivilianTraffic.applyCeasefires(s);
   if(ref.category==='civilian')window.nativeCivilianTraffic.hail(s,ship,text);
   return {ok:true,text,attack,apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};

@@ -669,3 +669,115 @@ test('legacy memories and failed writes never pin a fictitious player flag or ho
  assert.deepEqual(api.status(s,ref).contact,contact);
  assert.equal(contact.home,undefined);
 });
+
+async function bargainingFixture(){
+ const f=await setup();
+ for(const file of ['dialogue-acts','bargaining']){
+  const source=fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/mirror-hails',file+'.js'),'utf8');
+  vm.runInContext(source,f.context);
+ }
+ f.ask=(message,write=save)=>f.api.respond(f.s,f.ref,'chat',write,message);
+ f.contact=()=>f.api.status(f.s,f.ref).contact;
+ return f;
+}
+test('named cargo quote carries into a revised offer, persists on reload, and settles once',async()=>{
+ const f=await bargainingFixture(),{s,h,ask,contact}=f;
+ ask('Can I sell you Food?');
+ ask('I’ll sell you three tons for 50 bars.');
+ assert.equal(contact().deal.give[0].n,3);
+ const first=contact().deal.take[0].n;
+ ask('How about 45 then?');
+ const price=contact().deal.take[0].n;
+ assert.ok(price>=first && price<=45);
+ s.shipCommunications=copy(s.shipCommunications);
+ assert.match(ask('What is our deal?').text,/3 Food/);
+ const balances=[s.latinum,h.credits];
+ assert.equal(ask('Deal',()=>({ok:false,error:'storage full'})).ok,false);
+ assert.deepEqual([s.latinum,h.credits],balances);
+ assert.equal(s.solFreightHold[5],6);
+ assert.ok(contact().deal);
+ assert.match(ask('Deal').text,/Transfer complete/);
+ ask('Deal');
+ assert.deepEqual([s.latinum,h.credits],[balances[0]+price,balances[1]-price]);
+ assert.equal(s.solFreightHold[5],3);
+ assert.equal(h.fleetStores.stacks['freight:5'],3);
+ assert.match(ask('What was our last deal?').text,/3 Food/);
+});
+
+test('equipment barter moves the real instance and rejects a missing or refitted lot',async()=>{
+ const f=await bargainingFixture(),{s,h,w,ask,contact}=f;
+ const item=w.nativeShipEquipment.grant(s,'standard-engine').instance;
+ item.condition=64;
+ const name=w.nativeShipEquipment.forInstance(item).name;
+ ask('I’ll trade you my '+name+' for two tons of Food');
+ assert.equal(contact().deal.give[0].key,'equipment:'+item.id);
+ assert.match(ask('deal').text,/Transfer complete/);
+ assert.equal(s.solFreightHold[5],8);
+ assert.equal(h.cargo.tons,6);
+ assert.ok(Object.values(h.shipEquipment.instances).some(i=>i===item));
+ assert.equal(item.condition,64);
+ ask('I’ll sell you four tons of Food for 10 bars');
+ s.solFreightHold[5]=1;
+ assert.doesNotMatch(ask('deal').text,/Transfer complete/);
+ assert.equal(s.solFreightHold[5],1);
+ ask('no deal');
+ assert.equal(contact().deal,null);
+});
+
+test('a favor depends on earned trust and pays once, while a numbered threat uses surrender policy',async()=>{
+ const f=await bargainingFixture(),{s,h,ask,contact,w}=f;
+ assert.match(ask('Can you spare 100 bars?').text,/know you/);
+ w.nativeCaptainTrust.observe(h,'help',0,{player:true});
+ const total=s.latinum+h.credits;
+ assert.match(ask('Give me 100 bars for free').text,/100 bars/);
+ assert.match(ask('deal').text,/Transfer complete/);
+ assert.equal(contact().giftPaid,100);
+ assert.equal(s.latinum+h.credits,total);
+ assert.match(ask('Give me 100 bars for free').text,/40 bars/);
+ ask('no deal');
+ demandFixture(f);
+ ask('Give me 25 bars or I fire');
+ assert.equal(contact().threatCount,1);
+ assert.ok(contact().extortionOffer);
+ assert.equal(contact().extortionOffer.credits,25);
+ assert.equal(contact().extortionOffer.item,null);
+});
+test('cargo counteroffers reflect the live job, revise actual quantities, and keep reserved goods',async()=>{
+ const f=await bargainingFixture(),{s,h,ask,contact}=f;
+ h.cargo=null;
+ h.fleetStores={version:1,stacks:{'freight:5':8}};
+ h.task={id:'buy-ore',status:'active',kind:'freight',requirements:{good:0,credits:30}};
+ s.solFreightHold[0]=8;
+ assert.match(ask('What cargo do you need?').text,/Ore/);
+ assert.match(ask('Do you need my ore?').text,/current job/);
+ ask('Trade 4 Ore for 6 Food');
+ const deal=contact().deal;
+ assert.equal(deal.give[0].n,4);
+ assert.ok(deal.take[0].n>0 && deal.take[0].n<6);
+ ask('How about 5 Ore instead?');
+ assert.equal(contact().deal.give[0].n,5);
+ ask('I’ll throw in 1 Food');
+ assert.match(ask('What is our deal?').text,/5 Ore/);
+ const before=copy(contact().deal);
+ assert.match(ask('Deal').text,/Transfer complete/);
+ assert.equal(s.solFreightHold[0],3);
+ assert.equal(h.fleetStores.stacks['freight:0'],5);
+ assert.equal(h.fleetStores.stacks['freight:5'],8-before.take[0].n);
+ assert.equal(s.solFreightHold[5],6+before.take[0].n);
+});
+
+test('need, fairness, empathy and split proposals preserve the current offer until confirmed',async()=>{
+ const {s,ask,contact}=await bargainingFixture();
+ ask('I’ll sell you 2 Food for 30 bars');
+ const offered=copy(contact().deal),balance=s.latinum;
+ for(const message of ['My crew needs food','You already have enough food','Your engineers need food','We don’t need food','I hear you','Can we split the difference?','That isn’t fair','How is business?']){
+  const reply=ask(message);
+  assert.ok(reply.ok);
+  assert.equal(contact().chat.topic,'bargaining',message);
+  assert.deepEqual(copy(contact().deal),offered,message);
+  assert.equal(s.latinum,balance);
+ }
+ ask('No deal');
+ assert.equal(contact().deal,null);
+ assert.equal(s.solFreightHold[5],6);
+});
