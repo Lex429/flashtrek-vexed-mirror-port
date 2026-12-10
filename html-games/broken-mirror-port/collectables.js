@@ -98,7 +98,11 @@
     {id:'crossover-r2-lower',mass:0.55,aspect:1085/933,name:'R2-D2 – Lower Half',file:'r2-d2-lower-half.png',year:'1977',dateLabel:'FILM DEBUT · 1977',kind:'Astromech drive chassis',spaceSize:1.2,minPixels:44,lights:'r2-lower',sourceLabel:'Star Wars Databank · R2-D2',
       description:'Three feet hang beneath a blue-and-white chassis. The break at the waist exposes its drive shaft, cooling fins and copper wiring.',
       history:'R2-D2 is a starship mechanic as well as a pilot’s assistant. He rode in Luke Skywalker’s X-wing during the attack on the first Death Star and helped keep the fighter flying.',
-      source:'https://www.starwars.com/databank/r2-d2'}
+      source:'https://www.starwars.com/databank/r2-d2'},
+    {id:'earth-pearl-earring',mass:0.12,aspect:657/960,name:'The Pearl Earring',file:'pearl-earring.webp',year:'c. 1665',dateLabel:'ORIGINAL PAINTING · CIRCA 1665',kind:'Framed Earth artwork',spaceSize:1,minPixels:44,sourceLabel:'Mauritshuis · Girl with a Pearl Earring',
+      description:'Bare wood shows through a broken corner of the gilded frame. The canvas has torn along the lower edge, but a single dab of white still catches the light on the pearl.',
+      history:'An interpretation of Girl with a Pearl Earring, painted by Johannes Vermeer around 1665. The original is in the Mauritshuis in The Hague.',
+      source:'https://www.mauritshuis.nl/en/our-collection/artworks/670-girl-with-a-pearl-earring/'}
   // Presentation uses the game's ship scale with readable screen-space floors
   // so artifacts stay findable rather than shrinking into star-sized specks.
   ].map((item,index)=>Object.freeze({...item,icon:art+item.file,index,site:window.nativeCollectableSites.get(item.id),spaceSize:Math.max(item.spaceSize,item.minPixels/2.25),

@@ -1,6 +1,6 @@
 # Galactic collectables
 
-Normal play and Dev mode expose the same 24 unique, recoverable artifacts
+Normal play and Dev mode expose the same 25 unique, recoverable artifacts
 at authored sites across the galaxy. Every faction uses identical global starting
 coordinates. Dev has no separate Earth exhibit. The original sixteen transparent PNGs
 from the user's `Downloads/bonus item ...` files are copied verbatim into
@@ -18,6 +18,9 @@ PNGs. Their archive dates identify the film or series debut.
 Slots 23 and 24 contain R2-D2’s upper assembly and lower chassis. Each half has
 its own world position, artwork, map lead and saved recovery. Either can be
 recovered first. Each archive log points to the other half’s landmark.
+
+Slot 25 holds The Pearl Earring, a weathered, framed interpretation of Vermeer’s
+painting. Its clue unlocks after 19 other finds.
 
 The spelling and prefixes in the downloaded filenames are normalized for the
 archive: Cochrane's ship is Phoenix, and Botany Bay is an S.S. sleeper ship.
@@ -68,6 +71,7 @@ stylized world units, not physical kilometres or light-years.
 | Planet Express Ship | Epsilon / Namaris parcel locker | 30 years |
 | R2-D2 – Upper Half | Tepos / Tepos Major listening buoy | 20 years |
 | R2-D2 – Lower Half | Qonos / Qevrak salvage cradle | 20 years |
+| The Pearl Earring | Risa / Risan Ember | 40 years |
 
 All recovery sites are in charted systems with normal warp access at zero
 navigation experience, given a working ship and enough antimatter. None are in
@@ -232,7 +236,7 @@ show only how many more finds are needed. They expose no rumour, location,
 reference image or asset URL. Unlocked cards retain the existing planet/landmark
 artwork alongside their original rumour.
 
-Album pages hold up to six permanent catalog slots. The fourth page has six.
+Album pages hold up to six permanent catalog slots. The fifth page begins with the painting.
 The grid adapts from three columns to two, with compact cards on short screens;
 resizing cannot move an artifact into a different page or change clue eligibility.
 `nativeCollectables.clueProgress` derives the available clue count from unique
@@ -261,8 +265,8 @@ legacy migration, frame-independent positions and normal/Dev separation. The phy
 actual W key, pauses, saves, uses Continue, verifies that movement and spin reach
 zero and stay there, and transports it into Inventory.
 The collection browser check selects real markers and presses Ctrl,
-at all 24 actual galactic sites in normal play, injects a failed save, verifies the transporter and
-pause gate, recovers all 24 items, reloads the actual normal save, checks Inventory
+at all 25 actual galactic sites in normal play, injects a failed save, verifies the transporter and
+pause gate, recovers all 25 items, reloads the actual normal save, checks Inventory
 at desktop and phone sizes, and exercises mode separation, keyboard controls,
 hidden-tab suspension, cancellation during transport and switching to reduced
 motion during materialization. It also checks live drifting targets, matching

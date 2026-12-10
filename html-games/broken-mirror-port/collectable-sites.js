@@ -51,7 +51,9 @@
     {id:'crossover-r2-upper',clue:'The listening buoy near Tepos Major in Tepos logs the same three notes every night. Its camera catches a red light on a small silver dome between transmissions.',system:28,body:100,dx:470,dy:-350,location:'Tepos · Tepos Major listening buoy',
       recovery:'Twenty years ago a tow cable pulled this droid apart at the waist. Its dome stayed behind at Tepos Major, repeating the departure call of the salvage tug. The buoy kept one clear line from the reply: “Leg assembly aboard. Next stop, Qevrak salvage cradle, Qonos.”'},
     {id:'crossover-r2-lower',clue:'At the salvage cradle near Qevrak in Qonos, a dock camera keeps mistaking a flash between three empty footplates for a welder at work.',system:38,body:300,dx:-440,dy:370,location:'Qonos · Qevrak salvage cradle',
-      recovery:'A tug brought these three feet and their broken drive chassis to Qevrak twenty years ago. The crew left the tow tag looped around one ankle. Its handwritten entry reads “Upper assembly left at the listening buoy, Tepos Major, Tepos.” The tag and the torn waist bear the same cable marks.'}
+      recovery:'A tug brought these three feet and their broken drive chassis to Qevrak twenty years ago. The crew left the tow tag looped around one ankle. Its handwritten entry reads “Upper assembly left at the listening buoy, Tepos Major, Tepos.” The tag and the torn waist bear the same cable marks.'},
+    {id:'earth-pearl-earring',clue:'A gallery on Risa lost a crate over Risan Ember. A survey pilot saw a rectangle turning edge-on near the planet, with a glint of gold on every turn.',system:57,body:102,dx:-460,dy:330,location:'Risa · Risan Ember',
+      recovery:'A Risan gallery shipped the canvas home after a travelling exhibition. The crate split at its hinges above Risan Ember forty years ago. A strip of packing felt still clings to the broken corner. On the back, in pencil, someone wrote “Hang at eye level.”'}
   ].map(site=>Object.freeze(site)));
   const byId=new Map(sites.map(site=>[site.id,site]));
   function position(id){
