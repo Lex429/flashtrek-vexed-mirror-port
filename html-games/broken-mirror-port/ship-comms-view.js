@@ -40,7 +40,7 @@
   const entry=document.createElement('p'),label=document.createElement('strong'),body=document.createElement('span');
   entry.className=player?'outgoing':'incoming';label.textContent=speaker;body.textContent=text;entry.append(label,body);transcript.append(entry);
  }
- let chatSession=0, waiting=false;
+ let chatSession=0, waiting=false, chatOpening=null;
  function resetChat(){
   chatSession++;waiting=false;input.readOnly=false;
  }
@@ -91,9 +91,7 @@
  function drawTranscript(){
   const history=api().chatHistory(state,ref),current=api().status(state,ref).contact;
   transcript.replaceChildren();
-  if(!history.length){
-   const opening=api().opening(state,ref);if(opening.ok)bubble(opening.name,opening.text);
-  }
+  if(chatOpening?.ok)bubble(chatOpening.name,chatOpening.text);
   for(const turn of history){
    bubble('You',turn.message,true);
    if(turn.proposal)tradeCard(turn.proposal,'Your offer','Sent');
@@ -108,6 +106,7 @@
   resetChat();
   window.nativeCaptainIntents.warm();
   syncRepairReview(api().status(state,ref));
+  chatOpening=api().chatHistory(state,ref).length?null:api().opening(state,ref);
   drawTranscript();
   chat.hidden=false;trade.hidden=true;$('.comms-conversation').hidden=true;
   $('[data-comms-talk]').hidden=true;$('[data-comms-back]').hidden=false;
