@@ -1613,6 +1613,11 @@
     ],
   };
   const clueTakes = {
+    "earth-pearl-earring": [
+      "A Risan gallery lost a shipping crate near {place}. Gold flashed when the pilot saw it turn.",
+      "Look near {place}. The survey report says a flat rectangle, turning edge-on. Watch for the glint.",
+      "Somewhere near {place} a gallery crate is putting on a light show for an audience of one survey pilot.",
+    ],
     "earth-roadster": [
       "A Ferengi lost a whole transport carrying one old Earth car. Try {place}. Somebody got a very expensive delivery exception.",
       "Old Earth ground car. Collector's transport went missing near {place}. Nobody brought the cargo home.",

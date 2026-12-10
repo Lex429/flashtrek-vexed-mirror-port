@@ -183,7 +183,17 @@
   const a=status(s,ref);if(!a.ok)return a;
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
   const journalBefore=ship.captainJournal,trustBefore=ship.captainTrust,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
-  let turn=null;
+  let turn=null,settlement=null;
+  const cardAction=action==='accept-card'||action==='cancel-card';
+  if(cardAction){
+   if(!a.contact.deal || typeof message!=='string' || message!==a.contact.cardId)return {ok:false,error:'That trade card is no longer open.'};
+   if(action==='accept-card'){
+    try{window.nativeCaptainBargaining.validate(s,ref,a,a.contact.deal);settlement=a.contact.deal;}
+    catch(error){text=error.message;}
+   }
+   patch.deal=null;
+   text=text||(settlement?'Transfer complete. '+window.nativeCaptainBargaining.terms(settlement):'Trade canceled.');
+  }
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
    message=message.trim();
@@ -191,7 +201,8 @@
    action=turn.action||'chat';
   }
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
-  if(action==='chat')text=turn.text;
+  if(cardAction){ /* Handled above using the displayed card ID. */ }
+  else if(action==='chat')text=turn.text;
   else if(action==='greet'){
    text=a.hostile?speak(ref, 'hostileGreet'):a.threatened?speak(ref, 'threatGreet'):dialogue.greeting(s,ref);
    if(!a.hostile&&!a.threatened){
@@ -224,22 +235,33 @@
    if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.recordPlayer(s,ship,action,ship.system,time(s),account);
   }
   let undoBargain;
-  if(turn?.settle){
-   try{undoBargain=window.nativeCaptainBargaining.settle(s,ref,a,turn.settle);}
+  if(settlement){
+   try{undoBargain=window.nativeCaptainBargaining.settle(s,ref,a,settlement);}
    catch(error){return {ok:false,error:error.message};}
-   patch.lastBargain=turn.settle;
-   if(turn.settle.kind==='favor')patch.giftPaid=(a.contact.giftPaid||0)+turn.settle.take[0].n;
-   window.nativeCaptainExperiences?.recordPlayer(s,ship,turn.settle.kind==='favor'?'gift':'trade',ship.system,time(s),text);
+   patch.lastBargain=settlement;
+   if(settlement.kind==='favor')patch.giftPaid=(a.contact.giftPaid||0)+settlement.take[0].n;
+   window.nativeCaptainExperiences?.recordPlayer(s,ship,settlement.kind==='favor'?'gift':'trade',ship.system,time(s),text);
   }
   if(turn && Object.hasOwn(turn,'deal'))patch.deal=turn.deal;
   if(action==='threaten')patch.deal=null;
+  let card;
+  if(Object.hasOwn(patch,'deal')){
+   const last=next.history.find(entry=>entry.card?.id===a.contact.cardId && entry.ship===key(ref) && entry.card);
+   if(last)last.card.status=settlement?'Completed':action==='accept-card'?'Unavailable':action==='cancel-card'||turn?.canceled?'Canceled':'Replaced';
+   patch.cardId=null;
+   if(patch.deal){
+    patch.cardSequence=(a.contact.cardSequence||0)+1;
+    patch.cardId=key(ref)+':trade:'+patch.cardSequence;
+    card={id:patch.cardId,status:'Open',deal:patch.deal};
+   }
+  }
   if(turn?.home)patch.home=turn.home;
   if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
   else if(turn)patch.chat=turn.memory;
   else if(action==='work')patch.chat={topic:'duty'};
   next.contacts[key(ref)]={...a.contact,...patch,lastContactAt:time(s)};
   if(attack)next.combatPending=[...(next.combatPending||[]).filter(r=>key(r)!==key(ref)),{...ref}];
-  next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{})});next.history=next.history.slice(-40);
+  next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{}),...(card?{card}:{}),...(turn?.proposal?{proposal:turn.proposal}:{})});next.history=next.history.slice(-40);
   s.shipCommunications=next;
   try{const written=(save||(()=>window.nativeSaveStorage.write(s)))();if(!written?.ok)throw Error(written?.error||'Unable to save this communication.');}
   catch(error){undoBargain?.();if(trustBefore===undefined)delete ship.captainTrust;else ship.captainTrust=trustBefore;if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}

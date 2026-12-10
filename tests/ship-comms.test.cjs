@@ -471,7 +471,7 @@ test('every eligible hail and artifact clue supports its own speaker across a fo
  }
  assert.equal(seen.size,308);
  const catalog=w.nativeCollectables.catalog;
- assert.equal(catalog.length,24);
+ assert.equal(catalog.length,25);
  for(const item of catalog){
   // Leave this artifact in space. All its real milestones have been earned.
   s.collectables=catalog.filter(entry=>entry!==item).map(({id})=>({id}));
@@ -677,6 +677,7 @@ async function bargainingFixture(){
   vm.runInContext(source,f.context);
  }
  f.ask=(message,write=save)=>f.api.respond(f.s,f.ref,'chat',write,message);
+ f.tap=(write=save,id=f.contact().cardId)=>f.api.respond(f.s,f.ref,'accept-card',write,id);
  f.contact=()=>f.api.status(f.s,f.ref).contact;
  return f;
 }
@@ -692,11 +693,11 @@ test('named cargo quote carries into a revised offer, persists on reload, and se
  s.shipCommunications=copy(s.shipCommunications);
  assert.match(ask('What is our deal?').text,/3 Food/);
  const balances=[s.latinum,h.credits];
- assert.equal(ask('Deal',()=>({ok:false,error:'storage full'})).ok,false);
+ assert.equal(f.tap(()=>({ok:false,error:'storage full'})).ok,false);
  assert.deepEqual([s.latinum,h.credits],balances);
  assert.equal(s.solFreightHold[5],6);
  assert.ok(contact().deal);
- assert.match(ask('Deal').text,/Transfer complete/);
+ assert.match(f.tap().text,/Transfer complete/);
  ask('Deal');
  assert.deepEqual([s.latinum,h.credits],[balances[0]+price,balances[1]-price]);
  assert.equal(s.solFreightHold[5],3);
@@ -711,14 +712,14 @@ test('equipment barter moves the real instance and rejects a missing or refitted
  const name=w.nativeShipEquipment.forInstance(item).name;
  ask('I’ll trade you my '+name+' for two tons of Food');
  assert.equal(contact().deal.give[0].key,'equipment:'+item.id);
- assert.match(ask('deal').text,/Transfer complete/);
+ assert.match(f.tap().text,/Transfer complete/);
  assert.equal(s.solFreightHold[5],8);
  assert.equal(h.cargo.tons,6);
  assert.ok(Object.values(h.shipEquipment.instances).some(i=>i===item));
  assert.equal(item.condition,64);
  ask('I’ll sell you four tons of Food for 10 bars');
  s.solFreightHold[5]=1;
- assert.doesNotMatch(ask('deal').text,/Transfer complete/);
+ assert.doesNotMatch(f.tap().text,/Transfer complete/);
  assert.equal(s.solFreightHold[5],1);
  ask('no deal');
  assert.equal(contact().deal,null);
@@ -730,7 +731,7 @@ test('a favor depends on earned trust and pays once, while a numbered threat use
  w.nativeCaptainTrust.observe(h,'help',0,{player:true});
  const total=s.latinum+h.credits;
  assert.match(ask('Give me 100 bars for free').text,/100 bars/);
- assert.match(ask('deal').text,/Transfer complete/);
+ assert.match(f.tap().text,/Transfer complete/);
  assert.equal(contact().giftPaid,100);
  assert.equal(s.latinum+h.credits,total);
  assert.match(ask('Give me 100 bars for free').text,/40 bars/);
@@ -756,10 +757,10 @@ test('cargo counteroffers reflect the live job, revise actual quantities, and ke
  assert.ok(deal.take[0].n>0 && deal.take[0].n<6);
  ask('How about 5 Ore instead?');
  assert.equal(contact().deal.give[0].n,5);
- ask('I’ll throw in 1 Food');
+ ask('I’ll throw in 1 bar');
  assert.match(ask('What is our deal?').text,/5 Ore/);
  const before=copy(contact().deal);
- assert.match(ask('Deal').text,/Transfer complete/);
+ assert.match(f.tap().text,/Transfer complete/);
  assert.equal(s.solFreightHold[0],3);
  assert.equal(h.fleetStores.stacks['freight:0'],5);
  assert.equal(h.fleetStores.stacks['freight:5'],8-before.take[0].n);
@@ -804,7 +805,7 @@ test('whole-hold lowball aliases get stable crew reactions and settle only the s
   assert.equal(offer.take[0].n,10);
   seen.add(price===1?'accepted':text.startsWith('Ha!')?'laughed':'countered');
   const balances=[state.latinum,crew.credits,state.antimatter||0];
-  assert.match(ask('Deal'),/Transfer complete/);
+  assert.match(api.respond(state,ref,'accept-card',save,api.status(state,ref).contact.cardId).text,/Transfer complete/);
   assert.deepEqual([state.latinum,crew.credits,state.antimatter],[balances[0]-price,balances[1]+price,balances[2]+10]);
   assert.equal(crew.fleetStores.stacks['supply:antimatter'],undefined);
  }
@@ -812,23 +813,23 @@ test('whole-hold lowball aliases get stable crew reactions and settle only the s
 });
 
 test('all resolves eligible lots at quote time and refuses stale or reserved inventory',async()=>{
- const {s,h,ask,contact}=await bargainingFixture();
+ const {s,h,ask,contact,tap}=await bargainingFixture();
  h.fleetStores={version:1,stacks:{'freight:5':2,'supply:antimatter':8}};
  const before=s.latinum;
  ask('1000 platinum for all of your food');
  assert.equal(contact().deal.take.reduce((sum,l)=>sum+l.n,0),10);
  h.cargo.tons=1;
- assert.doesNotMatch(ask('deal').text,/Transfer complete/);
+ assert.doesNotMatch(tap().text,/Transfer complete/);
  assert.equal(s.latinum,before);
  h.task={id:'reserved-food',status:'active',kind:'freight',requirements:{}};
  ask('1000 platinum for all your food');
  assert.equal(contact().deal.take.length,1);
  assert.equal(contact().deal.take[0].n,2);
- assert.match(ask('deal').text,/Transfer complete/);
+ assert.match(tap().text,/Transfer complete/);
  assert.equal(h.cargo.tons,1);
  ask('1000 platinum for all your anti-matter');
  h.fleetStores.stacks['supply:antimatter']=12;
- ask('deal');
+ tap();
  assert.equal(h.fleetStores.stacks['supply:antimatter'],4);
 });
 
@@ -848,7 +849,56 @@ test('captain-originated offers can be giveaways or extravagant demands and requ
   if(bar && d.give[0].n===1)seen.add('giveaway');
   else if(!bar || text.startsWith('Maybe you want it badly enough'))seen.add('extravagant');
   assert.equal(crew.fleetStores.stacks['supply:antimatter'],3);
-  assert.match(ask('deal'),/Transfer complete/);
+  assert.match(api.respond(state,who,'accept-card',save,api.status(state,who).contact.cardId).text,/Transfer complete/);
  }
  assert.equal(seen.size,2);
+});
+
+test('only the current card can settle, including after clarification, cancellation and retries',async()=>{
+ const {s,h,ask,tap,contact}=await bargainingFixture();
+ ask('Sell me two Food at 50 bars each');const first=contact().cardId;
+ for(const phrase of ['Deal','Yes please','I agree','Confirm the order']){
+  assert.match(ask(phrase).text,/tap accept/i);
+  assert.equal(s.latinum,10000);
+ }
+ ask('Actually make it 1 Food');const second=contact().cardId;
+ assert.notEqual(first,second);assert.equal(tap(save,first).ok,false);
+ ask('I’ll trade you 10 bars for 10 bars');assert.equal(contact().deal,null);
+ assert.equal(tap(save,second).ok,false);
+ ask('100 bars for two Food');const third=contact().cardId;
+ ask('Cancel the order');assert.equal(tap(save,third).ok,false);
+ ask('I’ll pay you 100 bars for 2 Food');const fourth=contact().cardId;
+ assert.match(tap(save,fourth).text,/Transfer complete/);
+ assert.equal(tap(save,fourth).ok,false);
+ assert.equal(s.latinum,9900);assert.equal(h.credits,5100);
+});
+test('explicit owners override surface word order and unclear owners retire the card',async()=>{
+ const {s,h,ask,contact}=await bargainingFixture();
+ s.solFreightHold[0]=10;h.fleetStores={version:1,stacks:{'freight:0':4}};
+ ask('Trade your Food for my Ore');
+ assert.ok(contact().deal.give.some(l=>l.name==='Ore'));assert.equal(contact().deal.take[0].name,'Food');
+ ask('Trade my Food for my Ore');assert.equal(contact().deal,null);
+});
+
+test('trade cards understand the 64 audited order, cancel, revision and consent phrases',async()=>{
+ const groups={
+buy:['I’ll buy 2 Food for 100 bars','Sell me two Food for 100 bars','100 bars for 2 Food','I offer 100 bars for 2 Food','Trade 100 bars for two Food','I’m gonna give you 100 bars for two Food','I will buy 2 tons of Food for 100 latinum','Can I buy 2 Food for 100 credits?','Two tons of Food, 100 bars total. Deal?','Take 100 bars and give me two Food','Can I have 2 Food for 100 bars?','I want to buy 2 Food for 100 bars','I’ll pay you 100 bars for two tons of Food','Give me 2 Food and I’ll give you 100 bars','I’ll buy two Food at 50 bars each','I’ll buy 2 Food for 50 bars per ton'],
+cancel:['No deal','No thanks','Never mind','Forget it','Cancel the order','Cancel that','Call it off','Withdraw my offer','I withdraw my offer','Pass','I refuse','Let’s cancel the trade','I changed my mind','Keep your food','Cancel my purchase','I’m out'],
+revise:['How about 2 Food instead?','What about 2 Food?','Make it 2 Food','Would you take 2 Food instead?','Actually make it 2 Food','Change the quantity to 2 Food','I only want two Food now','Same price but just two Food','Give me two Food instead of three','Make that two Food for the same 100 bars','Two Food instead, still 100 bars','I’ll buy 2 Food for 100 bars','Sell me 2 Food for 100 bars','100 bars for 2 Food','Trade 100 bars for 2 Food','I offer 100 bars for two Food'],
+accept:['Deal','Yes','Agreed','Accept','I accept your offer','Sounds good','You have a deal','Let’s do it','I accept','I agree','Sold','We have a deal','Go ahead with the trade','Confirm the order','Yes please','Done']
+};
+ const f=await bargainingFixture();
+ for(const [group,phrases] of Object.entries(groups))for(const phrase of phrases){
+  const state=copy(f.s);
+  const ask=q=>f.api.respond(state,f.ref,'chat',save,q);
+  if(group!=='buy')ask('I’ll buy 3 Food for 100 bars');
+  const reply=ask(phrase),deal=f.api.status(state,f.ref).contact.deal;
+  assert.equal(state.latinum,10000,phrase);
+  if(group==='cancel')assert.equal(deal,null,phrase);
+  else if(group==='accept'){assert.match(reply.text,/tap accept/i,phrase);assert.ok(deal,phrase);}
+  else{
+   assert.deepEqual(copy(deal.give).map(l=>[l.key,l.n]),[['supply:latinum',100]],phrase);
+   assert.deepEqual(copy(deal.take).map(l=>[l.name,l.n]),[['Food',2]],phrase);
+  }
+ }
 });

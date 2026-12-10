@@ -55,17 +55,60 @@
  function syncRepairReview(status){
   reviewRepairs.hidden=!(status.disabled && status.contact.chat?.topic==='shipAssistance' && status.contact.chat.stage==='review');
  }
+ function tradeCard(deal,title,status,id){
+  const node=document.createElement('article');
+  node.className='comms-trade-card'+(title==='Your offer'?' sent':'');
+  node.setAttribute('aria-label',title);
+  const heading=document.createElement('h3');
+  heading.textContent=title;node.append(heading);
+  const details=document.createElement('dl');
+  for(const [label,legs] of [['You give',deal.give],['You receive',deal.take]]){
+   const term=document.createElement('dt'),value=document.createElement('dd');
+   term.textContent=label;value.textContent=window.nativeCaptainBargaining.list(legs)||'Nothing';
+   details.append(term,value);
+  }
+  node.append(details);
+  if(status==='Open'){
+   const actions=document.createElement('div');actions.className='comms-card-actions';
+   for(const [label,action] of [['Accept trade','accept-card'],['Cancel','cancel-card']]){
+    const button=document.createElement('button');button.type='button';button.textContent=label;
+    button.dataset.cardAction=action;button.dataset.cardId=id;
+    button.onclick=()=>{
+     if(waiting||chat.hidden||!node.isConnected)return;
+     const result=api().respond(state,ref,action,bridge.save,id);
+     if(result.ok)bridge.refresh();
+     drawTranscript();renderOffer();notice(result.text||result.error);
+     input.focus();
+    };
+    actions.append(button);
+   }
+   node.append(actions);
+  }else{
+   const tag=document.createElement('small');tag.textContent=status;node.append(tag);
+  }
+  transcript.append(node);
+ }
+ function drawTranscript(){
+  const history=api().chatHistory(state,ref),current=api().status(state,ref).contact;
+  transcript.replaceChildren();
+  if(!history.length){
+   const opening=api().opening(state,ref);if(opening.ok)bubble(opening.name,opening.text);
+  }
+  for(const turn of history){
+   bubble('You',turn.message,true);
+   if(turn.proposal)tradeCard(turn.proposal,'Your offer','Sent');
+   bubble(turn.name,turn.text);
+   if(turn.card)tradeCard(turn.card.deal,'Trade with '+turn.name,turn.card.id===current.cardId?'Open':turn.card.status==='Open'?'Replaced':turn.card.status,turn.card.id);
+  }
+  if(current.deal && current.cardId && !history.some(t=>t.card?.id===current.cardId))
+   tradeCard(current.deal,'Current trade','Open',current.cardId);
+  transcript.scrollTop=transcript.scrollHeight;
+ }
  function showChat(){
   resetChat();
   window.nativeCaptainIntents.warm();
   syncRepairReview(api().status(state,ref));
-  const history=api().chatHistory(state,ref);
-  transcript.replaceChildren();
-  if(!history.length){
-   const opening=api().opening(state,ref);if(!opening.ok){notice(opening.error);return;}
-   bubble(opening.name,opening.text);
-  }
-  for(const turn of history){bubble('You',turn.message,true);bubble(turn.name,turn.text);}
+  drawTranscript();
   chat.hidden=false;trade.hidden=true;$('.comms-conversation').hidden=true;
   $('[data-comms-talk]').hidden=true;$('[data-comms-back]').hidden=false;
   $('[data-comms-heading]').textContent='CAPTAIN CHANNEL';panel.dataset.view='chat';
@@ -90,9 +133,7 @@
   if(!result.ok){notice(result.error);return;}
   const status=api().status(state,ref);
   syncRepairReview(status);
-  input.value='';bubble('You',message,true);bubble(status.name,result.text);
-  while(transcript.children.length>80)transcript.firstElementChild.remove();
-  transcript.scrollTop=transcript.scrollHeight;
+  input.value='';drawTranscript();
   if(result.attack){close();bridge.message(status.name+': '+result.text);return;}
   renderOffer();notice(result.apology?(result.accepted?'Ceasefire agreed.':'Combat continues.'):status.contact.extortionOffer?'Return to conversation controls to review their offer.':'');
   input.focus();

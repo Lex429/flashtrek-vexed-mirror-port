@@ -81,3 +81,14 @@
 .comms-compose{display:flex;gap:6px;flex:none}
 .comms-compose input{flex:1;min-width:0;border:1px solid #5899a6;background:#071c27;color:#ebfcff;font:16px system-ui,sans-serif;padding:8px;border-radius:4px}
 #ship-comms .comms-compose button{min-height:40px}
+
+.comms-trade-card{box-sizing:border-box;width:min(90%,21rem);margin:4px 0 12px;padding:12px 14px;border:1px solid #517588;border-radius:16px 16px 16px 4px;background:#152c39;color:#eff9fc;font:14px/1.4 system-ui,sans-serif}
+.comms-trade-card.sent{margin-left:auto;background:#173b36;border-color:#46776a;border-radius:16px 16px 4px 16px}
+.comms-trade-card h3{margin:0 0 8px;font-size:14px}
+.comms-trade-card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;overflow-wrap:anywhere}
+.comms-trade-card dt,.comms-trade-card small{color:#bcdae2}
+.comms-trade-card dd{margin:0;font-weight:600}
+.comms-trade-card small{display:block;margin-top:8px}
+.comms-card-actions{display:flex;gap:8px;margin-top:10px}
+.comms-card-actions button{min-height:44px;border-radius:10px}
+.comms-card-actions button:first-child{background:#a6eddb;color:#102b27}
