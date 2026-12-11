@@ -96,6 +96,33 @@
     return result(bargaining + terms, next);
   }
 
+  function directedQuote(state,ref,status,message){
+    const words=clean(message);
+    // Priced offers, bundle revisions and hypothetical terms belong to bargaining.
+    if(/\b(?:bars?|latinum|platinum|credits?|each|per ton|for (?:my|your|all|half|one|two|three|four|five|six|seven|eight|nine|ten|\d+)|in exchange|what if|suppose|if you|if i)\b/.test(words))return null;
+    const buyer=/\b(?:i want yours|you sell i buy|buy yours|sell (?:it |them |some |that )?to me|sell me|you(?:d| re)? (?:are )?(?:selling|sell) to me|i(?:m| am) (?:the (?:one )?)?buy(?:er|ing)|i (?:want|meant|need) to buy|buy (?:it |some |them )?from you|im buying)\b/.test(words);
+    const seller=/\b(?:i want you to buy|you buy i sell|im offering mine|buy (?:some of mine|mine|it from me|from me|my)|im selling|i am selling|you(?:re| are) (?:the )?buyer|i(?:m| am) (?:the )?seller|sell (?:it |some |them )?to you)\b/.test(words);
+    if(buyer===seller || /\b(?:sell me|sell you|buy my) .+ for /.test(words))return null;
+    if(/\b(?:dont|wont|not|never) (?:want to )?(?:buy|sell)\b/.test(words) && !/\bi (?:want|meant|need) to (?:sell|buy)\b/.test(words))return null;
+    const names=[...window.nativeSolEconomy.goods,'Antimatter','Dilithium',...Object.values(window.nativeRegionalMinerals?.ores||{}).map(o=>o.name)];
+    const named=names.filter(n=>mention(words,n));
+    if(named.length>1)return null;
+    const old=status.contact.chat;
+    const deal=status.contact.deal;
+    const lots=[...(deal?.give||[]),...(deal?.take||[])].filter(l=>l.key!=='supply:latinum');
+    const product=named[0] || (lots.length===1?lots[0].name:old?.topic==='cargo'?old.name:status.contact.lastQuotedGood);
+    if(!product && !deal && !status.contact.lastQuotedGood && !/\b(?:seller|buyer|from you|from me|to me|mine instead)\b/.test(words))return null;
+    if(deal && deal.kind!=='barter')return null;
+    const direction=buyer?'buy':'sell';
+    const reply=product?merchandise(state,ref,status,(buyer?'can i buy ':'can i sell ')+clean(product),{},true):
+      result(buyer?'You want to buy from us. Which item?':'You want us to buy from you. Which item?');
+    if(product && reply.memory?.topic!=='cargo')reply.memory={topic:'cargo',name:product,direction,product:null};
+    if(product && old?.direction!==direction && (deal||old?.topic==='cargo'||status.contact.lastQuotedGood)){
+      reply.text=(buyer?'You want to buy '+product+' from us. ':'You want to sell us '+product+'. ')+reply.text;
+    }
+    if(deal){reply.deal=null;reply.canceled=true;}
+    return reply;
+  }
   function answer(state, ref, status, message, hint) {
     const words = clean(message).replace(/^sorry i meant (where (?:are you headed|are you going)(?: next)?)$/, 'i meant $1'), ship = status.target.entity;
     let memory = status.contact.chat || window.nativeShipComms.opening(state, ref).topic || {};
@@ -174,5 +201,5 @@
     }
     return {...result(speak(ref, 'confused'), memory), unrecognized:true};
   }
-  window.nativeCaptainConversation = Object.freeze({limit, answer});
+  window.nativeCaptainConversation = Object.freeze({limit, answer, directedQuote});
 })();

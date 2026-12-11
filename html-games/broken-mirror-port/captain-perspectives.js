@@ -55,6 +55,8 @@
   const getGov=ship=>window.nativeFactionDefence.allegiance(ship);
   function knowledge(ref,status,raw) {
     const q=clean(raw), ship=status.target.entity, memory=status.contact.chat;
+    const claims=Object.entries(status.contact.heardClaims||{});
+    const recall=/\b(?:rumou?r|story|report|claim|thing|tip) (?:that )?i (?:mentioned|told|shared|passed|gave)|\b(?:what|anything) (?:was (?:it|that) )?(?:did )?i (?:tell|told) you|\bmy (?:earlier |old )?(?:rumou?r|report|tip)\b/.test(q);
     const reserve=restricted.some(([,pattern])=>pattern.test(q));
     if(!reserve && /\bhalkans?\b/.test(q) && /\b(?:personal account|your archive|your records|your people|your version)\b/.test(q)){
       const gov=getGov(ship);
@@ -65,14 +67,17 @@
     }
     const named=restricted.find(([,pattern])=>pattern.test(q));
     const follow=memory?.topic==='knowledge' && /^(?:why|really|who told you|how do you know|were you there|what happened|tell me more|what did i tell you|is (?:it|that) true|what did you see)$/.test(q);
-    if(!named&&!follow)return null;
-    const id=named?.[0]==='crossing' ? 'crossing:'+q.match(named[1])[0] : named?.[0]||memory.subject;
+    if(!named && recall && !claims.length)return {text:"I haven't got a report from you in my log. Remind me what it was about?",memory:{topic:'playerReport'}};
+    const hearsay=/^(?:i (?:heard|was told)|(?:a|another|some) (?:freighter|trader|pilot|captain) (?:told me|said))\b/.test(q) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
+    const evidence=memory?.topic==='knowledge' && /\b(?:no log|no proof|told me|just hearsay|besides me|apart from me|another source|anyone else|anybody else)\b/.test(q);
+    if(!named&&!follow&&!recall&&!hearsay&&!evidence)return null;
+    const id=named?.[0]==='crossing' ? 'crossing:'+q.match(named[1])[0] : named?.[0]||(hearsay?'report:'+q:recall?claims.at(-1)?.[0]:memory?.subject);
     const knownRecord=ship.captainJournal?.generation===(ship.lifeGeneration||0) &&
       ship.captainJournal.entries.find(e=>e.kind==='hail' && e.who && /\bborg\b/i.test(e.who));
     const note=status.contact.heardClaims?.[id];
     const assertion=named && !raw.includes('?') && /^(?:i (?:heard|saw|was told)|someone told me|the borg (?:attacked|destroyed)|borg attacked)/.test(q);
     const memoryOut={topic:'knowledge',subject:id};
-    if(assertion)return {text:"I'll remember that you told me. Do you have a ship's log for it?",heardClaim:{id,text:raw},memory:memoryOut};
+    if(assertion||hearsay)return {text:"I'll remember that you told me. Do you have a ship's log for it?",heardClaim:{id,text:raw},memory:memoryOut};
     if(note)return {text:'Your transmission said “'+note+'” I have no independent confirmation of that report.',memory:memoryOut};
     if(id==='collective' && getGov(ship)===14)return {text:'We are the Collective. Specify your inquiry.',memory:memoryOut};
     if(id==='collective' && knownRecord)return {text:knownRecord.line+' That contact is all I can vouch for.',memory:memoryOut};

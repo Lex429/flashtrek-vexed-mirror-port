@@ -253,6 +253,8 @@
     if(threat && cashWords && st.fighting)return say('We’re already under fire. Hail us for a ceasefire if you want terms.',null);
     try{
       const chat=st.contact.chat;
+      const directed=window.nativeCaptainConversation.directedQuote?.(s,ref,st,raw);
+      if(directed)return directed;
       const pending=chat?.topic==='bargainClarification'?chat:null;
       const cancel=/^(?:no|no thanks(?: ill pass)?|no deal|forget (?:it|the whole thing|the deal)|never ?mind|(?:i )?withdraw my offer|i refuse|cancel(?: (?:the |my |this )?(?:order|trade|purchase|offer|deal)| that)?|call (?:it|the deal) off|lets cancel the trade|i changed my mind|pass|im (?:out|walking away)|lets (?:drop it|call (?:it|the whole thing) off)|(?:nope )?keep it|(?:just kidding )?dont (?:sell me anything|take my money)|keep your .+|i dont need .+ anymore)$/;
       if((prior||pending||chat?.topic==='giftAmount') && cancel.test(q))return {...say('Trade canceled.',null),canceled:true};

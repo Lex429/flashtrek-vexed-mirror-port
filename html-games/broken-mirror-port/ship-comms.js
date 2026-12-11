@@ -241,6 +241,11 @@
     const claims=Object.entries(a.contact.heardClaims||{}).filter(([id])=>id!==turn.heardClaim.id);
     patch.heardClaims=Object.fromEntries([...claims.slice(-11),[turn.heardClaim.id,turn.heardClaim.text]]);
    }
+   if(turn.memory?.topic==='cargo' && turn.memory.name)patch.lastQuotedGood=turn.memory.name;
+   else if(/bars per (?:ton|unit)|bars? (?:each|a ton)/i.test(turn.text||'')){
+    const quoted=window.nativeSolEconomy.goods.find(name=>turn.text.toLowerCase().includes(name.toLowerCase()));
+    if(quoted)patch.lastQuotedGood=quoted;
+   }
    if(turn.socialStory)patch.socialStory=turn.socialStory;
    if(turn.personalQuestions)patch.personalQuestions=turn.personalQuestions;
    if(turn.endHail){

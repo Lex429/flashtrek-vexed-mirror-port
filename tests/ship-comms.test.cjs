@@ -1593,3 +1593,39 @@ test('restricted topics distinguish a private claim, replacement crew, actual Bo
  assert.match(say('Are you Borg?',next),/We are the Collective/);
  assert.match(say('What happened at Wolf 359?',next),/don.t have a record/);
 });
+
+test('unfinished personal threads survive detours without turning meals or attributed reports into trade or public lore',async()=>{
+ const {s,h,w,ref,api}=await bargainingFixture();
+ const r={...ref};
+ while(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')r.generation=(r.generation||0)+1;
+ h.lifeGeneration=r.generation;
+ const say=q=>api.respond(s,r,'chat',save,q).text;
+ say('What do you like to cook?');
+ assert.match(say("What's in yours?"),/lentils|flour/i);
+ assert.match(say("I'm asking if there's meat in it. I don't eat meat."),/no meat/i);
+ say('What are you doing out here?');
+ assert.match(say("I meant your soup, not a trade."),/lentils|flour/i);
+ say('I heard the Borg attacked Wolf 359.');
+ say('What direction are you headed?');
+ assert.match(say('Remember that rumor I told you?'),/Your transmission said.*Wolf 359.*no independent/s);
+ say('A trader told me the port lights went out.');
+ say('What do you cook?');
+ assert.match(say('What was that story I mentioned?'),/port lights/);
+ assert.match(say('What about Wolf 359?'),/Wolf 359/);
+});
+test('correcting the parties quotes the specified side and invalidates a superseded open card',async()=>{
+ const {s,h,ask,contact,ref,api}=await bargainingFixture();
+ ask('Can I sell you Food?');
+ ask("I'll sell you two Food for 20 bars.");
+ const id=contact().cardId;assert.ok(id);
+ const balance=[s.latinum,h.credits];
+ const reply=ask("Wait, you're paying me? I was asking if you'd sell to me.");
+ assert.equal(contact().chat.direction,'buy',reply.text);
+ assert.equal(contact().chat.name,'Food');
+ assert.equal(api.respond(s,ref,'accept-card',save,id).ok,false);
+ assert.deepEqual([s.latinum,h.credits],balance);
+ ask('Then buy some of mine instead.');
+ assert.equal(contact().chat.direction,'sell');
+ ask('Sell me one ton of Food.');
+ assert.equal(contact().chat.direction,'buy');
+});
