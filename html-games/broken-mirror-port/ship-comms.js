@@ -186,6 +186,7 @@
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
   const journalBefore=ship.captainJournal,trustBefore=ship.captainTrust,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
   const contracts=window.nativeCaptainContracts;
+  if(action==='collect-note')return window.nativeDebtNotes.collect(s,a,message,save||(()=>window.nativeSaveStorage.write(s)));
   if(['pay-debt','collect-bounty','redeem-bounty','surrender-bounty','abandon-bounty','visit-debt','defer-debt'].includes(action))
    return contracts?.operate(s,ref,a,action,message,save)||{ok:false,error:'No agreement available.'};
   if(action==='accept-card'&&a.contact.deal?.kind==='amendment')
@@ -199,7 +200,8 @@
    if(action==='accept-card'){
     try{
      const deal=a.contact.deal;
-     if(deal.kind==='bounty')contracts.validateJob(s,ref,a,deal.job);
+     if(['fundNote','bequest'].includes(deal.kind)){if(a.tradeError)throw Error(a.tradeError);}
+     else if(deal.kind==='bounty')contracts.validateJob(s,ref,a,deal.job);
      else{
       if(deal.kind==='credit')contracts.validateCredit(a,deal,s);
       window.nativeCaptainBargaining.validate(s,ref,a,deal);
@@ -257,7 +259,10 @@
    if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.recordPlayer(s,ship,action,ship.system,time(s),account);
   }
   let undoBargain;
-  if(settlement?.kind==='bounty'){
+  if(['fundNote','bequest'].includes(settlement?.kind)){
+   try{undoBargain=window.nativeDebtNotes.sign(s,ship,a,settlement);}catch(error){return {ok:false,error:error.message};}
+   text=settlement.kind==='fundNote'?'Funds transferred. Their signed IOU is in your inventory.':'Inheritance recorded on the original note.';
+  }else if(settlement?.kind==='bounty'){
    const credits=ship.credits;
    ship.credits-=settlement.job.reward;
    undoBargain=()=>{ship.credits=credits;};
@@ -266,6 +271,9 @@
    if(settlement.kind==='credit')patch.debt=contracts.recordSale(s,ref,a,settlement);
    try{undoBargain=window.nativeCaptainBargaining.settle(s,ref,a,settlement);}
    catch(error){return {ok:false,error:error.message};}
+   if(settlement.take.some(l=>l.key.startsWith('iou:p:'))){
+    next.contacts=JSON.parse(JSON.stringify(s.shipCommunications.contacts));next.hunts=s.shipCommunications.hunts;
+   }
    patch.lastBargain=settlement;
    if(settlement.kind==='favor')patch.giftPaid=(a.contact.giftPaid||0)+settlement.take[0].n;
    window.nativeCaptainExperiences?.recordPlayer(s,ship,settlement.kind==='favor'?'gift':'trade',ship.system,time(s),text);
@@ -287,7 +295,7 @@
   if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
   else if(turn)patch.chat=turn.memory;
   else if(action==='work')patch.chat={topic:'duty'};
-  next.contacts[key(ref)]={...a.contact,...patch,lastContactAt:time(s)};
+  next.contacts[key(ref)]={...(next.contacts[key(ref)]||a.contact),...patch,lastContactAt:time(s)};
   if(attack)next.combatPending=[...(next.combatPending||[]).filter(r=>key(r)!==key(ref)),{...ref}];
   next.history.push({at:time(s),ship:key(ref),name:a.name,action,text,...(turn?{message}:{}),...(card?{card}:{}),...(turn?.proposal?{proposal:turn.proposal}:{})});next.history=next.history.slice(-40);
   s.shipCommunications=next;
@@ -301,6 +309,7 @@
   const target=resolve(s,ref);if(!target)return [];
   const holder=direction==='buy'?target.entity:s;
   const out=window.nativeFleetTransfers.items(s,holder).filter(r=>(r.destinationKey||r.key)!=='supply:latinum').map(r=>({...r}));
+  out.push(...(window.nativeDebtNotes?.rows(s,holder)||[]));
   if(holder!==s){
    const committed=holder.task?.status==='active'||!!s.civilianTraffic?.life?.reservations?.[holder.task?.id];
    for(const r of out){
@@ -314,7 +323,8 @@
  }
  function unitPrice(row,direction,terms){
   const [kind,id]=(row.destinationKey||row.key).split(':');let base=0;
-  if(row.equipment){base=qty(row.model.price)*(.25+.75*(window.nativeShipEquipment.condition(row.instance)??100)/100);base*=1+Math.max(0,(Number(row.instance.grade)||1)-1)*.15;}
+  if(row.note)base=row.face*.75;
+  else if(row.equipment){base=qty(row.model.price)*(.25+.75*(window.nativeShipEquipment.condition(row.instance)??100)/100);base*=1+Math.max(0,(Number(row.instance.grade)||1)-1)*.15;}
   else if(kind==='freight')base=window.nativeNpcLives.tradePrices[Number(id)]||0;
   else if(kind==='mineral')base=window.nativeRegionalMinerals.ores[id]?.value||0;
   else if(kind==='supply')base={antimatter:30,dilithium:32,deuranium:55,food:16}[id]||0;
@@ -345,7 +355,7 @@
   const balance=direction==='buy'?qty(s.latinum):funds(holder),maximum=Math.max(0,Math.min(row.available,mass?free/mass:row.amount,balance/row.unitPrice));
   const out={row,holder,from,to,quantity,maximum:row.equipment?Math.floor(maximum):Math.floor(maximum*1000)/1000,free,total:row.unitPrice*quantity,direction};
   if(row.blocked)return {...out,ok:false,error:row.blocked};
-  if(!Number.isFinite(quantity)||quantity<=0||row.equipment&&quantity!==1)return {...out,ok:false,error:'Choose a positive quantity.'};
+  if(!Number.isFinite(quantity)||quantity<=0||(row.equipment||row.note)&&quantity!==1)return {...out,ok:false,error:'Choose a positive quantity.'};
   if(quantity>row.amount)return {...out,ok:false,error:'That quantity is no longer aboard.'};
   if(quantity>row.available)return {...out,ok:false,error:speak(ref,'trustKeep')};
   if(out.total>balance)return {...out,ok:false,error:direction==='buy'?speak(ref, 'poorPlayer'):speak(ref, 'poorShip')};

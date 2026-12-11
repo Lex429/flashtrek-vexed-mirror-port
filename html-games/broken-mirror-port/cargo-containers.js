@@ -22,6 +22,10 @@
   }
   function quote(s,key){
     const error=flightError(s);if(error)return {ok:false,error};
+    if(String(key).startsWith('iou:')){
+      const row=window.nativeDebtNotes?.rows(s,s).find(v=>v.key===key);
+      return row?{ok:true,...row}:{ok:false,error:'That signed note is no longer aboard.'};
+    }
     if(String(key).startsWith('contract:'))return {ok:false,error:'Delivery cargo must stay aboard until its contract is completed.'};
     if(String(key).startsWith('equipment:')){
       const eq=equipment().ensure(s),id=key.slice(10),item=eq.instances[id];
@@ -41,7 +45,7 @@
   }
   function available(s){
     const origin=s&&window.nativeManualFlight.anchor(s.system);if(!origin)return [];
-    return records(s).map(pod=>{const pose=sample(s,pod);return {id:pod.id,name:pod.name,key:pod.key,amount:pod.amount,equipment:!!pod.holder,art:pod.holder?art.equipment:art.cargo,
+    return records(s).map(pod=>{const pose=sample(s,pod);return {id:pod.id,name:pod.name,key:pod.key,amount:pod.amount,equipment:!!pod.holder,art:pod.noteId?window.nativeDebtNotes.icon:pod.holder?art.equipment:art.cargo,
       gx:pose.x,gy:pose.y,x:pose.x-origin.x,y:pose.y-origin.y,roll:pose.heading,system:pod.system,hull:pod.hull??definition.hull,maxHull:definition.hull};});
   }
   function target(s,id,system=s.system){
@@ -62,7 +66,7 @@
     const error=flightError(s);if(error)return {ok:false,error};
     const item=available(s).find(p=>p.id===id);if(!item)return {ok:false,error:'This container has already been recovered.'};
     const position=window.nativeManualFlight.position(s),distance=Math.hypot(item.gx-position.x,item.gy-position.y);
-    const out={item,distance,range,quantity:item.equipment?1:Math.min(item.amount,room(s,item.key))};
+    const out={item,distance,range,quantity:item.equipment||item.key.startsWith('iou:')?1:Math.min(item.amount,room(s,item.key))};
     if(distance>range)return {...out,ok:false,error:`Move within ${range} units to transport this container aboard.`};
     if(!(out.quantity>0))return {...out,ok:false,error:'Your cargo hold is full. The container remains in space.'};
     return {...out,ok:true};
@@ -90,7 +94,9 @@
     const pod={id:'cargo:'+next,key,name:row.name,amount:row.equipment?1:amount,system:s.system,
       pose:{x:position.x+Math.cos(heading)*145,y:position.y+Math.sin(heading)*145,heading,vx:Math.cos(heading)*.12,vy:Math.sin(heading)*.12,spin:next%2?.025:-.025,at:clock(s)}};
     return transaction(s,(set,undos)=>{
-      if(row.equipment){
+      if(row.note){
+        const move=window.nativeDebtNotes.stage(s,s,'pod:'+pod.id,key,amount);if(!move.ok)return move;undos.push(move.undo);pod.noteId=key;
+      }else if(row.equipment){
         // An empty equipment owner prevents starter equipment being fabricated.
         const holder=pod.holder={storageContainer:true,id:pod.id,shipType:s.shipType,system:s.system,shields:0,
           shipEquipment:{version:2,owner:pod.id,nextId:1,slots:Object.fromEntries(equipment().kinds.map(k=>[k,[]])),locker:[],instances:{}}};
@@ -106,7 +112,9 @@
     const current=status(s,id);if(!current.ok)return current;
     const pod=records(s).find(p=>p.id===id),amount=current.quantity;
     return transaction(s,(set,undos)=>{
-      if(pod.holder){
+      if(pod.noteId){
+        const move=window.nativeDebtNotes.recover(s,pod,s);if(!move.ok)return move;undos.push(move.undo);
+      }else if(pod.holder){
         const moved=equipment().transfer(s,{from:pod.holder,to:s,id:pod.equipmentId});if(!moved.ok)return moved;
         undos.push(moved.undo);
       }else{
@@ -125,7 +133,8 @@
     const before={hull:current.hull,shields:0,phase:'flight'},body={...before};
     const damage=window.nativeShipDamage.apply({...current,entity:body},amount,impact,{publish:false,feedback:false,hardware:false});
     if(!damage.ok||!(damage.amount>0))return damage;
-    const result=transaction(s,set=>{
+    const result=transaction(s,(set,undos)=>{
+      const pod=records(s).find(p=>p.id===current.containerId);if(pod?.noteId&&damage.destroyed)undos.push(window.nativeDebtNotes.burn(s,pod));
       const root=s.cargoContainers,items=records(s).flatMap(p=>p.id!==current.containerId?[p]:damage.destroyed?[]:[{...p,hull:damage.hull}]);
       set(s,'cargoContainers',{...root,items,...(damage.destroyed?{destroyed:(root.destroyed||0)+1}:{})});
       return damage;

@@ -28,6 +28,7 @@
   function creditOffer(st,d,half,requestedDeposit,requestedRest){
     if(st.tradeError)return say(st.tradeError,null);
     if(st.contact.debt)return say('Clear your existing balance with us first.',null);
+    if(d?.take?.some(l=>l.key.startsWith('iou:')))return say('IOUs must change hands in a settled trade.',null);
     if(d?.kind!=='barter'||d.give.length!==1||d.give[0].key!==cash||!d.take.length||d.take.some(l=>l.key===cash))
       return say('Give me the cargo, quantity and total price you want to buy on credit.',null);
     const total=d.give[0].n,limit=creditLimit(st);
@@ -153,6 +154,7 @@
     if(!g||g.generation!==(st.target.entity.lifeGeneration||0)||st.contact.closedClaim===g.id||!alive(h)||h.playerOwned)
       return say('No open bounty from my crew. Ask a captain who’s had a cargo dispute or taken fire.',null);
     if(st.tradeError)return say(st.tradeError,null);
+    if(g.noteId)return say('That invoice has a physical IOU. Only its holder can collect. Ask to trade for the note.',null);
     const unpaid=/unpaid|payment|debt|bill/.test(g.reason);
     if(unpaid && type && type!=='collect')return say('This is an unpaid bill. Bring back the money and leave the ship intact.',null);
     if(type==='destroy' && !/damage|attack|fire|destroy|vendetta/.test(g.reason))
@@ -167,7 +169,7 @@
   }
   function assigned(s,r){
     const data=s.shipCommunications;
-    if(contact(s,r).debt)return {owner:r,debt:contact(s,r).debt};
+    if(contact(s,r).debt&&!contact(s,r).debt.notePod)return {owner:r,debt:contact(s,r).debt};
     const order=data?.hunts?.find(h=>same(h.hunter,r));
     const debt=order && contact(s,order.owner).debt;
     return debt?{owner:order.owner,debt}:null;
@@ -319,7 +321,9 @@
     return 0;
   }
   function creditorHit(s,h,result,hit,r=refOf(h)){
-    const c=contact(s,r),d=c.debt;if(!d)return;
+    const c=contact(s,r),d=c.debt;
+    if(result.destroyed&&window.nativeDebtNotes){window.nativeDebtNotes.wreck(s,h);return;}
+    if(!d||d.notePod)return;
     if(!hit.physicalContact&&(hit.source==='player'||hit.sourceId==='player'||hit.sourcePlayerOwned)&&result.amount>0){
       const b=balance(s,d),damage=round(result.hullDamage||0);
       d.attacks=(d.attacks||0)+1;d.revision=(d.revision||0)+1;
@@ -327,7 +331,7 @@
       d.due=round(d.due+damage);d.damage=round((d.damage||0)+damage);
       accountEvents(d,'Day '+gameDay(s)+': player weapons hit us; hull damage charged '+damage+' bars.');
     }
-    if(result.destroyed)inheritDebt(s,c,h);
+    if(result.destroyed&&!window.nativeDebtNotes)inheritDebt(s,c,h);
   }
   function inheritDebt(s,c,h){
     const d=c.debt,gov=h?.ownerGovernmentId??d.government;
@@ -415,11 +419,27 @@
   function answer(s,r,st,raw,hint){
     if(st.target.entity.playerOwned)return previous.answer(s,r,st,raw,hint);
     const q=clean(raw),account=assigned(s,r),job=s.shipCommunications?.bounty,card=st.contact.deal;
+    if(window.nativeDebtNotes&&/who.*(?:holds?|owns?|has|inherited).*(?:my |the )?(?:iou|debt|note|claim)|where.*(?:my iou|my note|pay.*estate)/.test(q)){
+      const answer=window.nativeDebtNotes.locate(s);if(answer)return say(answer);
+    }
     if(/who.*(?:inherit|got the debt|owns.*debt|owe now|handling.*estate)|where.*(?:creditor|pay.*estate)/.test(q)){
       const claims=Object.values(s.shipCommunications?.contacts||{}).filter(c=>c.debt?.events?.some(e=>e.startsWith('The estate of ')));
       if(claims.length)return say(claims.map(c=>c.debt.name+' handles the estate claim. Last known in '+location(s,c.debt.owner)+'.').join(' '));
     }
     if(!account&&st.contact.successor&&/debt|estate|owe|pay|account/.test(q))return say('That claim was transferred to '+st.contact.successor+'.');
+    const noteOffer=window.nativeDebtNotes?.agreement(s,r,st,q);if(noteOffer)return noteOffer;
+    if(['fundNote','bequest'].includes(card?.kind)&&/^(?:deal|ok|yes|accept|i accept)$/.test(q))return say('Tap Accept terms to sign the note agreement.');
+    if(window.nativeDebtNotes&&/\b(?:iou|ious|promissory notes?|debt notes?)\b/.test(q)){
+      const notes=window.nativeDebtNotes;
+      if(/collect|redeem|pay me|present/.test(q)){
+        const n=notes.owned(s,s).find(n=>n.debtor===key(r));return say(n?'Present the signed IOU below. '+notes.description(n):'You must hold my original signed IOU to collect.');
+      }
+      if(/(?:what|which|show|have|owe|whose|who).*\b(?:iou|ious|notes?)\b/.test(q)&&!/buy|sell|swap|trade| for /.test(q)){
+        const items=notes.owned(s,st.target.entity);return say(items.length?items.map(notes.description).join(' '):'We carry no open IOUs.');
+      }
+      if(!/lend|loan/.test(q))return previous.answer(s,r,st,raw,hint);
+    }
+    if(!account&&st.contact.noteClosed&&/owe|balance|debt/.test(q))return say(st.contact.noteClosed);
     if(!account&&st.contact.lastRepayment?.events&&/apolog|gift|raid|forgiv|attack|settlement|dispute/.test(q))return say('The account is closed. '+st.contact.lastRepayment.events.join(' '));
     if(!account && !card && st.contact.lastRepayment && /\b(?:owe|balance|paid you|debt)\b/.test(q))
       return say('Your balance is zero. The last payment was '+st.contact.lastRepayment.amount+' bars'+(st.contact.lastRepayment.waived?' and we forgave '+st.contact.lastRepayment.waived+' bars':'')+(st.contact.lastRepayment.tip?' plus an apology gift of '+st.contact.lastRepayment.tip+' bars':'')+(st.contact.lastRepayment.goods?' in cargo ('+st.contact.lastRepayment.goods+')':'')+'.');
@@ -523,6 +543,8 @@
   }
   function panels(s,r){
     const result=[],a=assigned(s,r),job=s.shipCommunications?.bounty;
+    const notes=window.nativeDebtNotes;
+    if(notes)for(const note of notes.owned(s,s).filter(n=>n.debtor===key(r)))result.push({title:notes.title(note),text:notes.description(note),button:'Present IOU · '+note.due+' bars',action:'collect-note',id:note.id});
     if(a)result.push({title:'Outstanding balance',text:summary(a.debt,s),button:'Pay '+balance(s,a.debt).total+' bars',action:'pay-debt',id:payToken(s,a.debt)});
     if(job){
       let text=objective(job)+' Reward: '+job.reward+' bars. ';
@@ -705,12 +727,16 @@
   }
   function pursue(s){
     const data=s.shipCommunications;
-    if(!data)return;
+    if(!data&&!s.bearerNotes&&!s.cargoContainers?.items.some(v=>v.noteId))return;
+    const clock=data||s.bearerNotes||s.cargoContainers;
     const at=now(s);
-    if((data.nextCollectionAt||0)>at)return;
-    data.nextCollectionAt=at+5;
+    if((clock.nextCollectionAt||0)>at)return;
+    clock.nextCollectionAt=at+5;window.nativeDebtNotes?.tick(s);if(!data)return;
     for(const c of Object.values(data.contacts||{})){
-      if(c.debt&&(c.debt.estate||!alive(ship(s,c.debt.owner))))inheritDebt(s,c,ship(s,c.debt.owner));
+      if(c.debt&&!c.debt.notePod&&(c.debt.estate||!alive(ship(s,c.debt.owner)))){
+        const holder=ship(s,c.debt.owner);
+        if(window.nativeDebtNotes)window.nativeDebtNotes.reconcile(s,c,holder);else inheritDebt(s,c,holder);
+      }
     }
     if(!data.hunts?.length)return;
     for(const hunt of data.hunts){

@@ -96,6 +96,7 @@
  // A reversible inventory operation for other transaction owners. The caller
  // owns consent, prices, commitments and the final verified save.
  function stage(s,from,to,key,quantity){
+  if(key.startsWith('iou:'))return window.nativeDebtNotes.stage(s,from,to,key,quantity);
   const owner=window.nativeShipEquipment,row=items(s,from).find(v=>v.key===key);
   if(!row||row.blocked)return {ok:false,error:row?.blocked||'That item is no longer aboard.'};
   if(!from||!to||from===to||!Number.isFinite(quantity)||quantity<=0||quantity>row.amount||row.equipment&&quantity!==1)return {ok:false,error:'Choose an available quantity.'};

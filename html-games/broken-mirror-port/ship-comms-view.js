@@ -71,12 +71,12 @@
    const term=document.createElement('dt'),value=document.createElement('dd');
    term.textContent='Deferred payment';value.textContent=deal.due+' bars. '+(deal.conditions||'Due next hail.');details.append(term,value);
   }
-  if(['bounty','bountyChange','amendment'].includes(deal.kind)){
+  if(['bounty','bountyChange','amendment','fundNote','bequest'].includes(deal.kind)){
    const desc=document.createElement('p');desc.textContent=window.nativeCaptainBargaining.terms(deal);node.append(desc);
   }else node.append(details);
   if(status==='Open'){
    const actions=document.createElement('div');actions.className='comms-card-actions';
-   for(const [label,action] of [[deal.kind==='bounty'?'Accept contract':['amendment','bountyChange'].includes(deal.kind)?'Accept terms':'Accept trade','accept-card'],['Cancel','cancel-card']]){
+   for(const [label,action] of [[deal.kind==='bounty'?'Accept contract':['amendment','bountyChange','fundNote','bequest'].includes(deal.kind)?'Accept terms':'Accept trade','accept-card'],['Cancel','cancel-card']]){
     const button=document.createElement('button');button.type='button';button.textContent=label;
     button.dataset.cardAction=action;button.dataset.cardId=id;
     button.onclick=()=>{
@@ -221,7 +221,7 @@
  function offerFor(row,direction){
   if(!row)return {ok:false,error:direction==='buy'?'No stock aboard this ship.':'None aboard your ship.',quantity:0};
   const check=api().quote(state,ref,{direction,key:row.key,quantity:1});
-  const amount=row.equipment?1:units==='max'?check.maximum||0:units;
+  const amount=row.equipment||row.note?1:units==='max'?check.maximum||0:units;
   return {...api().quote(state,ref,{direction,key:row.key,quantity:amount}),quantity:amount};
  }
  function purchase(row,direction,focusId){
@@ -253,7 +253,7 @@
    const row=item.spec;
    if(row.equipment)icon.innerHTML=window.nativeOutfittingView.art(row.model);else{const image=document.createElement('img');image.alt='';image.src=row.icon||'assets/ui/freight.svg';icon.append(image);}
    const copy=document.createElement('div'),name=document.createElement('strong'),stock=document.createElement('small');name.textContent=item.name;name.title=item.name;
-   const kind=item.equipment?(row.instance.condition!=null?fmt(row.instance.condition)+'% condition':'Spare equipment'):(row.destinationKey||row.key).startsWith('freight:')?'Freight':(row.destinationKey||row.key).startsWith('mineral:')?'Ore':'Supplies';
+   const kind=row.note?row.description:item.equipment?(row.instance.condition!=null?fmt(row.instance.condition)+'% condition':'Spare equipment'):(row.destinationKey||row.key).startsWith('freight:')?'Freight':(row.destinationKey||row.key).startsWith('mineral:')?'Ore':'Supplies';
    const detail=document.createElement('small');detail.className='comms-item-kind';detail.textContent=kind;
    stock.textContent=`Aboard ${fmt(item.sell?.amount)} · Ship ${fmt(item.buy?.amount)}`;copy.append(name,stock,detail);product.append(icon,copy);
    const actions=document.createElement('div');actions.className='encounter-trade-buttons';

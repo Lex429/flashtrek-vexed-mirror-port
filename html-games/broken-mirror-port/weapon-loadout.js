@@ -193,7 +193,7 @@
   return [...eq.locker.map(id=>'equipment:'+id),...['antimatter','dilithium','deuranium','food'].filter(key=>positive(state[key])).map(key=>'supply:'+key),
    ...Object.entries(state.minerals||{}).filter(([,n])=>positive(n)).map(([key])=>'mineral:'+key),
    ...Object.entries(state.solFreightHold||{}).filter(([,n])=>positive(n)).map(([key])=>'freight:'+key),
-   ...(state.localContracts||[]).map(job=>'contract:'+job.id)];
+   ...(window.nativeDebtNotes?.rows(state,state)||[]).map(n=>n.key),...(state.localContracts||[]).map(job=>'contract:'+job.id)];
  }
  function inventoryCells(keys,previous=[]){
   const available=new Set(keys),seen=new Set();

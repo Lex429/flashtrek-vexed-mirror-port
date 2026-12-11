@@ -34,7 +34,7 @@
       if(instance.category==='repairDrone'&&!['stowed','destroyed'].includes(instance.phase))allowed={ok:false,error:'Recover deployed drones before changing equipment.'};
     }else if(instance){allowed={ok:false,error:'Legacy equipment remains in storage; this model cannot be fitted.'};}
     else if(tile){
-      const key=selected.key.split(':').slice(1).join(':');detail=selected.key.startsWith('mineral:')?window.nativeRegionalMinerals.ores[key]?.use||'Raw mineral cargo.':selected.key.startsWith('contract:')?'Contract cargo: deliver it to its destination to receive payment.':readOnly?'Ship supply or trade cargo.':'Ship supply or trade cargo. Drag to arrange its saved position.';
+      const key=selected.key.split(':').slice(1).join(':');detail=tile.description|| (selected.key.startsWith('mineral:')?window.nativeRegionalMinerals.ores[key]?.use||'Raw mineral cargo.':selected.key.startsWith('contract:')?'Contract cargo: deliver it to its destination to receive payment.':readOnly?'Ship supply or trade cargo.':'Ship supply or trade cargo. Drag to arrange its saved position.');
       const value=tile.quantity??(selected.key.startsWith('mineral:')?state.minerals?.[key]:selected.key.startsWith('freight:')?state.solFreightHold?.[key]:state[key]);
       if(value!==undefined)rows=[`<div><span>Quantity</span><strong>${fmt(value)}${selected.key.startsWith('freight:')?' t':''}</strong></div>`];
     }

@@ -51,7 +51,7 @@
       }
     });
   }
-  const keyKind=key=>key?.startsWith('equipment:')?'equipment':key?.startsWith('freight:')||key?.startsWith('contract:')?'freight':'supplies';
+  const keyKind=key=>key?.startsWith('equipment:')?'equipment':key?.startsWith('freight:')||key?.startsWith('iou:')||key?.startsWith('contract:')?'freight':'supplies';
   const item=(name,value,unit='',kind='supply',customIcon)=>{
     const resource=String(name).toLowerCase(),icon=customIcon||(kind==='mineral'?window.nativeOutfittingView.minerals[resource]?.icon||window.nativeRegionalMinerals?.ores[resource]?.icon:null)||itemIcons[resource]||`assets/ui/${kind==='mineral'?'mineral':'freight'}.svg`;
     return window.nativeOutfittingView.inventoryStack(kind==='mineral'?window.nativeOutfittingView.minerals[resource]?.name||window.nativeRegionalMinerals?.ores[resource]?.name||name:name,value,{art:`<img src="${icon}" alt="">`,unit});
@@ -164,6 +164,7 @@
       ...[['Antimatter',state.antimatter],['Dilithium',state.dilithium],['Deuranium',state.deuranium],['Food',state.food]].filter(([,amount])=>Number(amount)>0).map(([name,amount])=>({key:'supply:'+name.toLowerCase(),kind:'supplies',name,html:item(name,amount)})),
       ...minerals.map(([name,amount])=>({key:'mineral:'+name,kind:'supplies',name,html:item(name.charAt(0).toUpperCase()+name.slice(1),amount,'','mineral')})),
       ...freightGoods.map(entry=>({key:'freight:'+entry.id,kind:'freight',name:entry.name,html:item(entry.name,entry.amount,' t','freight',goodIcons[entry.id])})),
+      ...(window.nativeDebtNotes?.rows(subject,subject)||[]).map(n=>({key:n.key,kind:'freight',name:n.name,description:n.description,quantity:1,html:`<span class="inventory-item-icon"><img src="${n.icon}" alt=""></span><span class="inventory-item-name">${safe(n.name)}</span><strong class="inventory-item-count">${fmt(n.face)} bars</strong><span class="inventory-item-tag">SIGNED IOU</span>`})),
       ...jobs.map(job=>({key:'contract:'+job.id,kind:'freight',name:window.nativeSolEconomy.goods[job.good]||'Cargo',html:`<span class="inventory-item-icon"><img src="${goodIcons[job.good]||'assets/ui/freight.svg'}" alt=""></span><span class="inventory-item-name">${safe(window.nativeSolEconomy.goods[job.good]||'Cargo')}</span><strong class="inventory-item-count">${fmt(job.tons)} t</strong><span class="inventory-item-tag">CONTRACT</span>`}))
     ];
     const layout=context?window.nativePrometheusLoadouts.layoutFor(state,context.key):equipment.inventoryLayout(state),tiles=new Map(inventoryTiles.map(tile=>[tile.key,tile]));

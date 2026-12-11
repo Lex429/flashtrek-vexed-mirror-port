@@ -555,17 +555,17 @@
       if(state.civilianTraffic.clock-last<35)continue;
       state.civilianTraffic.meetings||={};state.civilianTraffic.meetings[key]=state.civilianTraffic.clock;
       const seller=a.cargo&&!b.cargo?a:b.cargo&&!a.cargo?b:null,buyer=seller===a?b:a;
-      let disputeReason=null;
+      let disputeReason=null,invoice=null;
       if(seller){const tons=Math.min(8,seller.cargo.tons,Math.floor(buyer.credits/15),Math.floor(freeHold(buyer)));if(tons>0){
         const fraud=(buyer.id%5===1||buyer.id%5===4)&&availableForDispute(state.civilianTraffic,seller)&&availableForDispute(state.civilianTraffic,buyer)&&!state.civilianTraffic.disputes.some(dispute=>dispute.system===seller.system)&&Math.random()<.08;
         buyer.cargo={...seller.cargo,tons};seller.cargo.tons-=tons;if(!seller.cargo.tons)seller.cargo=null;
-        if(fraud){disputeReason=`${buyer.name} taking ${tons} t of ${economy.goods[buyer.cargo.good]} without paying`;note(state,`${buyer.name} took delivery of ${tons} t from ${seller.name} and refused to pay.`);}
+        if(fraud){invoice=window.nativeDebtNotes?.issue(state,seller,buyer,tons*15,'Unpaid delivery of '+tons+' t of '+economy.goods[buyer.cargo.good]);disputeReason=`${buyer.name} taking ${tons} t of ${economy.goods[buyer.cargo.good]} without paying`;note(state,`${buyer.name} took delivery of ${tons} t from ${seller.name} and refused to pay.`);}
         else{buyer.credits-=tons*15;seller.credits+=tons*15;note(state,`${seller.name} traded ${tons} t of ${economy.goods[buyer.cargo.good]} to ${buyer.name}.`);}
       }}
       else if(a.cargo&&b.cargo&&a.cargo.good!==b.cargo.good&&b.credits>=5){const lot=a.cargo;a.cargo=b.cargo;b.cargo=lot;b.credits-=5;a.credits+=5;note(state,`${a.name} and ${b.name} traded ${economy.goods[lot.good]} for ${economy.goods[a.cargo.good]}.`);}
       else note(state,`${a.name} and ${b.name} stopped to talk and negotiate a trade.`);
       a.deals++;b.deals++;a.talkingUntil=state.civilianTraffic.clock+4;b.talkingUntil=state.civilianTraffic.clock+4;a.timer=Math.max(a.timer,3);b.timer=Math.max(b.timer,3);
-      if(disputeReason)startDispute(state,seller,buyer,disputeReason);
+      if(disputeReason&&startDispute(state,seller,buyer,disputeReason)&&invoice&&seller.bountyGrievance?.reason===disputeReason)seller.bountyGrievance.noteId=invoice.id;
     }
   }
   function playerPosition(state){return state.system===1&&window.vexedSolFlight?.shipPosition?window.vexedSolFlight.shipPosition(state):{x:Number(state.x)||0,y:Number(state.y)||0};}
@@ -660,6 +660,7 @@
     window.nativeCaptainExperiences?.playerHit(state,ship,result,impact);
     window.nativeShipEffects.hit(state,descriptor,result,impact);
     if(result.destroyed&&window.nativeNpcPrometheus?.takeCommand(state,ship))return {...result,destroyed:false,sectionDestroyed:true};
+    if(result.destroyed&&!window.nativeCaptainContracts)window.nativeDebtNotes?.wreck(state,ship);
     window.nativeCaptainContracts?.impact(state,ship,result,impact);
     if(ship.combatAI&&result.amount>0){
       const ai=ship.combatAI,dispute=state.civilianTraffic.disputes.find(entry=>entry.id===ship.disputeId);ai.lastHitAt=state.civilianTraffic.clock;

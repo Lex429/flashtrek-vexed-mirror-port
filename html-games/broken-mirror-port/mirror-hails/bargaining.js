@@ -9,7 +9,7 @@
   const currency=/^(?:bars?(?: (?:of )?latinum)?|latinum|credits?|money|cash)$/;
   const money=n=>({key:cash,product:cash,name:'bars',n});
   const list=legs=>legs.map(l=>l.n+' '+(l.key===cash && l.n===1?'bar':l.name)).join(' and ');
-  const terms=d=>d.kind==='amendment'||d.kind==='bountyChange'?d.details:d.kind==='bounty'?window.nativeCaptainContracts.objective(d.job)+' Reward: '+d.job.reward+' bars.':
+  const terms=d=>['amendment','bountyChange','fundNote','bequest'].includes(d.kind)?d.details:d.kind==='bounty'?window.nativeCaptainContracts.objective(d.job)+' Reward: '+d.job.reward+' bars.':
     d.kind==='credit'?'You receive '+list(d.take)+' now. You pay '+(d.give[0]?.n||0)+' bars now and owe '+d.due+' bars. '+(d.conditions||'Due on your next hail.'):d.give.length?'You give us '+list(d.give)+'; we give you '+list(d.take)+'.':'We give you '+list(d.take)+' as a favor.';
   const say=(text,deal)=>({text,memory:{topic:'bargaining'},...(deal===undefined?{}:{deal})});
   const amt=m=>words[m]??Number(m);
@@ -101,7 +101,8 @@
     if(currency.test(name)||(!name && implicit && match))return money(n);
 
     const rows=api().rows(s,ref,side);
-    const named=rows.filter(r=>clean(r.name)===name);
+    const serial=name.match(/^(?:iou|note|debt note)\s*#?(\d+)$/);
+    const named=serial?rows.filter(r=>r.key==='iou:n:'+serial[1]):rows.filter(r=>clean(r.name)===name);
     let found=named.length?named:rows.filter(r=>name && (' '+clean(r.name)+' ').includes(' '+name+' '));
     if(!found.length && /^[a-z]+$/.test(name)){
       const near=rows.filter(r=>oneLetterOff(name,clean(r.name)));
@@ -112,7 +113,7 @@
     if(!loose.length)throw Error(found[0].blocked);
     if(new Set(loose.map(r=>r.name)).size>1)throw Error('Which item? '+[...new Set(loose.map(r=>r.name))].slice(0,4).join(', ')+'.');
     const r=loose.find(r=>r.available>=n)||loose[0];
-    return {key:r.key,product:r.destinationKey||r.key,name:r.name,n};
+    return {key:r.key,product:r.destinationKey||r.key,name:r.name,n,...(r.note?{face:r.face,noteRevision:r.revision}:{})};
   }
   // Resolve "all" once when making the offer. Acceptance rechecks these exact lots.
   function offerLegs(s,ref,side,phrase){
@@ -193,7 +194,7 @@
           value+=l.n;continue;
         }
         const row=rows.find(r=>r.key===l.key && (r.destinationKey||r.key)===l.product);
-        if(!row||row.available<l.n||row.equipment&&l.n!==1)throw Error('That quantity of '+l.name+' is no longer available.');
+        if(!row||row.available<l.n||(row.equipment||row.note)&&l.n!==1||row.note&&l.face!=null&&(l.face!==row.face||l.noteRevision!==row.revision))throw Error('That quantity of '+l.name+' is no longer available.');
         if(row.blocked)throw Error(row.blocked);
         free=Math.min(free,api().previewQuote(s,ref,direction,row.key).free??0);
         space+=l.n*(row.mass||0);

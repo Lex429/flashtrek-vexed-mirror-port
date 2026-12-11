@@ -315,6 +315,7 @@
     const descriptor=window.nativeShipDefinitions.describe(state,ship,{category:'tug'});
     const result=window.nativeShipDamage.apply(descriptor,damage,impact);
     if(!result.ok)return result;
+    if(result.destroyed&&!window.nativeCaptainContracts)window.nativeDebtNotes?.wreck(state,ship);
     window.nativeCaptainContracts?.creditorHit?.(state,ship,result,impact,{category:'tug',id:String(ship.id),generation:ship.lifeGeneration||0});
     window.nativeCaptainExperiences?.playerHit(state,ship,result,impact);
     window.nativeShipEffects.hit(state,descriptor,result,impact);

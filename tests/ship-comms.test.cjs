@@ -1336,3 +1336,70 @@ test('boarding cargo is transferred and credited at its recorded value, with no 
  assert.equal(s.solFreightHold[5],0);assert.equal(h.fleetStores.stacks['freight:5'],before+1);
  assert.equal(contact().debt.due,60-price);assert.match(ask('Show me the ledger').text,/Boarding seizure of 1 Food/);
 });
+
+function enableNotes(f){
+ for(const name of ['bearer-notes','cargo-containers']){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',name+'.js'),'utf8'),f.context);
+ }
+ return f.w.nativeDebtNotes;
+}
+test('a funded signed note trades whole for goods, collects partially after reload, and cannot be collected twice',async()=>{
+ const f=await contractFixture(),{s,h,target,ref,targetRef,ask,tap,api,contact}=f,m=enableNotes(f);
+ s.latinum=200;const bank=h.credits;
+ ask('Can I lend you 60 bars?');assert.equal(contact().deal?.kind,'fundNote');assert.equal(s.latinum,200);
+ assert.equal(tap(()=>({ok:false})).ok,false);assert.equal(s.latinum,200);assert.ok(tap().ok);assert.equal(h.credits,bank+60);assert.equal(s.latinum,140);
+ const note=m.owned(s,s)[0];assert.equal(note.due,60);
+ assert.equal(m.stage(s,s,target,note.id,.5).ok,false);
+ assert.equal(f.w.nativeShipEquipment.inventoryKeys(s).includes(note.id),true);
+ const talk=q=>api.respond(s,targetRef,'chat',save,q);
+ talk('Trade my IOU for your 10 bars');const c=()=>api.status(s,targetRef).contact;
+ assert.ok(c().deal,c().chat?.topic);const card=c().cardId;
+ assert.ok(api.respond(s,targetRef,'accept-card',save,card).ok);
+ assert.equal(m.owned(s,target)[0]?.id,note.id);assert.equal(api.respond(s,ref,'collect-note',save,note.id).ok,false);
+ const transfer=m.stage(s,target,s,note.id,1);assert.ok(transfer.ok);
+ s.bearerNotes=copy(s.bearerNotes);h.credits=15;delete h.task;
+ const wallet=s.latinum;assert.equal(api.respond(s,ref,'collect-note',()=>({ok:false}),note.id).ok,false);
+ assert.equal(s.latinum,wallet);assert.ok(api.respond(s,ref,'collect-note',save,note.id).ok);
+ assert.equal(m.lookup(s,note.id).due,45);assert.equal(h.credits,0);h.credits=90;
+ assert.ok(api.respond(s,ref,'collect-note',save,note.id).ok);assert.equal(s.latinum,wallet+60);
+ assert.equal(api.respond(s,ref,'collect-note',save,note.id).ok,false);
+});
+test('a player loan is canceled only when the paper burns or the debtor recovers it',async()=>{
+ for(const outcome of ['burn','recover','shoot','heir']){
+  const f=await datedAccount(),{s,h,w,target,ask,tap,contact}=f,m=enableNotes(f);
+  ask('Can I pay 20 bars now?');tap();assert.equal(contact().debt.due,40);
+  m.wreck(s,h,()=>outcome==='burn'?0:.99);h.hull=0;
+  if(outcome==='burn'){assert.equal(contact().debt,undefined);continue;}
+  const pod=s.cargoContainers.items[0];assert.equal(m.lookup(s,pod.noteId).due,40);assert.ok(contact().debt.notePod);
+  w.nativeCaptainContracts.pursue(s);assert.ok(contact().debt.notePod);
+  if(outcome==='recover'){
+   assert.equal(w.nativeCargoContainers.recover(s,pod.id,{save:()=>({ok:false})}).ok,false);
+   assert.ok(contact().debt);assert.ok(w.nativeCargoContainers.recover(s,pod.id,{save}).ok);
+   assert.equal(contact().debt,undefined);assert.equal(w.nativeCargoContainers.recover(s,pod.id,{save}).ok,false);
+  }else if(outcome==='shoot'){
+   const t=w.nativeCargoContainers.target(s,pod.id);
+   assert.ok(w.nativeCargoContainers.hit(s,t.id,100,{source:'player'},{save}).destroyed);
+   assert.equal(contact().debt,undefined);assert.equal(s.cargoContainers.items.length,0);
+  }else{
+   const transfer=m.recover(s,pod,target);assert.ok(transfer.ok);s.cargoContainers.items=[];
+   const a=w.nativeCaptainContracts.assigned(s,f.targetRef);assert.equal(a.debt.due,40);assert.equal(a.debt.owner.id,String(target.id));assert.equal(contact().debt,undefined);
+  }
+ }
+});
+test('own IOU buyback on a trade card restores the debt on save failure and retires it on acceptance',async()=>{
+ const f=await datedAccount();const m=enableNotes(f),{s,h,ask,contact,tap}=f;
+ const note=m.owned(s,h)[0];const offer=ask('Sell me your IOU for 60 bars');
+ assert.ok(contact().deal,offer.text);const wallet=s.latinum;
+ assert.equal(tap(()=>({ok:false})).ok,false);assert.ok(contact().debt);assert.equal(s.latinum,wallet);
+ assert.ok(tap().ok);assert.equal(contact().debt,undefined);assert.equal(m.lookup(s,note.id),null);
+});
+test('a trusted captain can name the player as heir and the estate note still has to reach their inventory',async()=>{
+ const f=await datedAccount('trusted'),{s,h,target,w,ask,tap,contact}=f,m=enableNotes(f);
+ const invoice=m.issue(s,h,target,60,'Unpaid freight');
+ ask('Will you leave me your IOU?');assert.equal(contact().deal?.kind,'bequest');
+ assert.equal(tap(()=>({ok:false})).ok,false);assert.equal(invoice.heir,undefined);assert.ok(tap().ok);
+ m.wreck(s,h,()=>.99);
+ const pod=s.cargoContainers.items.find(v=>v.noteId===invoice.id);assert.match(pod.name,/Bequest/);
+ assert.equal(m.owned(s,s).length,0);assert.ok(w.nativeCargoContainers.recover(s,pod.id,{save}).ok);
+ assert.equal(m.owned(s,s)[0].inheritedFrom,h.name);
+});
