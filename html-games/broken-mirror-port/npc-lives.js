@@ -1499,6 +1499,7 @@
       a.socialNextAt=b.socialNextAt=at+45;a.talkingUntil=b.talkingUntil=at+7;value.conversations++;spoken++;
       const mining=[a,b].some(s=>['mining','mining-flight','collecting'].includes(s.phase)||s.task?.phase==='mining-survey'),text=mining?'Mining operations here. Please keep the approach clear.':a.cargo||b.cargo?'Exchanging port prices and traffic reports.':'Clear passage. Safe travels, captain.';
       window.nativeCivilianTraffic.hail(state,a,text);window.nativeCivilianTraffic.hail(state,b,mining?'Understood. Watching your mining beam.':'Acknowledged. Safe travels.');
+      window.nativeShipComms?.exchangeRumors?.(state,a,b);
       for(const [crew,partner] of [[a,b],[b,a]])window.nativeCaptainExperiences?.record(crew,'hail',crew.system,at,`We spoke to ${partner.name} on the local channel.`,{who:partner.name});
       event(state,a,'conversation',text,at,{partner:b.id});event(state,b,'conversation','Exchanged a local traffic hail with '+a.name,at,{partner:a.id});
       value.seed=(Math.imul(value.seed,1664525)+1013904223)>>>0;

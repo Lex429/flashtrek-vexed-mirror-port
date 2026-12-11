@@ -17,6 +17,48 @@
  }
  const time=s=>window.nativeSimulation.seconds(s);
  const contact=(s,ref)=>s.shipCommunications?.contacts?.[key(ref)]||{};
+ // Relay only at a physical NPC-to-NPC hail selected by the life simulation.
+ const rumorDay=s=>Math.max(1,Math.floor(Number(s.day)||1));
+ function exchangeRumors(s,a,b){
+  const contacts=s.shipCommunications?.contacts;
+  if(!contacts||a===b||a.system!==b.system)return;
+  const crewKey=ship=>key({category:'civilian',id:ship.id,generation:ship.lifeGeneration});
+  const ka=crewKey(a),kb=crewKey(b);
+  const fromA=contacts[ka]?.rumorLog||[],fromB=contacts[kb]?.rumorLog||[];
+  function pass(sender,to,known,other){
+   const report=known.slice().reverse().find(r=>r.path.length<6 && !r.path.includes(to) && !other.some(o=>o.id===r.id));
+   if(!report)return;
+   const recipient=contacts[to]||={};
+   recipient.rumorLog=[...other.slice(-11),{...report,from:sender.name,previousFrom:report.from||'Your ship',previousDay:report.day,day:rumorDay(s),path:[...report.path,to]}];
+  }
+  pass(a,kb,fromA,fromB);pass(b,ka,fromB,fromA);
+ }
+ function relayReply(c,message){
+  const received=(c.rumorLog||[]).filter(r=>r.path.length>1);
+  if(!received.length)return null;
+  const q=message.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').trim();
+  const asking=/^(?:any|heard|have you heard|what|who|where|when|how|did|is|was|can you|tell me|got)\b/.test(q);
+  if(!asking||/\b(?:price|buy|sell|trade|offer|repair|course|destination|home|family|letters|song|debt)\b/.test(q))return null;
+  const named=received.filter(r=>r.text.toLowerCase().split(/[^a-z0-9]+/).some(w=>w.length>=3 && !/^(?:the|was|are|heard|told|rumor|that|said|some|trader|pilot|captain|from|you|closing)$/.test(w) && q.split(' ').includes(w)));
+  const active=received.find(r=>r.id===c.chat?.reportId);
+  const generic=/\b(?:rumou?rs?|gossip|local news|heard anything|word around)\b/.test(q);
+  if(!generic&&!active&&!named.length)return null;
+  if(/\b(?:rumor|rumour|news|word|heard anything) (?:on|about) (?:the |a )?(?!that\b|it\b|this\b)\w+/.test(q) && !named.length)return null;
+  const r=named.at(-1)||active||received.at(-1);
+  const first=r.first,day='day '+r.day;
+  let text;
+  if(/\bwho told (?:them|him|her)\b/.test(q) && r.path.length>2)
+   text=r.previousFrom+' told '+r.from+' on day '+r.previousDay+'. The original report came from you.';
+  else if(/\b(?:originally|original source|start with|started|who told (?:them|him|her)|from me|my own|back to me|was (?:it|that) me)\b/.test(q))
+   text='It started with you. You told '+first+' on day '+r.originDay+'. '+r.from+' passed it to us on '+day+'.';
+  else if(/\b(?:confirm|proof|firsthand|yourself|believe|independent)\b/.test(q))
+   text="I heard it from "+r.from+". I have no independent confirmation.";
+  else if(/\b(?:when|how long|what day)\b/.test(q))text='We heard it from '+r.from+' on '+day+'.';
+  else if(/\b(?:who|source|where did)\b/.test(q))text=r.from+' told us on '+day+'. The original transmission was yours.';
+  else if(generic||named.length && /\b(?:heard|news|word|about)\b/.test(q))text=r.from+' passed this along on '+day+': “'+r.text+'” They traced it back to your ship.';
+  if(!text)return null;
+  return {text,memory:{topic:'relayedRumor',reportId:r.id}};
+ }
  function ceasefireForRegion(s,system,government){return (s.shipCommunications?.ceasefires||[]).find(c=>c.government&&c.government===government&&c.system===system)||null;}
  function ceasefireFor(s,ship,category='civilian'){
   if(!s.shipCommunications?.ceasefires?.length||!ship||ship===s)return null;
@@ -236,7 +278,7 @@
    const subject=conversational ? perspectives?.currentQuestion(message) || message : message;
    const follow=perspectives?.followup(a,subject);
    const question=(conversational && perspectives?.contextualQuestion(follow,a.contact)) || subject;
-   turn=(conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,question)) ||
+   turn=(conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || (conversational && relayReply(a.contact,question)) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,question)) ||
     window.nativeCaptainSocial.personalTurn(ref,a,question,follow) || window.nativeCaptainConversation.answer(s,ref,a,question,hint);
    if(personal && classified && turn.unrecognized)turn=perspectives.conversationalReply(classified,a)||turn;
    if(follow){
@@ -246,6 +288,10 @@
    if(classified)patch.lastDialogueAct=classified.act;
    if(turn.heardClaim){
     const claims=Object.entries(a.contact.heardClaims||{}).filter(([id])=>id!==turn.heardClaim.id);
+    if(turn.heardClaim.id.startsWith('report:')){
+     const log=a.contact.rumorLog||[],id=turn.heardClaim.id;
+     if(!log.some(r=>r.id===id))patch.rumorLog=[...log.slice(-11),{id,text:turn.heardClaim.text,first:a.name,originDay:rumorDay(s),day:rumorDay(s),path:[key(ref)]}];
+    }
     patch.heardClaims=Object.fromEntries([...claims.slice(-11),[turn.heardClaim.id,turn.heardClaim.text]]);
    }
    if(turn.memory?.topic==='cargo' && turn.memory.name)patch.lastQuotedGood=turn.memory.name;
@@ -408,5 +454,5 @@
   if(mass&&quantity*mass>free)return {...out,ok:false,error:speak(ref, 'holdFull')};
   return {...out,ok:true};
  }
- window.nativeShipComms=Object.freeze({range,tradeRange,reference,resolve,status,faction,opening,respond,rows,quote,previewQuote,chatHistory,funds,threatAssessment,surrenderRows,offerStatus,offerText,fighting,ceasefireFor,ceasefireForRegion,breakCeasefire,firingAllowed,weaponFired});
+ window.nativeShipComms=Object.freeze({exchangeRumors,range,tradeRange,reference,resolve,status,faction,opening,respond,rows,quote,previewQuote,chatHistory,funds,threatAssessment,surrenderRows,offerStatus,offerText,fighting,ceasefireFor,ceasefireForRegion,breakCeasefire,firingAllowed,weaponFired});
 })();

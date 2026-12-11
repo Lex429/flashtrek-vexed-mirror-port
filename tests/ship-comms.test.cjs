@@ -1852,3 +1852,27 @@ test('unrelated rumors retain negation, names and separate updates across a trad
  assert.match(ask('Remind me what I said about the convoy.').text,/convoy was not delayed/);
  assert.equal(contact().cardId,card);
 });
+
+test('a physical local hail relays the player report with dates, once per crew, through reload',async()=>{
+ const opts={allHails:true,access:true,population:true,corridors:true,traffic:true};
+ const {s,h,w,ask}=await bargainingFixture(opts),l=w.nativeNpcLives;
+ const b={...copy(h),id:9001,name:'Kestrel',x:h.x+700};
+ s.civilianTraffic.ships.push(b);l.initialize(s);
+ const ref={category:'civilian',id:'9001',generation:b.lifeGeneration||0};
+ const k='civilian:9001:'+ref.generation;
+ s.day=3;ask('I heard the dock is closing.');
+ s.day=5;l.social(s);assert.equal(s.shipCommunications.contacts[k]?.rumorLog,undefined);
+ b.x=h.x+100;l.refreshLocation(s,b);w.nativeShipSystems.refreshShip(s,b,'civilian');
+ s.civilianTraffic.life.social.nextAt=0;l.social(s);
+ const entry=s.shipCommunications.contacts[k].rumorLog[0];
+ assert.equal(entry.from,h.name);assert.equal(entry.originDay,3);assert.equal(entry.day,5);
+ assert.equal(entry.path.length,2);
+ const reload=await bargainingFixture({...opts,saved:copy(s)});
+ const answer=q=>reload.api.respond(reload.s,ref,'chat',save,q).text;
+ assert.match(answer('Any rumors?'),/day 5.*dock is closing/);
+ assert.ok(answer('Who told you?').includes(h.name));
+ assert.match(answer('Who told them?'),/started with you.*day 3/);
+ assert.match(answer('When did you hear that?'),/day 5/);
+ assert.match(answer('Did you see it yourself?'),/no independent confirmation/);
+ w.nativeShipComms.exchangeRumors(s,b,h);assert.equal(s.shipCommunications.contacts[k].rumorLog.length,1);
+});
