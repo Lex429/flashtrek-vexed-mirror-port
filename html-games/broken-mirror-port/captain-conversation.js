@@ -97,7 +97,7 @@
   }
 
   function answer(state, ref, status, message, hint) {
-    const words = clean(message), ship = status.target.entity;
+    const words = clean(message).replace(/^sorry i meant (where (?:are you headed|are you going)(?: next)?)$/, 'i meant $1'), ship = status.target.entity;
     let memory = status.contact.chat || window.nativeShipComms.opening(state, ref).topic || {};
     if (/^(?:sorry\b|im sorry\b|i am sorry\b|i apologi[sz]e\b|my apologies\b|cease fire$|lets call a truce$)/.test(words)) {
       return status.fighting ? {action: 'apologize', memory: {}} : result(speak(ref, 'peaceful'));

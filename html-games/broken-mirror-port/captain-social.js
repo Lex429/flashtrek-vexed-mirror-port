@@ -8,6 +8,9 @@
     miss: ["I miss it. I like waking up and knowing exactly where I am.", "I'd give up a paying run for a night in my own bunk back home.", "Yeah. Strange what you'd give for a floor that stays put.", "Sometimes I wake before my watch and for a second I think I'm there."],
     roam: ["I'm happy aboard. Ask me after a longer watch.", "I like home fine. I also like seeing what's for sale at the next stop.", "Give me a ship. I sleep better with the engines on.", "I like coming home. I like the morning we cast off almost as much."],
     homeDetail: ["It's the familiar voices I miss first.", "At home I know who'll give me credit. Takes time to earn that.", "I can find my bunk in the dark. Counts for a lot.", "A whole port can be talking and I'll still pick out a voice I know."],
+    shareHome: ["How long since you were last home, Captain?", "A long run feels longer when you miss someone. Who's waiting for you?", "I hear you. What do you miss most?", "Even with a full crew it can get lonely. Been away long?"],
+    motivation: ["A good watch crew. I'd miss them if I went ashore.", "Finding something worth the trip at the next port.", "Somebody has to bring this crew home.", "That moment when a new port comes into view."],
+    childhood: ["As a kid? I mostly wanted to see what was past the port lights.", "I pictured owning a ship. The paperwork came as a surprise.", "I wanted the helm. Nobody mentioned the night watches.", "At that age I would've gone aboard anything that flew."],
     roamDetail: ["I like having a different view when I come off watch.", "There's always another port. I like finding out what's there.", "Can't stay tied up long. I get restless.", "Half the pleasure is seeing a light on the scope and wondering who's aboard."],
     atHome: ["We're in my home system now.", "Close to home today. Saves me a long trip back.", "Home system. Already here.", "Look out a port. Those are the stars I know best."],
     away: ["We're away from home at present.", "Home's a trip from here.", "Different stars out here.", "It's a different sky from the one I grew up under."],
@@ -38,6 +41,10 @@
   const follow = /^(?:why(?: is that|s that| not)?|how (?:come|so)|tell me more(?: about (?:that|it))?|go on|what (?:else|do you mean)|really|and then)$/;
   const location = /^(?:where(?: (?:exactly|to|is (?:that|it)|was (?:that|it)|did (?:that|it) happen|are you (?:going|headed)))?|which (?:port|system)(?: was that(?: in)?)?|next stop)$/;
   const personal = /^(?:(?:wait |so )?(?:you mean me|(?:do )?you (?:mean|remember) (?:me|us)|was that me|was it me|me))$/;
+  const sharesHomesickness = /\b(?:i (?:really |also )?miss (?:my |being (?:back )?)?home|im homesick|i get homesick)\b/;
+  const homeDetail = /\bwhat (?:do you miss|is it you miss)(?: the)? (?:most|about)\b/;
+  const motivation = /^(?:so )?what keeps you going(?: out here)?$/;
+  const childhood = /\b(?:when you were (?:young|younger|a kid)|as a kid|childhood dream)\b/;
   function home(ref, status, words) {
     const ship = status.target.entity;
     const base = status.contact.home || ship.homeBase;
@@ -49,7 +56,10 @@
     const misses = crewHash(ref,'homesick') % 2 === 0;
     const here = ship.system === id;
     let key = 'home';
-    if (/\b(?:miss(?:ing)?|homesick|long for|think about|feel about)\b/.test(words)) key = misses ? 'miss' : 'roam';
+    if (sharesHomesickness.test(words)) key = 'shareHome';
+    else if (homeDetail.test(words)) key = 'homeDetail';
+    else if (motivation.test(words)) key = 'motivation';
+    else if (/\b(?:miss(?:ing)?|homesick|long for|think about|feel about)\b/.test(words)) key = misses ? 'miss' : 'roam';
     else if (/\b(?:return|back|visit|again)\b/.test(words)) {
       const next = ship.task?.status === 'active' ? ship.task.destination?.system : null;
       key = here ? 'atHome' : (next ?? (ship.assignment ? 1 : ship.destinationSystem)) === id ? 'return' : 'noReturn';
@@ -57,7 +67,7 @@
     else if (follow.test(words) || /\b(?:like (?:there|about it)|miss (?:the )?most|favorite thing)\b/.test(words)) key = misses ? 'homeDetail' : 'roamDetail';
     let text = say(ref,key,place);
     if ((key === 'miss' || key === 'roam') && status.contact.chat?.topic !== 'home') text = say(ref,'home',place) + ' ' + text;
-    return {text, home:{system:id, port}, memory:{topic:'home'}};
+    return {text, home:{system:id, port}, memory:{topic:'home',beat:key}};
   }
 
   const jobs = {freight:'a freight delivery',delivery:'a cargo delivery',trade:'a supply run',mining:'a mining run',repair:'a repair mission',rescue:'a rescue mission',patrol:'patrol duty',reposition:'our next port of call',idle:'standby duty'};
@@ -68,7 +78,8 @@
     const manifest = cargo ? speak(ref,'carry',cargo.tons.toLocaleString(),cargo.name || window.nativeSolEconomy.goods[cargo.good] || 'cargo').trim() : null;
     const detail = job?.reason || job?.description;
     let text;
-    if (location.test(words)) text = route(ship,ref).text;
+    if (childhood.test(words)) text = say(ref,'childhood');
+    else if (location.test(words)) text = route(ship,ref).text;
     else if (/\b(?:carrying|cargo|hauling|on board|in the hold)\b/.test(words)) text = manifest || say(ref,'noCargo');
     else if (ship.phase === 'disabled') text = speak(ref,'jobDisabled');
     else if (follow.test(words)) text = detail ? say(ref,'orders',detail) : (assignment ? say(ref,'tug',window.nativeSolEconomy.names[assignment.to] || 'the receiving port') : say(ref,'noReason'));
@@ -104,7 +115,9 @@
   function answer(state, ref, status, words, memory, route, hint) {
     const q = words.replace(/^(?:and |but )/,'');
     const aboutHome = /\b(?:your (?:home|homeworld|hometown)|homesick|back home|miss home|miss your home|call home|feel about home|wheres home|where (?:are you|do you come|did you grow up) from|where did you grow up|where you from)\b/.test(q);
-    if (aboutHome || hint === 'home' || memory.topic === 'home' && (follow.test(q) || location.test(q) || /^(?:(?:do you |ever )?(?:miss (?:it|the place)|go back|visit)|(?:how )?(?:far|close) (?:is it|away)|what(?:s it like there| do you miss most)|(?:are you|going|headed|when are you going) (?:back|there)|is it (?:near|far))\b/.test(q))) {
+    if (memory.topic === 'home' && memory.beat === 'shareHome' && /^(?:(?:its been|about|nearly|almost|maybe|for) )*(?:a|one|two|three|four|six|several|many|[0-9]+) (?:days?|weeks?|months?|years?)(?: now)?$/.test(q))
+      return {text:"That's a stretch to be away. I hope you get a chance to head back.",memory:{topic:'home',beat:'duration'}};
+    if (sharesHomesickness.test(q) || aboutHome || hint === 'home' || memory.topic === 'home' && (homeDetail.test(q) || motivation.test(q) || follow.test(q) || location.test(q) || /^(?:(?:do you |ever )?(?:miss (?:it|the place)|go back|visit)|(?:how )?(?:far|close) (?:is it|away)|what(?:s it like there| do you miss most)|(?:are you|going|headed|when are you going) (?:back|there)|is it (?:near|far))\b/.test(q))) {
       return home(ref,status,q);
     }
     const flag = flags.find(g => g.match.test(q));
@@ -114,9 +127,92 @@
       const last = flags.find(g => g.id === memory.flag);
       if (last) return opinion(ref,status,last,q,memory);
     }
+    if (memory.topic === 'duty' && /^(?:sorry )?i meant where (?:are you headed|are you going)(?: next)?$/.test(q))
+      return duty(ref,status.target.entity,'next stop',route);
     if (hint === 'duty' || /\b(?:what (?:are you|re you|brings you|brought you) (?:doing|out here|here)|what brings you|what are your orders|why are you (?:here|out here)|whats your (?:job|assignment|mission)|what keeps you busy)\b/.test(q) ||
-      memory.topic === 'duty' && (follow.test(q) || location.test(q) || /^(?:whats (?:aboard|in the hold)|what are you (?:hauling|carrying)|any cargo)(?: on (?:this|that) run)?$/.test(q))) return duty(ref,status.target.entity,q,route);
+      memory.topic === 'duty' && (childhood.test(q) || follow.test(q) || location.test(q) || /^(?:whats (?:aboard|in the hold)|what are you (?:hauling|carrying)|any cargo)(?: on (?:this|that) run)?$/.test(q))) return duty(ref,status.target.entity,q,route);
     return null;
   }
-  window.nativeCaptainSocial = Object.freeze({answer,duty});
+  // Each topic has an opening and two details. Remember the subject across a
+  // business interruption, but only resume it when the player asks to go back.
+  const stories = [
+    {id:'family',match:/\b(?:family|siblings?|brother|sister|parents?|someone waiting|who do you miss)\b/,lines:[
+      "My sister sends me voice letters. I keep the last one for a quiet watch.",
+      "She records them in the kitchen. Half the time I can hear the kettle better than her.",
+      "I could ask her to move the recorder. Truth is, I like hearing that kettle."]},
+    {id:'letters',match:/\b(?:letters?|recorder|recordings?|write back)\b/,lines:[
+      "I record my answers on the bridge after shift. The engines always come through louder than I expect.",
+      "Last time I sent a whole minute of engine noise before I realized the mic was on.",
+      "She wrote back asking whether the engine had anything else to say."]},
+    {id:'sleep',match:/\b(?:sleep|nightmares?|dreams?|bunk)\b/,lines:[
+      "I leave my cabin door cracked when I sleep. I like hearing the change of watch.",
+      "When the footsteps stop, I wake up. Silence aboard a ship usually means something.",
+      "On shore I leave the window open. Took me years to figure out why that helped."]},
+    {id:'food',match:/\b(?:favorite meal|favourite meal|like to eat|favorite food|favourite food|cook|cooking|galley)\b/,lines:[
+      "I like cooking when the galley is empty. Nobody telling me the pan is too hot.",
+      "Flatbread. You can make it on a single hot plate even when the main oven is down.",
+      "The trick is giving the first one to whoever's on watch. That one's usually burnt."]},
+    {id:'music',match:/\b(?:music|songs?|sing|instruments?)\b/,lines:[
+      "One of my crew hums the same tune every time we clear a port.",
+      "I asked for the name once. Turns out they only remember four bars of it.",
+      "Now the rest of us join in. Four bars is plenty if nobody knows the fifth."]},
+    {id:'fear',match:/\b(?:afraid|scares you|scared|biggest fear)\b/,lines:[
+      "An open channel that suddenly goes quiet. I always wait a beat before I try them again.",
+      "You can fix a bad transmitter. It's the waiting to find out that gets to me.",
+      "If somebody answers, even just to tell me to clear off, I'm glad to hear a voice."]},
+    {id:'shore',match:/\b(?:shore leave|day off|days off|free time)\b/,lines:[
+      "On my first day ashore I like to walk far enough that I can't see the docks.",
+      "I take the first turning that smells like somebody's making lunch.",
+      "One time I walked right around the port and ended up eating aboard my own ship."]}
+  ];
+  const storyQuestions={
+    family:[/where does she record|what can you hear|what are the letters like/,/why (?:the kettle|keep it)|does (?:the noise|that) bother you/],
+    letters:[/what did you send|what happened (?:last time|with the mic)/,/what did she (?:say|think)|did she (?:reply|answer)/],
+    sleep:[/what wakes you|why (?:leave|keep) (?:it|the door) open/,/what about (?:on shore|ashore)|how do you sleep ashore/],
+    food:[/what (?:do you make|dish|kind of bread)|what can you make/,/who gets the first|any (?:tips|tricks)|what.s the trick/],
+    music:[/what(?:s| is) (?:it|the tune) called|do you know the name/,/do you (?:ever )?join in|does anyone sing along/],
+    fear:[/what worries you about (?:it|that)|why is silence scary/,/what if (?:someone|they) answers?/],
+    shore:[/where do you walk|how do you choose where to go/,/ever get lost|did you find (?:lunch|anything)/]
+  };
+  const businessWords=/\b(?:buy|sell|trade|offer|deal|pay|price|loan|owe|debt|cargo|bars|latinum|platinum|credits|raid|attack|repair|bounty|contract|deliver|swap|exchange|afford|cost|lend)\b/;
+  const elaborate=/^(?:(?:and|so|well|but) )?(?:why(?: is that)?|how come|what (?:else|happened next|do you mean)|go on|tell me more(?: about (?:that|it))?|and then|then what|really|how so)$/;
+  function conversationStyle(ref) {
+    return ['mock','business','talkative','talkative','talkative','talkative'][crewHash(ref,'channel manners')%6];
+  }
+  function personalTurn(ref,status,raw) {
+    const q=raw.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+    if(status.hostile || status.threatened || status.disabled || status.target.entity.playerOwned || businessWords.test(q))return null;
+    const contact=status.contact, prior=contact.socialStory, active=contact.chat?.topic==='personalStory';
+    const back=/\b(?:earlier|back to|you mentioned|you said)\b/.test(q);
+    const addressed=/\b(?:you|your|aboard|on board)\b/.test(q);
+    const direct=(addressed||active||back) && stories.find(story=>story.match.test(q));
+    const detail=active && prior && storyQuestions[prior.id]?.findIndex(pattern=>pattern.test(q));
+    const isDetail=Number.isInteger(detail) && detail>=0;
+    const callback=back && direct && prior?.visited?.[direct.id]!==undefined;
+    const story=(isDetail && stories.find(entry=>entry.id===prior.id)) || direct || ((back || active && elaborate.test(q)) && stories.find(entry=>entry.id===prior?.id));
+    const question=/^(?:do|did|are|were|have|how|what|whats|why|where|who|can|could|tell|is|would|does|will|which)\b/.test(q);
+    const personal=question && (story || /\b(?:miss home|miss your home|homesick|your childhood|miss most|miss about|keeps you going)\b/.test(q));
+    if(active && !/\b(?:no|never|dont|hate|lost)\b/.test(q) && /^(?:i|my)\b/.test(q) && !/\b(?:want|need|offer|will|can i)\b/.test(q)){
+      const reactions={family:"Sounds like you have someone worth making the trip home for.",letters:"Funny how much a message can mean that far out.",sleep:"Sounds like we'd both notice if the engines went quiet.",food:"Now you've got me thinking about my next meal.",music:"I'd listen to that on a long watch.",fear:"I appreciate you telling me. Most captains keep that to themselves.",shore:"It's good to hear what another crew does with a little time ashore."};
+      if(reactions[prior?.id] && stories.find(entry=>entry.id===prior.id).match.test(q))
+        return {text:reactions[prior.id],memory:{topic:'personalStory'},socialStory:prior};
+    }
+    if(!story&&!personal)return null;
+    if(!question && !isDetail && !(active && elaborate.test(q) || back))return null;
+    const style=conversationStyle(ref);
+    if(style!=='talkative' && personal){
+      const count=(contact.personalQuestions||0)+1;
+      if(count>=2+(crewHash(ref,'patience')%2)){
+        let upper=false;
+        const echo=raw.replace(/[a-z]/gi,c=>{upper=!upper;return upper?c.toLowerCase():c.toUpperCase();});
+        return {text:style==='mock'?echo+' — Shut up.':'You have my answer. This channel is for business. Goodbye.',endHail:true};
+      }
+      return {text:count===1?'That’s personal. Did you call to do business?':'You’re keeping my channel busy. State your business.',personalQuestions:count};
+    }
+    if(!story)return null;
+    const visited=prior?.visited || {};
+    const beat=isDetail ? detail+1 : callback ? 0 : prior?.id===story.id ? Math.min(3,prior.beat+1) : 0;
+    return {text:story.lines[beat] || "That's about all I have to tell on that one, Captain.",memory:{topic:'personalStory'},socialStory:{id:story.id,beat,visited:{...visited,[story.id]:beat}}};
+  }
+  window.nativeCaptainSocial = Object.freeze({answer,duty,personalTurn,conversationStyle});
 })();

@@ -427,6 +427,13 @@
       if(claims.length)return say(claims.map(c=>c.debt.name+' handles the estate claim. Last known in '+location(s,c.debt.owner)+'.').join(' '));
     }
     if(!account&&st.contact.successor&&/debt|estate|owe|pay|account/.test(q))return say('That claim was transferred to '+st.contact.successor+'.');
+    if(card?.kind==='fundNote' && /^(?:forget|cancel|withdraw) the loan(?: |$)/.test(q)){
+      const crewQuestion=/how(?:s| is) your crew doing$/.test(q);
+      const crewReply=st.disabled?'We’re keeping everyone aboard while we get this hull moving.':'Everyone’s keeping up with their watches.';
+      return {...say('Loan offer withdrawn.'+(crewQuestion?' '+crewReply:''),null),canceled:true};
+    }
+    if(card?.kind==='fundNote' && /^(?:why (?:would|do) you (?:need|want) (?:it|that|the money|the loan|the bars)|what (?:would you use (?:it|the money) for|do you need (?:it|the money) for))$/.test(q))
+      return say("You offered the loan, Captain. A few extra bars would give us room to bargain at the next port. We can sail without them.");
     const noteOffer=window.nativeDebtNotes?.agreement(s,r,st,q);if(noteOffer)return noteOffer;
     if(['fundNote','bequest'].includes(card?.kind)&&/^(?:deal|ok|yes|accept|i accept)$/.test(q))return say('Tap Accept terms to sign the note agreement.');
     if(window.nativeDebtNotes&&/\b(?:iou|ious|promissory notes?|debt notes?)\b/.test(q)){

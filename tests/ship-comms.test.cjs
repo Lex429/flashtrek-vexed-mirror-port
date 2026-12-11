@@ -1403,3 +1403,107 @@ test('a trusted captain can name the player as heir and the estate note still ha
  assert.equal(m.owned(s,s).length,0);assert.ok(w.nativeCargoContainers.recover(s,pod.id,{save}).ok);
  assert.equal(m.owned(s,s)[0].inheritedFrom,h.name);
 });
+
+test('home follow-ups distinguish a detail, the player sharing, and their answer', async () => {
+ const {api,ref,s,h}=await setup();
+ h.homeSystem=1;
+ const ask=message=>api.respond(s,ref,'chat',save,message).text;
+ const feeling=ask('Do you miss home?');
+ const detail=ask('What do you miss most about it?');
+ assert.notEqual(detail,feeling);
+ const shared=ask('I miss home too.');
+ assert.notEqual(shared,detail);
+ assert.equal(api.status(s,ref).contact.chat.beat,'shareHome');
+ assert.match(ask('About six months.'),/chance to head back/);
+});
+
+test('long hails sustain twenty turns across seven topic orders and thirty-two crew identities',async()=>{
+ const f=await bargainingFixture(), {s,h,ref,w,api}=f;
+ const topics=[
+  ['Do you miss your family?',/sister/,/kettle/],
+  ['Do you write letters?',/record/,/engine noise/],
+  ['How do you sleep?',/cabin/,/footsteps/],
+  ['Do you like to cook?',/galley/,/Flatbread/],
+  ['Do you like music?',/tune/,/four bars/],
+  ['What scares you?',/channel/,/transmitter/],
+  ['What do you do on shore leave?',/docks/,/lunch/]
+ ];
+ let crews=0;
+ for(let generation=1;crews<32;generation++){
+  const r={...ref,generation};
+  if(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')continue;
+  crews++;h.lifeGeneration=generation;
+  for(let offset=0;offset<topics.length;offset++){
+   delete s.shipCommunications;
+   const ask=q=>api.respond(s,r,'chat',save,q);
+   const replies=new Set();
+   for(let j=0;j<6;j++){
+    const [opening,first,second]=topics[(offset+j)%topics.length];
+    for(const [q,expected] of [[opening,first],[j%2?'How come?':'Why?',second],['Go on.',/./]]){
+     const response=ask(q);
+     assert.equal(response.ok,true);assert.equal(response.endHail,false);
+     assert.match(response.text,expected);assert.ok(!replies.has(response.text));replies.add(response.text);
+     assert.equal(api.status(s,r).contact.chat.topic,'personalStory');
+    }
+   }
+   assert.match(ask('Can I sell you Food?').text,/food|tons|price|offer/i);
+   const [question,first]=topics[offset];
+   assert.match(ask('Earlier, '+question).text,first);
+  }
+ }
+});
+
+test('mockery quotes the actual question, permits barter, and aggressive re-hails warn before combat',async()=>{
+ const {s,h,w,ref,api}=await bargainingFixture();
+ const r={...ref};
+ while(w.nativeCaptainSocial.conversationStyle(r)!=='mock')r.generation=(r.generation||0)+1;
+ h.lifeGeneration=r.generation;
+ w.nativeWeaponLoadout.refit(s,[15],{holder:h});h.hull=w.nativeShipDefinitions.forEntity(s,h).hull;
+ h.crewTraits={version:1,aggression:.95,caution:.1};
+ const send=(action,q,write=save)=>api.respond(s,r,action,write,q);
+ const annoy=()=>{
+  const q='Do you miss HOME, captain?!';
+  for(let i=0;i<3;i++){const result=send('chat',q);if(result.endHail){
+   assert.equal(result.text.toLowerCase(),q.toLowerCase()+' — shut up.');return;
+  }}
+  assert.fail('Channel stayed open');
+ };
+ annoy();
+ assert.match(send('rehail').text,/open fire/i);
+ assert.equal(send('trade').trade,true);
+ assert.equal(send('rehail').attack,undefined);
+ annoy();
+ assert.match(send('rehail').text,/open fire/i);
+ assert.equal(send('rehail',null,()=>({ok:false,error:'Disk full'})).ok,false);
+ assert.equal(api.status(s,r).fighting,false);
+ assert.equal(send('rehail').attack,true);
+ assert.equal(api.status(s,r).fighting,true);
+});
+
+test('a named follow-up can skip a beat and business leaves a route back to the story',async()=>{
+ const {s,h,w,ref,api}=await bargainingFixture();
+ const r={...ref};
+ while(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')r.generation=(r.generation||0)+1;
+ h.lifeGeneration=r.generation;
+ const say=q=>api.respond(s,r,'chat',save,q).text;
+ assert.match(say('Do you write letters?'),/record my answers/);
+ assert.match(say('Did she reply?'),/engine had anything/);
+ assert.match(say('How do you sleep?'),/cabin/);
+ assert.match(say('Can I sell you Food?'),/food|tons|price/i);
+ assert.match(say('Earlier you mentioned letters.'),/record my answers/);
+ assert.match(say('What did you send?'),/engine noise/);
+});
+
+test('strict business crews redirect and cool down without fighting',async()=>{
+ const {s,h,w,ref,api}=await bargainingFixture();
+ const r={...ref};
+ while(w.nativeCaptainSocial.conversationStyle(r)!=='business')r.generation=(r.generation||0)+1;
+ h.lifeGeneration=r.generation;
+ h.crewTraits={version:1,aggression:.1,caution:.9};
+ for(let i=0;i<3;i++){if(api.respond(s,r,'chat',save,'Do you miss home?').endHail)break;}
+ assert.ok(api.status(s,r).contact.quietUntil>0);
+ for(let i=0;i<3;i++)assert.match(api.respond(s,r,'rehail',save).text,/business/i);
+ w.nativeSimulation.advance(s,121);
+ assert.equal(api.respond(s,r,'rehail',save).text,undefined);
+ assert.equal(api.status(s,r).fighting,false);
+});

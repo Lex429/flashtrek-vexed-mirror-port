@@ -214,10 +214,30 @@
    if(settlement?.kind==='bounty')text='Commission accepted. '+contracts.objective(settlement.job);
    text=text||(settlement?'Transfer complete. '+window.nativeCaptainBargaining.terms(settlement):'Trade canceled.');
   }
+  if(action==='rehail'){
+   if(!(a.contact.quietUntil>time(s)))return {ok:true};
+   const aggressive=ref.category==='civilian' && !ship.playerOwned && !a.disabled && !a.fighting &&
+    !ceasefireFor(s,ship,ref.category) && window.nativeCivilianCombatAI.traits(ship).aggression>=0.55 && threatAssessment(s,ref).attackChance>0;
+   attack=aggressive && !!a.contact.hailWarning;
+   text=attack?'I warned you. Weapons free.':aggressive?'Keep this to business. Call again before I finish this watch and I will open fire.':'Business only. What are you offering?';
+   patch.hailWarning=aggressive;
+   if(attack){
+    ship.commsHostility={version:1,until:time(s)+90,sourceId:'player',pending:true};
+    patch.quietUntil=0;
+   }
+  }
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
    message=message.trim();
-   turn=window.nativeCaptainConversation.answer(s,ref,a,message,hint);
+   turn=window.nativeCaptainSocial.personalTurn(ref,a,message) || window.nativeCaptainConversation.answer(s,ref,a,message,hint);
+   if(turn.socialStory)patch.socialStory=turn.socialStory;
+   if(turn.personalQuestions)patch.personalQuestions=turn.personalQuestions;
+   if(turn.endHail){
+    if(!(a.contact.quietUntil>time(s)))patch.hailWarning=false;
+    patch.quietUntil=time(s)+120;
+    patch.personalQuestions=0;
+   }
+   if(turn.deal){patch.personalQuestions=0;patch.quietUntil=0;patch.hailWarning=false;}
    if(turn.refuseDebt){
     const owed=contracts.assigned(s,ref);
     return contracts.operate(s,ref,a,'defer-debt',owed?.debt.id,save,message);
@@ -225,7 +245,8 @@
    action=turn.action||'chat';
   }
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
-  if(cardAction){ /* Handled above using the displayed card ID. */ }
+  if(action==='rehail'){ /* Contact policy already applied above. */ }
+  else if(cardAction){ /* Handled above using the displayed card ID. */ }
   else if(action==='chat')text=turn.text;
   else if(action==='greet'){
    text=a.hostile?speak(ref, 'hostileGreet'):a.threatened?speak(ref, 'threatGreet'):dialogue.greeting(s,ref);
@@ -237,7 +258,7 @@
    text=window.nativeCaptainSocial.duty(ref,ship,'').text;
   }else if(action==='trade'){
    text=a.tradeError||speak(ref, 'tradeYes');
-   if(!a.tradeError)patch={tradeApproved:true};
+   if(!a.tradeError)patch={tradeApproved:true,personalQuestions:0,quietUntil:0,hailWarning:false};
   }else if(action==='apologize'){
    if(!a.fighting)return {ok:false,error:'You are not currently fighting this ship.'};
    const assessment=threatAssessment(s,ref),traits=window.nativeCivilianCombatAI.traits(ship),attempts=qty(a.contact.apologyCount);
@@ -303,7 +324,7 @@
   catch(error){undoBargain?.();if(trustBefore===undefined)delete ship.captainTrust;else ship.captainTrust=trustBefore;if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
   if(peace)window.nativeCivilianTraffic.applyCeasefires(s);
   if(ref.category==='civilian')window.nativeCivilianTraffic.hail(s,ship,text);
-  return {ok:true,text,attack,apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};
+  return {ok:true,text,attack,endHail:!!turn?.endHail,apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};
  }
  function rows(s,ref,direction='buy'){
   const target=resolve(s,ref);if(!target)return [];

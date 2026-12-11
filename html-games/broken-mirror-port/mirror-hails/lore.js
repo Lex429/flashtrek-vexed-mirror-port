@@ -118,8 +118,9 @@
       if(id==null&&historical&&/^(?:what happened here|tell me the history of this system)$/.test(q)&&ship.system>=53&&ship.system!==73)id=ship.system;
     }
     const named=!!id;
+    const bothered = /^(?:does (?:it|that) (?:ever )?(?:bother|trouble|upset) you|does that weigh on you)\b/.test(q);
     if(!id&&!follow)return null;
-    if(!id&&(!source&&!/^(?:why|why is that|how come|what else|tell me more|go on|and then|what happened (?:next|there)|when|when was (?:that|it)|who survived|what about the survivors|what do you think|how do you feel about (?:it|that)|what did you see|what do you remember|what do you know about the people there|have you been there|were you there yourself|is there proof|do you have names|is that (?:true|confirmed))\b/.test(q)))return null;
+    if(!id&&(!source&&!bothered&&!/^(?:why|why is that|how come|what else|tell me more|go on|and then|what happened (?:next|there)|when|when was (?:that|it)|who survived|what about the survivors|what do you think|how do you feel about (?:it|that)|what did you see|what do you remember|what do you know about the people there|have you been there|were you there yourself|is there proof|do you have names|is that (?:true|confirmed))\b/.test(q)))return null;
     if(id&&!historical&&!source&&!follow)return null;
     id||=memory.system;
     const sys=window.VexedMirrorWorld.systems.find(w=>w.id===id);
@@ -134,6 +135,8 @@
     }
     if(/when|survivors?|how many died|who died|names|massacre|was .*destroyed|who (?:fired|attacked)/.test(q)&&(!lines||id===53||id===83))
       return reply('I don’t have a record that establishes that at '+sys.name+'.','limit');
+    if(follow&&memory.system===id&&bothered&&id===53)
+      return reply("It does. Imagine having to ask what someone might do with your crystals while their warship waits overhead.",'view');
     if(follow&&memory.system===id&&/think|feel|your view/.test(q))
       return reply(id===53?({1:'The Empire wanted fuel. The council understood exactly what those ships would do with it.',2:'They stood by their word with an imperial ship overhead. That took courage.',7:'No price would buy those crystals. Their council had already decided.'}[gov]||'They knew what their dilithium could power. I understand why they held out.'):'I’d want the original logs before I laid blame.','view');
     if(!lines)return reply('I have '+sys.name+' on the chart. My records don’t tell me what happened there.','limit');

@@ -156,7 +156,7 @@
   const status=api().status(state,ref);
   syncRepairReview(status);
   input.value='';drawTranscript();
-  if(result.attack){close();bridge.message(status.name+': '+result.text);return;}
+  if(result.attack||result.endHail){close();bridge.message(status.name+': '+result.text);return;}
   renderOffer();notice(result.apology?(result.accepted?'Ceasefire agreed.':'Combat continues.'):status.contact.extortionOffer?'Return to conversation controls to review their offer.':'');
   input.focus();
  };
@@ -189,11 +189,16 @@
   if(!bridge?.allowed())return false;
   const s=bridge.state(),candidate=api().reference(bridge.target());if(!candidate)return false;
   let a=api().opening(s,candidate);if(!a.ok){bridge.message(a.error);return true;}
+  if(a.contact.quietUntil>window.nativeSimulation.seconds(s)){
+   const reply=api().respond(s,candidate,'rehail',bridge.save);
+   if(!reply.ok||reply.attack){bridge.message(reply.error||a.name+': '+reply.text);return true;}
+   a.text=reply.text;
+  }
   const account=window.nativeCaptainContracts?.assigned(s,candidate);
   if(account){
    const visit=api().respond(s,candidate,'visit-debt',bridge.save,account.debt.id);
    if(!visit.ok){bridge.message(visit.error);return true;}
-   a=api().opening(s,candidate);
+   const greeting=a.text; a=api().opening(s,candidate); a.text=greeting;
   }
   previousFocus=document.activeElement;bridge.clearInput();window.nativeShipLootView?.close({restore:false});state=s;ref=candidate;category='goods';units=1;page=0;
   reviewingHelp=false;
