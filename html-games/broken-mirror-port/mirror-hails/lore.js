@@ -70,11 +70,84 @@
     return null;
   }
   const clarification=/^(?:(?:but|and|so|no|wait|hang on) )?(?:who|which|was|did|are|what|you mean|i mean|i meant|then|who|how)/;
+  // These event summaries come from the game's system dossiers. An orbit or
+  // present-day visit is never evidence of having seen an historical incident.
+  const sectorAccounts={
+    53:["The Halkan council refused the Empire access to its dilithium. They wouldn’t let anyone use it to wage war.","Their refusal covered the deposits on their homeworld. The public mining fields are out among the uninhabited asteroids."],
+    54:["The Tholians held the captured Defiant at a facility among Vintaak’s moons.","The ringed giant helped shelter the facility."],
+    55:["The imperial shipyards operated at Epsilon Indi.","I have the location of the yards. I don’t have a casualty list."],
+    56:["The Charon bombarded the resistance headquarters at Harlak.","Our charts identify the headquarters. I don’t have a roll of survivors."],
+    58:["Kirk had five thousand colonists executed on Vega IX.","Five thousand is the number in the account. I don’t have their names."],
+    59:["Kirk destroyed the Gorlan rebels’ home planet.","Gorlan Station is a separate place. The account names the planet."],
+    61:["Lorca recruited allies on Priors World before he crossed universes.","I don’t have the names of the people he recruited."],
+    68:["Georgiou claimed she wiped out Mintaka III.","That’s Georgiou’s account. I have no independent count of the dead."],
+    70:["Georgiou claimed she exterminated the Talosians and their singing plants.","That account comes from Georgiou. Nobody on this ship witnessed it."],
+    76:["Bareil told an escape story about Ventar, then admitted he’d exaggerated it.","I wouldn’t swear to the details of that escape."],
+    83:["I can place Archer’s Planet in the Gamma Trianguli sector. I don’t have a verified account of what happened on its surface.","Archer IV is a different world, in the 61 Ursae Majoris system. Our chart keeps the two separate."],
+    82:["Archer IV is charted at 61 Ursae Majoris. Archer’s Planet is a separate entry.","The similar names are easy to mix up. I don’t have a battle report for Archer IV."]
+  };
+  const sectorNames=(window.VexedMirrorWorld?.systems||[]).filter(w=>w.id>=53&&w.id!==73)
+    .map(w=>[norm(w.name),w]).sort((a,b)=>b[0].length-a[0].length);
+  const klingonHome=window.VexedMirrorWorld?.systems.find(w=>w.name==='Qonos')?.id;
+  function localHistory(s,ship,q,memory){
+    const follow=memory.topic==='sectorHistory';
+    const gov=Number(ship.ownerGovernmentId);
+    const historyReply=(text,system,beat)=>({text,memory:{topic:'sectorHistory',system,beat}});
+    const klingonChains=/\b(?:klingons?|cleons?)\b/.test(q)&&/enslav|slav(?:e|ery)|in chains/.test(q)&&/humans?|earth|terran/.test(q);
+    const orionAnnex=/\borions?\b/.test(q)&&/annex|enslav|slave trade/.test(q)&&/humans?|earth|terran/.test(q)&&q!=='why did earth annex orion';
+    const source=witness.test(q)||/how do you know|who told|where did you hear|your source|prove it|just hearsay|hear that from/.test(q);
+    const political=memory.topic==='sectorHistory'&&[2,klingonHome].includes(memory.system)||memory.id==='world:2';
+    const viewpoint=/what.*(?:think|feel)|how.*feel|your (?:view|take|opinion)|how.*your (?:crew|people)/.test(q);
+    if(klingonChains||orionAnnex||political&&(viewpoint||memory.topic==='sectorHistory'&&(source||genericDetail.test(q)||/when|fired first/.test(q)))){
+      const klingon=klingonChains||!orionAnnex&&memory.system===klingonHome,id=klingon?klingonHome:2;
+      if(!klingonChains&&!orionAnnex&&source)
+        return historyReply('I got that from '+(klingon&&gov===2||!klingon&&gov===45?'the history my people keep':'the old sector records')+'. I didn’t witness the enslavement myself.',id,'source');
+      if(!klingonChains&&!orionAnnex&&viewpoint)return historyReply(klingon?
+        (gov===2?'Earth sent our warriors to fight its wars in chains. You can see why our people built their own fleet.':'Our records call them Earth’s soldiers. Those people had no choice about serving.'):
+        (gov===45?'Our people kept Earth’s offices running and still weren’t free. That’s what annexation meant to us.':gov===7?'Earth took control of a trade that already existed. It was profitable for the people holding the chains.':'Calling it annexation leaves out what happened to the Orions. Earth kept people in bondage.'),id,'view');
+      if(!klingonChains&&!orionAnnex)return historyReply(klingon?'Earth’s government fell in 2252. The Klingons built their fleet in secret and attacked in 2357.':'Enslaved Orions ran most of Earth’s administration. The Empire depended on the very people it owned.',id,'detail');
+      return historyReply(klingon?(gov===2?'Earth enslaved our people and made our warriors serve in its military.':'The Earth Empire enslaved the Klingons and used them as soldiers.'):'Earth annexed Orion to take control of its existing slave trade.',id,'open');
+    }
+    const historical=/\b(?:what happened|history|account of|story (?:of|behind|with)|tell me about|what do you know|what happened to|what became|who (?:attacked|enslaved)|why did)\b/.test(q);
+    let id;
+    if(historical||source||follow){
+      if(/\bhalkans?\b/.test(q))id=53;
+      else if(/\barcher (?:iv|4|four)\b/.test(q))id=82;
+      else if(/\barchers? planet\b/.test(q))id=83;
+      else id=sectorNames.find(([word])=>whole(q,word))?.[1].id;
+      if(id==null&&historical&&/^(?:what happened here|tell me the history of this system)$/.test(q)&&ship.system>=53&&ship.system!==73)id=ship.system;
+    }
+    const named=!!id;
+    if(!id&&!follow)return null;
+    if(!id&&(!source&&!/^(?:why|why is that|how come|what else|tell me more|go on|and then|what happened (?:next|there)|when|when was (?:that|it)|who survived|what about the survivors|what do you think|how do you feel about (?:it|that)|what did you see|what do you remember|what do you know about the people there|have you been there|were you there yourself|is there proof|do you have names|is that (?:true|confirmed))\b/.test(q)))return null;
+    if(id&&!historical&&!source&&!follow)return null;
+    id||=memory.system;
+    const sys=window.VexedMirrorWorld.systems.find(w=>w.id===id);
+    if(!sys)return null;
+    const lines=sectorAccounts[id];
+    const reply=(text,beat)=>({text,memory:{topic:'sectorHistory',system:id,beat}});
+    if(source||/what did you see|what do you remember/.test(q)){
+      const journal=ship.captainJournal;
+      const visit=journal?.generation===(ship.lifeGeneration||0)&&journal.entries?.find(e=>e.system===id&&e.line);
+      return reply(visit?'From our own log at '+sys.name+': '+visit.line+' That’s a separate event. I didn’t witness the old history.':
+        lines?'I got that from the sector records. I wasn’t there to see it myself.':'I can verify the chart entry. I have no eyewitness report of an incident there.','source');
+    }
+    if(/when|survivors?|how many died|who died|names|massacre|was .*destroyed|who (?:fired|attacked)/.test(q)&&(!lines||id===53||id===83))
+      return reply('I don’t have a record that establishes that at '+sys.name+'.','limit');
+    if(follow&&memory.system===id&&/think|feel|your view/.test(q))
+      return reply(id===53?({1:'The Empire wanted fuel. The council understood exactly what those ships would do with it.',2:'They stood by their word with an imperial ship overhead. That took courage.',7:'No price would buy those crystals. Their council had already decided.'}[gov]||'They knew what their dilithium could power. I understand why they held out.'):'I’d want the original logs before I laid blame.','view');
+    if(!lines)return reply('I have '+sys.name+' on the chart. My records don’t tell me what happened there.','limit');
+    if(id===53&&follow&&memory.system===id&&/^(?:why|how come)\b/.test(q))return reply('They believed giving up the crystals would make them responsible for the violence those ships could carry out.','reason');
+    if(follow&&memory.system===id&&!named)
+      return reply(memory.beat==='detail'?'That’s as far as my records go.':lines[1],'detail');
+    return reply(lines[0],'open');
+  }
   function answer(s,ref,st,raw,hint){
     const ship=st.target.entity,gov=Number(ship.ownerGovernmentId);
     const q=norm(raw);
     if(!q||ship.playerOwned||st.fighting||st.threatened||st.hostile)return previous.answer(s,ref,st,raw,hint);
     const memory=st.contact.chat || (genericDetail.test(q)?window.nativeShipComms.opening(s,ref).topic:{}) || {};
+    const sector=localHistory(s,ship,q,memory);if(sector)return sector;
     const topic=memory.topic;
     const say=(text,id,beat='open')=>({text,memory:{topic:'mirrorLore',id,beat}});
     const normal=()=>previous.answer(s,ref,st,raw,hint);

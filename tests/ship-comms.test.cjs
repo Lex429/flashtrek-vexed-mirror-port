@@ -1139,3 +1139,139 @@ test('a mobile collector uses the normal pursuit leg and a real cross-system jou
  assert.equal(h.task.destination.system,2);
  assert.ok(h.journey||h.localLeg||h.warpVisual,'travel owner scheduled departure');
 });
+
+async function datedAccount(tier='friendly'){
+ const f=await contractFixture(),{s,h,w,ask,tap,contact}=f;
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/world-time.js'),'utf8'),f.context);
+ s.day=10; delete s.faction;delete h.captainJournal;
+ h.captainTrust={version:1,generation:h.lifeGeneration||0,score:tier==='trusted'?12:4,times:{}};
+ assert.equal(w.nativeCaptainTrust.terms(s,h).tier,tier);
+ const reply=ask('Sell me 3 Food for 120 bars, half now and half in five days');
+ assert.equal(contact().deal?.dueDay,15,reply.text);assert.match(reply.text,/Day 15/);
+ assert.match(tap().text,/Transfer complete/);assert.equal(contact().debt.due,60);
+ return f;
+}
+test('dated credit quotes, partial payments, interest and stale cards follow only elapsed game days',async()=>{
+ const {s,w,h,ask,contact,tap,operate,ref}=await datedAccount();
+ const m=w.nativeCaptainContracts,oldId=contact().debt.id,original=h.credits;
+ assert.equal(contact().debt.rate,.01);
+ s.day=12;
+ const reply=ask('I can pay twenty of the 60 now. Will you take it?');
+ assert.equal(contact().deal?.amount,20,reply.text);const first=contact().cardId;
+ ask('Deal');assert.equal(contact().debt.due,60);assert.equal(h.credits,original);
+ ask('Can I pay 15 bars now?');assert.equal(tap(save,first).ok,false);
+ ask('Never mind');assert.equal(contact().deal,null);
+ ask('Can I pay 15 bars now?');const refused=contact().cardId;
+ ask("I won't pay");assert.equal(contact().deal,null);assert.equal(tap(save,refused).ok,false);
+ ask('I can pay 20 of the 60 now');const card=contact().cardId;
+ assert.equal(tap(()=>({ok:false})).ok,false);assert.equal(h.credits,original);
+ assert.equal(contact().cardId,card);assert.match(tap().text,/still owe 40/);
+ assert.equal(h.credits,original+20);assert.equal(contact().debt.due,40);
+ assert.equal(tap(save,card).ok,false);assert.equal(operate('pay-debt',oldId).ok,false);
+ s.day=15;s.populationDayFraction=0.99;s.populationClock=1.2;
+ assert.equal(m.balance(s,contact().debt).total,40.4);
+ s.populationDayFraction=0;s.populationClock=0;
+ s.day=18;s.shipCommunications=copy(s.shipCommunications);
+ assert.match(ask('How many days overdue am I?').text,/3 game days late/);
+ for(let i=0;i<10;i++)assert.match(ask('What do I owe you?').text,/owe 41.2.*interest 1.2/);
+ assert.equal(contact().debt.dodges,0);
+ const stale=m.panels(s,ref)[0].id;s.day=19;assert.equal(operate('pay-debt',stale).ok,false);
+ ask('Can I pay 10 bars now?');tap();
+ assert.equal(contact().debt.due,31.6);
+ s.day=20;assert.equal(m.balance(s,contact().debt).total,31.916);
+ const current=m.panels(s,ref)[0].id;assert.match(operate('pay-debt',current).text,/zero/);
+ assert.equal(operate('pay-debt',current).ok,false);assert.equal(contact().debt,undefined);
+});
+test('extensions require agreement, preserve earned interest, and separate calendar skips from refusal',async()=>{
+ const {s,w,ask,contact,tap,operate}=await datedAccount();
+ const id=contact().debt.id,m=w.nativeCaptainContracts;
+ s.day=12;w.nativeSimulation.advance(s,121);operate('visit-debt',id);
+ assert.match(ask('Can I have until tomorrow?').text,/already have through Day 15/);
+ ask('Can I have another week?');assert.equal(contact().deal?.until,22);
+ const reply=ask('Give me three more days');assert.equal(contact().deal?.until,18,reply.text);
+ ask('deal');assert.equal(contact().debt.dueDay,15);
+ const old=contact().cardId;ask('Can you give me two extra days?');assert.equal(tap(save,old).ok,false);
+ ask('Can I have until day 18?');assert.match(tap().text,/Extension granted/);
+ assert.equal(contact().debt.dodges,0);assert.equal(contact().debt.dueDay,18);
+ s.day=17;w.nativeSimulation.advance(s,200);operate('visit-debt',id);ask('not now');assert.equal(contact().debt.dodges,0);
+ s.day=21;assert.equal(m.balance(s,contact().debt).interest,1.8);
+ ask('Could I have more time?');tap();assert.equal(contact().debt.dueDay,24);
+ assert.equal(m.balance(s,contact().debt).interest,1.8);s.day=25;assert.equal(m.balance(s,contact().debt).interest,2.4);
+ const denied=ask('Can I have three more days?');assert.match(denied.text,/won’t extend/);
+ assert.equal(contact().debt.dueDay,24);assert.equal(contact().debt.dodges,0);
+ s.day=200;w.nativeSimulation.advance(s,200*120);operate('visit-debt',id);ask("I won't pay");ask("I won't pay");assert.equal(contact().debt.dodges,1);
+});
+test('a trusted captain charges zero; existing undated loans preserve their old rate',async()=>{
+ const {s,ask,contact}=await datedAccount('trusted');
+ s.day=365;assert.match(ask('How much do I owe?').text,/owe 60.*interest 0/);
+ delete contact().debt.rate;delete contact().debt.dueDay;delete contact().debt.openedDay;
+ assert.match(ask('What is my balance?').text,/owe 60.*next hail.*No interest/);
+});
+test('cargo repayment quotes live stock and capacity, rolls back a failed save, and never pays cash change',async()=>{
+ const {s,h,w,ask,tap,contact,ref}=await datedAccount();
+ const show=()=>[s.latinum,h.credits,s.solFreightHold[5],h.fleetStores?.stacks?.['freight:5']||0,contact().debt?.due];
+ const before=show();let reply=ask('Could I give you 2 Food instead of paying cash?');
+ assert.equal(contact().deal?.give[0]?.n,2,reply.text);
+ const amount=contact().deal.amount;assert.ok(amount>0&&amount<=60);
+ assert.deepEqual(show(),before);const card=contact().cardId;
+ assert.equal(tap(()=>({ok:false})).ok,false);assert.deepEqual(show(),before);assert.equal(contact().cardId,card);
+ const qty=s.solFreightHold[5];s.solFreightHold[5]=0;assert.equal(tap().ok,false);s.solFreightHold[5]=qty;
+ assert.deepEqual(show(),before);
+ reply=tap();assert.ok(reply.ok,reply.error);assert.equal(s.latinum,before[0]);assert.equal(h.credits,before[1]);
+ assert.equal(s.solFreightHold[5],before[2]-2);assert.equal(show()[3],before[3]+2);assert.equal(tap(save,card).ok,false);
+ assert.equal(w.nativeCaptainContracts.balance(s,contact().debt).total,60-amount);
+ assert.match(ask('Could I give you 99999 Food instead?').text,/quantity|enough|available/i);
+ assert.equal(contact().deal,null);const remaining=contact().debt.due;
+ ask('Can I pay with all my Food?');assert.equal(contact().deal?.amount,remaining);
+ assert.match(tap().text,/zero/);assert.equal(contact().debt,undefined);assert.equal(s.latinum,before[0]);
+ assert.equal(w.nativeCaptainContracts.panels(s,ref).length,0);
+});
+test('both bounty crews recall the evidence; a revised live warrant keeps escrow and requires a living named ship',async()=>{
+ for(const dies of [false,true]){
+ const {s,h,w,ref,target,targetRef,ask,contact,tap,operate,api}=await contractFixture();
+ s.day=18;w.nativeCaptainContracts.evidence(s,h,target,'damage to our hull',40,55);
+ w.nativeCaptainExperiences.record(target,'dispute',s.system,0,'We lost engines in the dispute.',{who:h.name,incident:55});
+ ask('Any destruction jobs?');assert.match(ask('Why do you want them dead?').text,/damage log/);
+ const escrow=h.credits;tap();const job=s.shipCommunications.bounty,after=h.credits;
+ const targetSays=q=>api.respond(s,targetRef,'chat',save,q).text;
+ assert.match(targetSays("What's your side of the story?"),/lost engines/);
+ assert.match(targetSays('Who fired first?'),/doesn’t establish/);
+ assert.match(ask('Can I bring them in alive?').text,/surrender/i);const offer=contact().cardId;
+ ask('deal');assert.equal(job.type,'destroy');assert.equal(tap(()=>({ok:false})).ok,false);
+ assert.equal(h.credits,after);assert.match(tap().text,/accepted/);assert.equal(tap(save,offer).ok,false);
+ assert.equal(s.shipCommunications.bounty.type,'capture');assert.equal(h.credits,after);
+ assert.equal(operate('surrender-bounty',job.id,targetRef).ok,false);
+ target.phase='disabled';target.shields=0;
+ assert.ok(operate('surrender-bounty',job.id,targetRef).ok);assert.equal(operate('surrender-bounty',job.id,targetRef).ok,false);
+ s.shipCommunications=copy(s.shipCommunications);
+ if(dies){
+  w.nativeCaptainContracts.impact(s,target,{destroyed:true},{source:'environment'});assert.equal(operate('redeem-bounty',job.id).ok,false);
+  assert.ok(operate('abandon-bounty',job.id).ok);assert.equal(h.credits,escrow);
+ }else{assert.match(operate('redeem-bounty',job.id,ref).text,/Proof verified/);assert.equal(h.credits,after);}
+ }
+});
+
+test('history follow-ups separate local witnesses, chart history and unknown incidents across factions',async()=>{
+ const f=await setup({full:true}),{s,w,h,ref,api}=f;
+ for(const name of ['subjects','return-hails','klingon-patrol','faction-accounts','faction-hails','lore-data','follow-ups','lore','dialogue-acts','bargaining','captain-contracts']){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/mirror-hails',name+'.js'),'utf8'),f.context);
+ }
+ const ask=q=>api.respond(s,ref,'chat',save,q).text, views=new Set();
+ for(const gov of [1,2,7]){
+  h.ownerGovernmentId=gov;assert.match(ask('What happened at Halkan?'),/council refused/);
+  assert.match(ask('Why?'),/violence/);views.add(ask('What do you think of that?'));
+  assert.match(ask('Were you there yourself?'),/wasn’t there/);
+ }
+ assert.equal(views.size,3);s.shipCommunications=copy(s.shipCommunications);
+ w.nativeCaptainExperiences.record(h,'witness',53,0,'We saw two freighters fighting.');
+ assert.match(ask('Did you see it firsthand?'),/two freighters.*separate event/);
+ assert.match(ask("What happened at Archer's Planet?"),/no.t have a verified account|don’t have a verified/);
+ assert.match(ask('What happened next?'),/Archer IV is a different world/);
+ assert.match(ask('What happened at Clarus?'),/records don’t tell me/);
+ h.ownerGovernmentId=2;assert.match(ask('Tell me how humans enslaved the Klingons'),/our warriors/);
+ assert.match(ask('Where did you hear that?'),/history my people keep/);
+ assert.match(ask('When did they attack Earth?'),/2357/);
+ h.ownerGovernmentId=45;assert.match(ask('How did the humans annex Orion?'),/slave trade/);
+ assert.match(ask('What do you think of that?'),/our people|Our people/);
+ assert.match(ask('Were you there yourself?'),/didn’t witness/);
+});

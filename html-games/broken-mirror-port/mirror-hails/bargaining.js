@@ -9,8 +9,8 @@
   const currency=/^(?:bars?(?: (?:of )?latinum)?|latinum|credits?|money|cash)$/;
   const money=n=>({key:cash,product:cash,name:'bars',n});
   const list=legs=>legs.map(l=>l.n+' '+(l.key===cash && l.n===1?'bar':l.name)).join(' and ');
-  const terms=d=>d.kind==='bounty'?window.nativeCaptainContracts.objective(d.job)+' Reward: '+d.job.reward+' bars.':
-    d.kind==='credit'?'You receive '+list(d.take)+' now. You pay '+(d.give[0]?.n||0)+' bars now and owe '+d.due+' bars on your next hail.':d.give.length?'You give us '+list(d.give)+'; we give you '+list(d.take)+'.':'We give you '+list(d.take)+' as a favor.';
+  const terms=d=>d.kind==='amendment'||d.kind==='bountyChange'?d.details:d.kind==='bounty'?window.nativeCaptainContracts.objective(d.job)+' Reward: '+d.job.reward+' bars.':
+    d.kind==='credit'?'You receive '+list(d.take)+' now. You pay '+(d.give[0]?.n||0)+' bars now and owe '+d.due+' bars. '+(d.conditions||'Due on your next hail.'):d.give.length?'You give us '+list(d.give)+'; we give you '+list(d.take)+'.':'We give you '+list(d.take)+' as a favor.';
   const say=(text,deal)=>({text,memory:{topic:'bargaining'},...(deal===undefined?{}:{deal})});
   const amt=m=>words[m]??Number(m);
   const add=(legs,leg)=>{const found=legs.find(l=>l.key===leg.key);if(found)found.n+=leg.n;else legs.push(leg);};
@@ -473,6 +473,6 @@
     values(s,ref,st,d);
     if(d.kind==='favor' && d.take[0].n>cap(st))throw Error('I can’t spare that payment anymore.');
   }
-  window.nativeCaptainBargaining=Object.freeze({settle,validate,terms,list,offerLegs});
+  window.nativeCaptainBargaining=Object.freeze({settle,validate,terms,list,offerLegs,bargainingWords,values});
   window.nativeCaptainConversation=Object.freeze({...previous,answer});
 })();

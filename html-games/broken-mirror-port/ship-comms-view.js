@@ -69,14 +69,14 @@
   }
   if(deal.kind==='credit'){
    const term=document.createElement('dt'),value=document.createElement('dd');
-   term.textContent='Due next hail';value.textContent=deal.due+' bars';details.append(term,value);
+   term.textContent='Deferred payment';value.textContent=deal.due+' bars. '+(deal.conditions||'Due next hail.');details.append(term,value);
   }
-  if(deal.kind==='bounty'){
+  if(['bounty','bountyChange','amendment'].includes(deal.kind)){
    const desc=document.createElement('p');desc.textContent=window.nativeCaptainBargaining.terms(deal);node.append(desc);
   }else node.append(details);
   if(status==='Open'){
    const actions=document.createElement('div');actions.className='comms-card-actions';
-   for(const [label,action] of [[deal.kind==='bounty'?'Accept contract':'Accept trade','accept-card'],['Cancel','cancel-card']]){
+   for(const [label,action] of [[deal.kind==='bounty'?'Accept contract':['amendment','bountyChange'].includes(deal.kind)?'Accept terms':'Accept trade','accept-card'],['Cancel','cancel-card']]){
     const button=document.createElement('button');button.type='button';button.textContent=label;
     button.dataset.cardAction=action;button.dataset.cardId=id;
     button.onclick=()=>{
@@ -114,12 +114,12 @@
     const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.accountAction=action;
     b.onclick=()=>{
      if(waiting||!node.isConnected)return;
-     const result=api().respond(state,ref,action,bridge.save,info.id);
+     const result=api().respond(state,ref,action,bridge.save,action==='chat'?'Could I have more time to pay?':info.id);
      if(result.ok)bridge.refresh();drawTranscript();renderOffer();notice(result.text||result.error);input.focus();
     };actions.append(b);
    }
    if(info.action)button(info.button,info.action);
-   if(info.action==='pay-debt')button('Ask for more time','defer-debt');
+   if(info.action==='pay-debt')button('Ask for more time','chat');
    node.append(actions);transcript.append(node);
   }
   transcript.scrollTop=transcript.scrollHeight;
@@ -188,9 +188,13 @@
   if(!panel.hidden)return true;
   if(!bridge?.allowed())return false;
   const s=bridge.state(),candidate=api().reference(bridge.target());if(!candidate)return false;
-  const a=api().opening(s,candidate);if(!a.ok){bridge.message(a.error);return true;}
+  let a=api().opening(s,candidate);if(!a.ok){bridge.message(a.error);return true;}
   const account=window.nativeCaptainContracts?.assigned(s,candidate);
-  if(account)api().respond(s,candidate,'visit-debt',bridge.save,account.debt.id);
+  if(account){
+   const visit=api().respond(s,candidate,'visit-debt',bridge.save,account.debt.id);
+   if(!visit.ok){bridge.message(visit.error);return true;}
+   a=api().opening(s,candidate);
+  }
   previousFocus=document.activeElement;bridge.clearInput();window.nativeShipLootView?.close({restore:false});state=s;ref=candidate;category='goods';units=1;page=0;
   reviewingHelp=false;
   $('#ship-comms-title').textContent=a.name;

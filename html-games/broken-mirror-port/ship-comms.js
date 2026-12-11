@@ -110,7 +110,7 @@
    if(a.terms.bias)text=window.nativeCaptainTrust.flagReason(ref,a.terms)+' '+text;
   }
   const account=window.nativeCaptainContracts?.assigned(s,ref);
-  if(account)text=window.nativeCaptainContracts.summary(account.debt)+' Open our channel to pay.';
+  if(account)text=window.nativeCaptainContracts.summary(account.debt,s)+' Open our channel to pay.';
   return {...a,text,topic};
  }
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -186,8 +186,12 @@
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
   const journalBefore=ship.captainJournal,trustBefore=ship.captainTrust,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
   const contracts=window.nativeCaptainContracts;
-  if(['pay-debt','collect-bounty','redeem-bounty','abandon-bounty','visit-debt','defer-debt'].includes(action))
+  if(['pay-debt','collect-bounty','redeem-bounty','surrender-bounty','abandon-bounty','visit-debt','defer-debt'].includes(action))
    return contracts?.operate(s,ref,a,action,message,save)||{ok:false,error:'No agreement available.'};
+  if(action==='accept-card'&&a.contact.deal?.kind==='amendment')
+   return contracts.operate(s,ref,a,'accept-amendment',message,save);
+  if(action==='accept-card'&&a.contact.deal?.kind==='bountyChange')
+   return contracts.operate(s,ref,a,'accept-bounty-change',message,save);
   let turn=null,settlement=null;
   const cardAction=action==='accept-card'||action==='cancel-card';
   if(cardAction){
@@ -197,7 +201,7 @@
      const deal=a.contact.deal;
      if(deal.kind==='bounty')contracts.validateJob(s,ref,a,deal.job);
      else{
-      if(deal.kind==='credit')contracts.validateCredit(a,deal);
+      if(deal.kind==='credit')contracts.validateCredit(a,deal,s);
       window.nativeCaptainBargaining.validate(s,ref,a,deal);
      }
      settlement=deal;

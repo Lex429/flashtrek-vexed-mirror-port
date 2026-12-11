@@ -261,7 +261,7 @@
       anchor:preview?{...player}:midpoint,bounds:preview?{x:265,y:155}:{x:440,y:330},pending:[],volleys:0,hits:0,misses:0,blocked:0,hails:[],nextHailAt:traffic.clock+3};
     traffic.disputes.push(dispute);
     for(const ship of [a,b]){if(!ship.scriptedDemo)window.nativeNpcLives?.suspendCombat(state,ship,'Combat interrupted work');combat.begin(ship,ship===a?'claimant':'thief',traffic.clock);ship.disputeId=dispute.id;ship.phase='fighting';ship.miningRockSlot=null;miningVisuals.delete(ship.id);window.nativeShipSystems?.refreshShip?.(state,ship,'civilian',ship.system);}
-    window.nativeCaptainContracts?.evidence(state,a,b,reason,Math.max(1,b.stolenOre||1)*(window.nativeNpcLives?.tradePrices?.[0]||10));
+    window.nativeCaptainContracts?.evidence(state,a,b,reason,Math.max(1,b.stolenOre||1)*(window.nativeNpcLives?.tradePrices?.[0]||10),dispute.id);
     window.nativeCaptainExperiences?.dispute(state,dispute,a,b);
     hail(state,a,reason.startsWith('mining claim')?'This mining claim is reserved. Keep clear.':reason.startsWith('theft')?'Return the ore you stole!':'Pay for that delivery!');
     queueHail(state,dispute,b,'Keep your distance. This cargo is mine.');
