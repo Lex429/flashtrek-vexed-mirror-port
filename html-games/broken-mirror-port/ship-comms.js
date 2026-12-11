@@ -233,9 +233,15 @@
    const classified=perspectives?.classify(message);
    const conversational=!a.hostile&&!a.threatened&&!ship.playerOwned;
    const personal=conversational && !a.disabled && window.nativeCaptainSocial.conversationStyle(ref)==='talkative';
-   turn=perspectives?.knowledge(ref,a,message) || (personal && perspectives?.account(ref,a,message)) ||
-    window.nativeCaptainSocial.personalTurn(ref,a,message) || window.nativeCaptainConversation.answer(s,ref,a,message,hint);
+   const follow=perspectives?.followup(a,message);
+   const question=(conversational && perspectives?.contextualQuestion(follow,a.contact)) || message;
+   turn=(conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,message)) ||
+    window.nativeCaptainSocial.personalTurn(ref,a,question,follow) || window.nativeCaptainConversation.answer(s,ref,a,question,hint);
    if(personal && classified && turn.unrecognized)turn=perspectives.conversationalReply(classified,a)||turn;
+   if(follow){
+    const update=perspectives.threadUpdate(a.contact,turn,follow);
+    if(update){patch.hailThreads=update.trail;patch.lastTurnRelation=update.relation;}
+   }
    if(classified)patch.lastDialogueAct=classified.act;
    if(turn.heardClaim){
     const claims=Object.entries(a.contact.heardClaims||{}).filter(([id])=>id!==turn.heardClaim.id);

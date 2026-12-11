@@ -53,7 +53,89 @@
     ['crossing',/\b(?:guardian of forever|kelvin timeline|georgiou.s portal|section 31 crossover|mirror (?:worf|bashir|sisko|burnham)|worf (?:at wolf|aboard the enterprise|on the enterprise)|enterprise.d|jean.luc picard|benjamin sisko|seven of nine|mirror spock|mirror kira|terok nor|terran rebellion|intendant kira|emperors new cloak|burnham|mycelial network|prime universe|uss defiant|uss discovery)\b/]
   ];
   const getGov=ship=>window.nativeFactionDefence.allegiance(ship);
-  function knowledge(ref,status,raw) {
+  // The five conversational-QA relations follow Yatskar (2019), table 2.
+  // A relation identifies the thread; the facet identifies what to answer about it.
+  const clarification=/^(?:(?:no|sorry|wait|actually)[ ,]+)*(?:i meant|i mean|im asking|what i meant was)\b/;
+  const returning=/\b(?:back to|return to|earlier|before that|previous subject|previous topic|we were talking about)\b/;
+  const defining=/\b(?:define|definition of|what does .+ mean|what do you mean by|what exactly is|whats (?:a|an)|what is (?:a|an))\b/;
+  const glossary=[
+    ['vegetable stock',/\b(?:stock|broth)\b/,'Vegetable stock is the liquid left after vegetables simmer in water. It forms the base of my soup.'],
+    ['watch',/\bwatch\b/,'A watch is one crew shift on duty.'],
+    ['manifest',/\bmanifest\b/,'The manifest is the list of cargo aboard this ship.'],
+    ['hearsay',/\b(?:hearsay|unverified|independent confirmation)\b/,'An independent source would have its own observation. Two captains repeating the same transmission still count as one source.'],
+    ['IOU',/\b(?:iou|promissory note)\b/,'An IOU is a signed claim for an unpaid balance. The holder of the original note can collect it.'],
+    ['dilithium',/\bdilithium\b/,'Dilithium is a crystal used in warp propulsion.']
+  ];
+  const facetRules=[
+    ['proof',/\b(?:what (?:would|could|will) (?:convince|prove|persuade|change your mind)|what (?:would )?counts? as (?:proof|evidence)|what (?:proof|evidence|kind of (?:proof|evidence))|(?:log|records?).*(?:look at|help|enough)|(?:can|could) you prove (?:it|that)|how (?:could|can|would) (?:i|we|you) (?:prove|verify|check)|would .* (?:convince|be enough))\b/],
+    ['belief',/\b(?:believe (?:it|that|me|them|this|the)|trust (?:it|that|them|the report)|buy (?:that story|that claim)|sound (?:true|credible|plausible)|think (?:its|it is|thats|that is) true|stake your .+ on|convinced|how sure|how confident)\b/],
+    ['source',/\b(?:who (?:first |else )?(?:told|reported|said)|who was (?:the|your) source|where did you (?:hear|get)|how do you know|anyone (?:else|besides me)|another source|who did (?:it|that) come from)\b/],
+    ['noEvidence',/\b(?:no (?:log|proof|evidence)|dont have (?:a log|proof|evidence)|just hearsay|never said i saw it)\b/],
+    ['name',/\b(?:have a name|(?:whats|what is) (?:its|the|your) (?:local )?name|what .*(?:called|call (?:it|that|this))|name (?:for|of) (?:it|that|this)|local name)\b/],
+    ['substitute',/\b(?:without|leave out|skip|omit|instead of|substitute)\b.*\b(?:oil|onions?|lentils?|salt|flour)\b/]
+  ];
+  function followup(status,raw){
+    const q=clean(raw), contact=status.contact, current=contact.chat||{};
+    const prior=contact.hailThreads||[];
+    const resume=returning.test(q), correction=clarification.test(q);
+    const definition=defining.test(q);
+    const namedMeal=/\b(?:soup|flatbread|your recipe|that dish)\b/.test(q);
+    const namedReport=/\b(?:rumou?r|report|hearsay|claim)\b/.test(q);
+    let topic=namedMeal?'meal':namedReport?'report':null;
+    if(!topic && (resume||correction) && /\b(?:halkan|council|crystals)\b/.test(q))topic='halkan';
+    if(!topic && resume && /\b(?:other|previous|before that|we were talking about)\b/.test(q))topic=prior.find(t=>t!==threadOf(current,contact.socialStory));
+    const facet=facetRules.find(([,pattern])=>pattern.test(q))?.[0];
+    if(!topic && (resume||correction)){
+      for(const [pattern,key] of [[/\b(?:home|homeworld)\b/,'home'],[/\b(?:letters?|postcard)\b/,'letters'],[/\b(?:work|orders|patrol)\b/,'duty'],[/\b(?:music|song)\b/,'music']]){
+        if(pattern.test(q)){topic=key;break;}
+      }
+    }
+    return {q,topic,facet,definition,correction,resume};
+  }
+  function threadOf(memory,story){
+    if(memory?.topic==='personalStory')return story?.id==='food'?'meal':story?.id||'personalStory';
+    if(memory?.topic==='knowledge')return 'report';
+    if(memory?.topic==='sectorHistory'&&memory.system===53)return 'halkan';
+    return memory?.topic;
+  }
+  function threadUpdate(contact,turn,follow){
+    const subject=threadOf(turn.memory,turn.socialStory||contact.socialStory);
+    if(!subject)return null;
+    const last=threadOf(contact.chat,contact.socialStory),trail=contact.hailThreads||[];
+    const relation=follow.definition?'definition':follow.correction?'clarification':subject===last?'drill-down':
+      trail.includes(subject)?'return':'shift';
+    return {relation,trail:[subject,...trail.filter(t=>t!==subject)].slice(0,8)};
+  }
+  // Only rewrite informational returns. Real trades and combat always use the
+  // player's original message, so revisiting a topic cannot settle a card.
+  const topicQuestions={meal:'Earlier you mentioned cooking.',report:'Remember that rumor I told you?',halkan:'What happened at Halkan?',letters:'Earlier you mentioned letters.',home:'Where did you grow up?',duty:'What are you doing out here?',music:'Earlier you mentioned music.'};
+  function contextualQuestion(f,contact){
+    if(f.correction && !f.facet){
+      const clarified=f.q.replace(clarification,'').trim().replace(/^about /,'');
+      if(/^(?:where are you headed|what happened at halkan|what do you like to cook|do you write letters|where did you grow up|what are you doing out here)$/.test(clarified))return clarified;
+    }
+    if(!f.resume || !f.topic || f.facet || !contact.hailThreads?.includes(f.topic))return null;
+    const plainReturn=/^(?:(?:ok|okay|anyway|so) )?(?:lets (?:go|get) |can we (?:go|get) )?back to (?:the |that |your |my |our )?[a-z ]{1,30}$/;
+    if(!plainReturn.test(f.q)||/\b(?:what|why|how|who|where|when|sell|buy|accept|cancel|attack|pay|would|could|did|does|is|are)\b/.test(f.q))return null;
+    return topicQuestions[f.topic]||null;
+  }
+  function historyFollowup(f,st){
+    const contact=st.contact;
+    if(!(contact.chat?.topic==='sectorHistory' && contact.chat.system===53 || f.topic==='halkan' && contact.hailThreads?.includes('halkan')))return null;
+    const q=f.q, reply=(text,beat)=>({text,memory:{topic:'sectorHistory',system:53,beat}});
+    if(/\b(?:hospital|medical|medicine|healer)\b/.test(q) && /\b(?:if|hypothetical|would|could|instead)\b/.test(q))
+      return reply("For a hospital ship? The account records the council's refusal over weapons. I couldn't tell you how they would have voted on medical use.",'hypothetical');
+    if(/\b(?:what (?:you|would you) (?:would )?have done|would you have (?:agreed|refused|given)|your personal take)\b/.test(q))
+      return reply("I'd want to know who controlled the crystals after delivery. A captain's promise is easy to give from orbit.",'view');
+    return null;
+  }
+  function definitionReply(f,status){
+    if(!f.definition || /\b(?:buy|sell|offer|price|pay|accept|cancel|instead of)\b/.test(f.q))return null;
+    const term=glossary.find(([,pattern])=>pattern.test(f.q));
+    if(!term)return /\b(?:it|that|you mean)\b/.test(f.q)?{text:"Which word would you like me to explain, Captain?",memory:status.contact.chat||{}}:null;
+    return {text:term[2],memory:status.contact.chat||{}};
+  }
+  function knowledge(ref,status,raw,context=followup(status,raw)) {
     const q=clean(raw), ship=status.target.entity, memory=status.contact.chat;
     const claims=Object.entries(status.contact.heardClaims||{});
     const recall=/\b(?:rumou?r|story|report|claim|thing|tip) (?:that )?i (?:mentioned|told|shared|passed|gave)|\b(?:what|anything) (?:was (?:it|that) )?(?:did )?i (?:tell|told) you|\bmy (?:earlier |old )?(?:rumou?r|report|tip)\b/.test(q);
@@ -70,14 +152,27 @@
     if(!named && recall && !claims.length)return {text:"I haven't got a report from you in my log. Remind me what it was about?",memory:{topic:'playerReport'}};
     const hearsay=/^(?:i (?:heard|was told)|(?:a|another|some) (?:freighter|trader|pilot|captain) (?:told me|said))\b/.test(q) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
     const evidence=memory?.topic==='knowledge' && /\b(?:no log|no proof|told me|just hearsay|besides me|apart from me|another source|anyone else|anybody else)\b/.test(q);
-    if(!named&&!follow&&!recall&&!hearsay&&!evidence)return null;
-    const id=named?.[0]==='crossing' ? 'crossing:'+q.match(named[1])[0] : named?.[0]||(hearsay?'report:'+q:recall?claims.at(-1)?.[0]:memory?.subject);
+    const reportFacet=['source','belief','proof','noEvidence'].includes(context.facet);
+    const resumed=context.topic==='report' && (context.resume||context.correction||reportFacet);
+    const onReport=memory?.topic==='knowledge' && reportFacet && !context.topic && !/\b(?:your family|your ship|your job|my debt|price|my cargo|my offer|my trade)\b/.test(q);
+    if(!named&&!follow&&!recall&&!hearsay&&!evidence&&!resumed&&!onReport)return null;
+    const id=named?.[0]==='crossing' ? 'crossing:'+q.match(named[1])[0] : named?.[0]||(hearsay?'report:'+q:recall||resumed?claims.at(-1)?.[0]:memory?.subject);
     const knownRecord=ship.captainJournal?.generation===(ship.lifeGeneration||0) &&
       ship.captainJournal.entries.find(e=>e.kind==='hail' && e.who && /\bborg\b/i.test(e.who));
     const note=status.contact.heardClaims?.[id];
     const assertion=named && !raw.includes('?') && /^(?:i (?:heard|saw|was told)|someone told me|the borg (?:attacked|destroyed)|borg attacked)/.test(q);
     const memoryOut={topic:'knowledge',subject:id};
     if(assertion||hearsay)return {text:"I'll remember that you told me. Do you have a ship's log for it?",heardClaim:{id,text:raw},memory:memoryOut};
+    if(!note && (resumed||onReport) && reportFacet)return {text:"Which report do you mean? I don't have one from you on that subject.",memory:memoryOut};
+    if(note && reportFacet){
+      const answers={
+        source:'You brought it to me, Captain. Your transmission said “'+note+'”',
+        belief:"I'd take it seriously enough to check. Yours is the only report I have, so I wouldn't change course on it yet.",
+        proof:"A dated sensor log with a location, or a second ship that saw it firsthand. Another copy of the same story wouldn't settle it.",
+        noEvidence:"Understood. I'll keep it down as something you heard. I don't have a second source."
+      };
+      return {text:answers[context.facet],memory:memoryOut};
+    }
     if(note)return {text:'Your transmission said “'+note+'” I have no independent confirmation of that report.',memory:memoryOut};
     if(id==='collective' && getGov(ship)===14)return {text:'We are the Collective. Specify your inquiry.',memory:memoryOut};
     if(id==='collective' && knownRecord)return {text:knownRecord.line+' That contact is all I can vouch for.',memory:memoryOut};
@@ -159,5 +254,5 @@
     const line=text||ordinary[classified.move];
     return line?{text:line,memory:status.contact.chat,...(classified.move==='close'?{endConversation:true}:{})}:null;
   }
-  window.nativeCaptainPerspectives=Object.freeze({acts:acts.map(([id])=>id),classify,knowledge,account,personalLines,conversationalReply});
+  window.nativeCaptainPerspectives=Object.freeze({acts:acts.map(([id])=>id),classify,followup,threadUpdate,contextualQuestion,historyFollowup,definitionReply,knowledge,account,personalLines,conversationalReply});
 })();

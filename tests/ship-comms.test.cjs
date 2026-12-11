@@ -1631,3 +1631,29 @@ test('correcting the parties quotes the specified side and invalidates a superse
  assert.match(ask("I'm out of Food. How could I sell you any?").text,/won't count on getting Food from you/);
  assert.equal(contact().chat.direction,'buy');
 });
+
+test('five multi-turn relations resolve a meal name, a return and three different questions about the same report',async()=>{
+ const {s,h,w,ref,api}=await bargainingFixture();
+ const r={...ref};
+ while(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')r.generation=(r.generation||0)+1;
+ h.lifeGeneration=r.generation;
+ const say=q=>api.respond(s,r,'chat',save,q).text;
+ const relation=()=>api.status(s,r).contact.lastTurnRelation;
+ say('What do you like to cook?');
+ assert.equal(relation(),'shift');
+ assert.match(say("Does it have a name where you're from?"),/watch soup|pan bread/);
+ assert.equal(relation(),'drill-down');
+ assert.match(say("No, I meant what do you call it at home?"),/watch soup|pan bread/);
+ assert.equal(relation(),'clarification');
+ assert.match(say('What does watch mean?'),/shift on duty/);
+ assert.equal(relation(),'definition');
+ say('I heard the port lights went out.');
+ assert.equal(relation(),'shift');
+ const source=say('Who told you?'), belief=say('Do you believe it?'), proof=say('What would convince you?');
+ assert.match(source,/You brought it/);assert.match(belief,/only report/);assert.match(proof,/dated sensor log/);
+ say('What do you like to cook?');
+ assert.match(say('Back to that report. What counts as proof?'),/second ship/);
+ assert.equal(relation(),'return');
+ assert.match(say('Back to the previous subject.'),/galley|soup|flatbread|portion|pan|hot plate|watch|bread/i);
+ assert.equal(relation(),'return');
+});

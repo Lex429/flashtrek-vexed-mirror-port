@@ -179,21 +179,30 @@
   function conversationStyle(ref) {
     return ['mock','business','talkative','talkative','talkative','talkative'][crewHash(ref,'channel manners')%6];
   }
-  function personalTurn(ref,status,raw) {
+  function personalTurn(ref,status,raw,follow) {
     const q=raw.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
     if(status.hostile || status.threatened || status.disabled || status.target.entity.playerOwned)return null;
     const contact=status.contact, prior=contact.socialStory, active=contact.chat?.topic==='personalStory';
     const mealReference=/\b(?:soup|flatbread|recipe|that dish|your dish)\b/.test(q);
     const ingredients=/\b(?:ingredients?|vegetarian|vegan|meat|broth|whats in|what is in|whats actually in|what goes (?:in|into)|what did you put|what do you put|made (?:of|with)|allerg|animal products|how do you make|how do you cook|what went in)\b/.test(q);
     const mealActive=active && prior?.id==='food';
-    if(prior?.visited?.food!==undefined && (mealReference || mealActive) &&
-      (ingredients || mealReference && /talking about|meant|not buying|you cook|your soup/.test(q)) &&
+    const mealFacet=['name','substitute'].includes(follow?.facet);
+    const mealReturn=follow?.topic==='meal' && (follow.resume||follow.correction);
+    if(prior?.visited?.food!==undefined && (mealReference || mealActive || mealReturn) &&
+      (mealFacet || ingredients || mealReference && /talking about|meant|not buying|you cook|your soup/.test(q)) &&
       !/\b(?:sell me|buy your|buy my|i want to buy|how much|for sale|per ton|trade my)\b/.test(q)){
       const food=stories.find(entry=>entry.id==='food');
       const lines=window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,food)||food.lines;
       const soup=lines[0].includes('soup');
       const dietary=/\b(?:meat|vegetarian|vegan|animal products)\b/.test(q);
-      const text=dietary?(soup?"No meat. I use vegetable stock for the lentils.":"No meat in mine. Just flour, water, salt and oil."):soup?"My soup? Lentils, onions and vegetable stock. No meat. I slice the onions thin so they cook before my watch ends.":"My flatbread is flour, water, salt and oil. No meat. I cook it on the hot plate.";
+      let text;
+      if(follow?.facet==='name')text=soup?"On my ship we call it watch soup. A bowl between shifts is about all the ceremony it gets.":"We call it pan bread at home. You can make it wherever there's a hot plate.";
+      else if(follow?.facet==='substitute'){
+        if(/oil/.test(q))text=soup?"Sure. The onions can go straight into the stock.":"Sure. Use a dry pan and turn the bread before it sticks.";
+        else if(/onion|salt/.test(q))text="Leave it out if you like. Nobody on my watch measures the seasoning.";
+        else text=soup?"The lentils make it thick. Without them I'd use beans.":"Flour holds the dough together. I'd make a different dish without it.";
+      }
+      else text=dietary?(soup?"No meat. I use vegetable stock for the lentils.":"No meat in mine. Just flour, water, salt and oil."):soup?"My soup? Lentils, onions and vegetable stock. No meat. I slice the onions thin so they cook before my watch ends.":"My flatbread is flour, water, salt and oil. No meat. I cook it on the hot plate.";
       return {text,memory:{topic:'personalStory'},socialStory:{...prior,id:'food',beat:1}};
     }
     if(businessWords.test(q))return null;
