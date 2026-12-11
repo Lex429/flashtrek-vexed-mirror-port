@@ -1819,3 +1819,36 @@ test('an explicit soup purchase cannot be diverted into ingredients or an old ca
  assert.equal(contact().chat.direction,'buy');
  assert.ok(!contact().cardId);
 });
+
+test('captains compare reported locations and distinguish later word from confirmation',async()=>{
+ const {ask,contact,s}=await bargainingFixture({allHails:true});
+ ask('I heard a rumor that the dock is closing.');
+ ask('A trader told me the refinery is closing at dawn.');
+ ask('Where do you call home?');
+ assert.match(ask('Was it the dock or the refinery that was closing?').text,/dock is closing.*refinery is closing at dawn/i);
+ s.shipCommunications=copy(s.shipCommunications);
+ assert.match(ask('Are they still shutting down, or did that change?').text,/dock is closing.*refinery is closing at dawn.*haven.t heard anything newer/i);
+ ask('Update: the dock has reopened.');
+ let answer=ask('Anything new about the dock?').text;
+ assert.match(answer,/earlier.*dock is closing.*then.*dock has reopened.*no independent confirmation/i);
+ assert.doesNotMatch(answer,/refinery/i);
+ answer=ask('Any news on the refinery?').text;
+ assert.match(answer,/at dawn.*haven.t heard anything newer/i);
+ assert.doesNotMatch(answer,/reopened/i);
+ assert.equal(Object.keys(contact().heardClaims).length,3);
+});
+
+test('unrelated rumors retain negation, names and separate updates across a trade',async()=>{
+ const {ask,contact}=await bargainingFixture({allHails:true});
+ ask('Sell me two Food for 20 bars.');
+ const card=contact().cardId;
+ ask('A pilot said the beacon went dark.');
+ ask('I heard the convoy was not delayed.');
+ assert.match(ask('What did I say about the convoy and the beacon?').text,/convoy was not delayed/i);
+ assert.match(ask('Have you heard anything new?').text,/beacon went dark.*convoy was not delayed|convoy was not delayed.*beacon went dark/i);
+ ask('Another pilot said the beacon is transmitting again.');
+ assert.match(ask('Any update on the beacon?').text,/beacon went dark.*beacon is transmitting again/i);
+ assert.match(ask('Any news on the shipyard?').text,/don.t have a report/);
+ assert.match(ask('Remind me what I said about the convoy.').text,/convoy was not delayed/);
+ assert.equal(contact().cardId,card);
+});

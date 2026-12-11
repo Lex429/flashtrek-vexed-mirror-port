@@ -156,6 +156,68 @@
     if(!term)return /\b(?:it|that|you mean)\b/.test(f.q)?{text:"Which word would you like me to explain, Captain?",memory:status.contact.chat||{}}:null;
     return {text:term[2],memory:status.contact.chat||{}};
   }
+  const reportLead=/^(?:i (?:heard|was told)(?: (?:a|the) rumou?r)?|(?:a|another|some) (?:trader|freighter|pilot|captain) (?:said|told me)|(?:an? )?update\s*[:,]|correction\s*[:,])(?: that)?\s+/i;
+  function reportClause(note){
+    return note.trim().replace(reportLead,'').replace(/[.!?]+$/,'');
+  }
+  function reportSubject(clause){
+    // Use the subject before the first recognizable predicate. Retain the whole
+    // statement for the reply, including negation, time and attributed uncertainty.
+    const subject=clean(clause).match(/^(.+?) (?:is|was|are|were|will|would|has|have|had|might|may|could|can|did|went|ran|lost|left|broke|came|[a-z]{3,}ed)\b/);
+    return subject?.[1].replace(/^(?:the|a|an) /,'');
+  }
+  function reportComparison(q,claims,memory){
+    if(/\b(?:my (?:loan|trade|offer|debt)|buy|sell|counteroffer|pay|accept|cancel)\b/.test(q))return null;
+    const update=/\b(?:any(?:thing)? (?:new|updates?|news|word)|(?:an|the latest) update|(?:heard|learned|heard anything|know anything) (?:more|else|since)|still .+ or (?:did|has)|(?:did|has) (?:that|it|anything) chang(?:e|ed)|whats (?:new|the latest)|what changed)\b/.test(q);
+    const compare=/^(?:was it|is it|were (?:they|you)|which|what (?:did i|was it)|(?:can you )?(?:compare|remind me|tell me))\b/.test(q) && /\b(?:and|or)\b/.test(q);
+    const recall=/\b(?:what (?:did i|have i) (?:tell you|say|report)|what i (?:told you|said|reported)|remind me (?:what|about))\b/.test(q);
+    if(!compare && !update && !recall)return null;
+
+    const records=claims.filter(([id,note])=>id.startsWith('report:') && typeof note==='string').map(([id,note])=>{
+      const clause=reportClause(note);
+      const source=note.match(/^((?:a|another|some) (?:trader|freighter|pilot|captain)) (?:said|told me)\b/i)?.[1].toLowerCase();
+      return {id,note,quote:'“'+clause+'.”',source,subject:reportSubject(clause)};
+    });
+    const subjects=[...new Set(records.map(r=>r.subject).filter(Boolean))];
+    // Match whole names and prefer "east dock" over the overlapping "dock".
+    let remaining=' '+q+' ';
+    const named=[];
+    for(const subject of subjects.sort((a,b)=>b.length-a.length)){
+      const phrase=' '+subject+' ';
+      if(remaining.includes(phrase)){
+        named.push(subject);
+        remaining=remaining.replaceAll(phrase,' ');
+      }
+    }
+    const current=records.find(r=>r.id===memory?.subject);
+    if(compare && named.length<2){
+      if(!named.length)return null;
+      const last=records.filter(r=>r.subject===named[0]).at(-1);
+      return {text:'For the '+named[0]+', your transmission said “'+last.note+'” Which other report should I compare it with?',memory:{topic:'knowledge',subject:last.id}};
+    }
+    const explicit=/\b(?:about|on|from|with|at|regarding) (?!that\b|this\b|those\b|them\b|it\b|either\b|both\b|the same\b)(?:the )?[a-z]+/.test(q);
+    if(!named.length && explicit && (update||recall) && current){
+      return {text:"I don't have a report from you on that subject. What did you hear?",memory};
+    }
+    if(!named.length && (explicit || !current || recall))return null;
+    const focus=named.length?named:(memory.comparedReports||[current.subject]).filter(s=>subjects.includes(s));
+    if(!focus.length)return null;
+    const relevant=records.filter(r=>focus.includes(r.subject));
+    const summaries=[...new Set(relevant.map(r=>r.subject))].map(s=>{
+      const group=relevant.filter(r=>r.subject===s),first=group[0],last=group.at(-1);
+      const attribution=last.source?'You said '+last.source+' reported ':'You reported ';
+      if(group.length===1)return attribution+last.quote;
+      return 'Earlier you reported '+first.quote+' '+attribution.replace(/^You /,'Then you ')+last.quote;
+    });
+    const lines=[];
+    if(compare && focus.length===2)lines.push('You mentioned both.');
+    lines.push(...summaries);
+    if(update){
+      if(relevant.length>focus.length)lines.push("That's the latest I have from you. I have no independent confirmation.");
+      else lines.push("I haven't heard anything newer.");
+    }
+    return {text:lines.join(' '),memory:{topic:'knowledge',subject:relevant.at(-1).id,comparedReports:focus}};
+  }
   function reportDetail(note,q){
     const eventWords=q.replace(/\b(?:due|set|supposed) to\b/g,'going to').replace(/\bshut(?:ting)? (?:down|(?:its|their|the) doors)\b/g,'close');
     const which=eventWords.match(/^(?:(?:wait|so|again) )*(?:(?:what|which (?:place|facility|site|one|ship|station))(?: exactly)? (?:is|was|were|will be|would be) (?:going to )?([a-z]+)|what(?:s| was| is) (?:going to|supposed to) ([a-z]+))(?: again| exactly)?$/);
@@ -163,7 +225,7 @@
     if(!which && !timing)return null;
     // Keep the report as supplied. Only extract from a single affirmative
     // clause. Quoting the original preserves negation, uncertainty and alternatives.
-    const clause=note.trim().replace(/^(?:i (?:heard|was told)(?: (?:a|the) rumou?r)?|(?:a|another|some) (?:trader|freighter|pilot|captain) (?:said|told me))(?: that)?\s+/i,'').replace(/[.!?]+$/,'');
+    const clause=reportClause(note);
     const parts=clause.match(/^((?:[a-z][\w’'-]*\s+){0,5}[a-z][\w’'-]*)\s+(?:is|was|are|were|will be|would be)\s+(?:going to )?([a-z]+)(?:\s+((?:at|on|in|by|after|before|this|next|last)\s+.+|tomorrow(?:\s+.+)?|today|tonight|yesterday))?$/i);
     const quoted='Your transmission said “'+note+'”';
     if(!parts || /\b(?:and|or|maybe|perhaps|if|not|never|said|heard)\b/i.test(clause)){
@@ -186,6 +248,10 @@
     const q=clean(raw), ship=status.target.entity, memory=status.contact.chat;
     const claims=Object.entries(status.contact.heardClaims||{});
     const activeNote=memory?.topic==='knowledge' && status.contact.heardClaims?.[memory.subject];
+    if(!restricted.some(([,pattern])=>pattern.test(q)) && !reportLead.test(raw)){
+      const comparison=reportComparison(q,claims,memory);
+      if(comparison)return comparison;
+    }
     if(typeof activeNote==='string'){
       const detail=reportDetail(activeNote,q);
       if(detail)return {text:detail,memory};
@@ -202,7 +268,7 @@
     const named=restricted.find(([,pattern])=>pattern.test(q));
     const follow=memory?.topic==='knowledge' && /^(?:why|really|who told you|how do you know|were you there|what happened|tell me more|what did i tell you|is (?:it|that) true|what did you see)$/.test(q);
     if(!named && recall && !claims.length)return {text:"I haven't got a report from you in my log. Remind me what it was about?",memory:{topic:'playerReport'}};
-    const hearsay=/^(?:i (?:heard|was told)|(?:a|another|some) (?:freighter|trader|pilot|captain) (?:told me|said))\b/.test(q) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
+    const hearsay=reportLead.test(raw) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
     const evidence=memory?.topic==='knowledge' && /\b(?:no log|no proof|told me|just hearsay|besides me|apart from me|another source|anyone else|anybody else)\b/.test(q);
     const reportFacet=['source','belief','proof','noEvidence'].includes(context.facet);
     if(status.contact.deal && /^(?:will|would|can|could) you buy (?:it|that)$/.test(q))return null;
