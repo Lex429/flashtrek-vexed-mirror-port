@@ -19,3 +19,9 @@ A live crew event requires an entry from the current generation of that ship's j
 | The Next Generation, *The Best of Both Worlds* | Keep the Prime battle of Wolf 359 outside common crew knowledge. Even membership in the Collective does not establish this battle in Vexed Mirror. The Worf namesake in the original game remains a separate local subject. [Official battle summary](https://www.startrek.com/videos/star-trek-the-battle-of-wolf-359) |
 
 The 20-by-20 regression uses separate test ships, five allegiances and independently recorded freight deliveries. It checks story sources, returns to earlier topics, unsupported battles and private claims. It does not measure unrestricted conversational comprehension.
+
+### Verified release sample
+
+The final 400-turn scenario produced 19 different letter openings and 12 faction accounts. Each of the 20 crews related its own recorded delivery when asked about its last run. The sample uses talkative captains and controlled events, so these counts describe this scenario rather than the distribution across a player's save.
+
+In a live browser running a controlled save, the captain reported delivering nine tons of Food at Ledger Dock and referred to the same delivery when asked what they wrote home about. Asked who attacked Wolf 359, the captain requested a source. After the player supplied a claim, the captain attributed it to the player's transmission and declined to confirm it independently.
