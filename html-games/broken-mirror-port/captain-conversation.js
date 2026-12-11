@@ -100,6 +100,17 @@
     const words=clean(message);
     // Priced offers, bundle revisions and hypothetical terms belong to bargaining.
     if(/\b(?:bars?|latinum|platinum|credits?|each|per ton|for (?:my|your|all|half|one|two|three|four|five|six|seven|eight|nine|ten|\d+)|in exchange|what if|suppose|if you|if i)\b/.test(words))return null;
+    const cannotSupply=/\b(?:im out of|i am out of|i (?:dont|do not) have any|i have (?:no|none)|i (?:cant|cannot) sell you any)\b/.test(words);
+    const contact=status.contact;
+    if(cannotSupply && (contact.chat?.topic==='cargo'||contact.deal?.kind==='barter') &&
+      !/\b(?:instead|but i can|except|unless|could you sell|sell me)\b/.test(words)){
+      const goods=window.nativeSolEconomy.goods;
+      const product=goods.find(name=>mention(words,name))||contact.chat?.name||contact.lastQuotedGood;
+      if(!product)return null;
+      const reply=result("Understood. I won't count on getting "+product+" from you.",contact.chat?.topic==='cargo'?contact.chat:{});
+      if(contact.deal?.give?.some(l=>clean(l.name)===clean(product))){reply.deal=null;reply.canceled=true;}
+      return reply;
+    }
     const buyer=/\b(?:i want yours|you sell i buy|buy yours|sell (?:it |them |some |that )?to me|sell me|you(?:d| re)? (?:are )?(?:selling|sell) to me|i(?:m| am) (?:the (?:one )?)?buy(?:er|ing)|i (?:want|meant|need) to buy|buy (?:it |some |them )?from you|im buying)\b/.test(words);
     const seller=/\b(?:i want you to buy|you buy i sell|im offering mine|buy (?:some of mine|mine|it from me|from me|my)|im selling|i am selling|you(?:re| are) (?:the )?buyer|i(?:m| am) (?:the )?seller|sell (?:it |some |them )?to you)\b/.test(words);
     if(buyer===seller || /\b(?:sell me|sell you|buy my) .+ for /.test(words))return null;

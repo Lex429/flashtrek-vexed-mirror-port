@@ -1628,4 +1628,6 @@ test('correcting the parties quotes the specified side and invalidates a superse
  assert.equal(contact().chat.direction,'sell');
  ask('Sell me one ton of Food.');
  assert.equal(contact().chat.direction,'buy');
+ assert.match(ask("I'm out of Food. How could I sell you any?").text,/won't count on getting Food from you/);
+ assert.equal(contact().chat.direction,'buy');
 });
