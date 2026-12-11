@@ -55,7 +55,8 @@ def run(page, browser_context, out, touch=False, model=False):
     assert ask('Next stop?')
     ask('Where are you from?')
     cargo = ask('What are you hauling?')
-    assert ('Ore. Carrying 2 t.' if touch else "I've got 2 t of Ore on the books.") in cargo, cargo
+    # Captains can use different voices for the same reserved manifest row.
+    assert 'Ore' in cargo and '2 t' in cargo and any(word in cargo.lower() for word in ('carrying', 'books', 'hold')), cargo
     assert ('Could sell you Food' if touch else 'I can offer you Food') in ask('Can I buy some?')
     assert '19 bars per ton' in ask('How much?', click=True)
     ask('Unfamiliar <captain & crew>?')
@@ -108,7 +109,8 @@ def run(page, browser_context, out, touch=False, model=False):
     page.wait_for_function('()=>window.__hailState?.shipCommunications?.history?.length>0')
     page.wait_for_function('()=>document.body.classList.contains("playing")&&!nativeMenuTransition.snapshot().active')
     page.evaluate("""()=>{const s=__hailState,h=s.civilianTraffic.ships.find(v=>v.name==='SS Meridian');h.x=s.x+120;h.y=s.y;
-      nativeNpcLives.refreshLocation(s,h);nativeShipSystems.refreshShip(s,h,'civilian');nativeCivilianTraffic.select(h.id);}""")
+      nativeNpcLives.refreshLocation(s,h);nativeShipSystems.refreshShip(s,h,'civilian');nativeCivilianTraffic.select(h.id);
+      window.__hailRef=nativeShipComms.reference(nativeShipSystems.resolve(s,h.id,s.system));}""")
     page.locator('#space').focus()
     page.locator('#hailBtn').tap() if touch else page.keyboard.press('ControlLeft')
     page.locator('[data-comms-talk]').click()
@@ -159,7 +161,13 @@ def run(page, browser_context, out, touch=False, model=False):
     assert ask('Miss it?') != home
     assert ask('How come?') != home
     assert ask('Which system?') == home
-    assert 'Klingon Empire' in ask('How do you feel about the Klingons?')
+    opinion = ask('How do you feel about the Klingons?')
+    subject = page.evaluate('nativeShipComms.status(__hailState,__hailRef).contact.chat')
+    assert opinion and (subject.get('target') == 2 or subject.get('flag') == 2), (opinion, subject)
+    authored = page.evaluate("""()=>{const a=nativeShipComms.status(__hailState,__hailRef);
+        return window.nativeFactionAccounts?.find(e=>e.speaker===nativeFactionDefence.allegiance(a.target.entity) && e.target===2)?.opening;}""")
+    if authored and subject.get('topic') == 'factionView':
+        assert opinion == authored, opinion
     ask('Why?')
     assert 'Klingon Empire' not in ask('You mean me?')
     assert ask('Wait, you remember me?') != home

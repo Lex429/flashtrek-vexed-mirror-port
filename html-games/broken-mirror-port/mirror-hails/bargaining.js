@@ -85,6 +85,15 @@
     found[0].n=revisedQuantity(change,found[0]);
     return proposal(s,ref,st,draft);
   }
+  function asksWhoPays(q){
+    if(/\bwhos (?:actually )?paying for (?:the |this |that |these |those )?[a-z ]+$/.test(q) && !/\b(?:instead|if|unless|cancel|reverse)\b/.test(q))return true;
+    const question=q.replace(/^(?:(?:hold up|remind me|tell me|so) )+/,'')
+      .replace(/ on (?:this|the) (?:swap|trade|deal|card)$/,'');
+    return /^(?:whos? (?:paying(?: whom| who)?|footing the bill)|who pays(?: whom| who)?|which (?:of us|ship) (?:pays|sends the (?:money|latinum|bars)))$/.test(question)
+      || /^whose (?:wallet|pocket) (?:is (?:it|this|that) coming (?:out of|from)|are we using)$/.test(question)
+      || /^is (?:this|that|it) coming out of (?:my|your) pocket(?: or (?:mine|yours))?$/.test(question)
+      || /^are (?:the|those) (?:bars|credits) (?:leaving|coming (?:in|from)) (?:my|your) ship(?: or coming in)?$/.test(question);
+  }
   function termsQuestion(q,d){
     if(d.kind==='favor' && /^(?:is|do|am|will|would|are|must|what if) /.test(q) && /\b(?:gift|pay (?:you|it) back|want it back|repay|owe you|loan)\b/.test(q))
       return 'It’s a gift. '+terms(d)+' You owe us nothing.';
@@ -253,11 +262,26 @@
     if(threat && cashWords && st.fighting)return say('We’re already under fire. Hail us for a ceasefire if you want terms.',null);
     try{
       const chat=st.contact.chat;
+      // A payer question reads this contact's open terms. A correction proposes
+      // a different direction and must still go through directedQuote below.
+      if(asksWhoPays(q)){
+        if(!prior){
+          const proposal=st.contact.tradeDraft;
+          if(proposal)return {text:(proposal.direction==='buy'?"You'd pay us.":"We'd pay you.")+" We're still discussing the item; there's no open trade card.",memory:{topic:'tradeDraft'}};
+          if(chat?.topic==='cargo' && chat.product && chat.direction && chat.quoted)
+            return {text:(chat.direction==='buy'?"You'd pay us":"We'd pay you")+' for '+chat.name+". There's no open trade card.",memory:chat};
+          return say("There's no open trade card between us.");
+        }
+        if(prior.kind!=='barter')return say(terms(prior));
+        const you=prior.give.some(l=>l.key===cash), us=prior.take.some(l=>l.key===cash);
+        const payer=you && us?'Both ships send bars.':you?'You pay us.':us?'We pay you.':'Neither ship pays bars. This is a swap.';
+        return say(payer+' '+terms(prior));
+      }
       const directed=window.nativeCaptainConversation.directedQuote?.(s,ref,st,raw);
       if(directed)return directed;
       const pending=chat?.topic==='bargainClarification'?chat:null;
       const cancel=/^(?:no|no thanks(?: ill pass)?|no deal|forget (?:it|the whole thing|the deal)|never ?mind|(?:i )?withdraw my offer|i refuse|cancel(?: (?:the |my |this )?(?:order|trade|purchase|offer|deal)| that)?|call (?:it|the deal) off|lets cancel the trade|i changed my mind|pass|im (?:out|walking away)|lets (?:drop it|call (?:it|the whole thing) off)|(?:nope )?keep it|(?:just kidding )?dont (?:sell me anything|take my money)|keep your .+|i dont need .+ anymore)$/;
-      if((prior||pending||chat?.topic==='giftAmount') && cancel.test(q))return {...say('Trade canceled.',null),canceled:true};
+      if((prior||pending||st.contact.tradeDraft||chat?.topic==='giftAmount') && cancel.test(q))return {...say('Trade canceled.',null),canceled:true};
       if(!active && chat?.topic==='giftAmount'){
         const reply=q.match(/^(?:i (?:just |only )?(?:need|want) )?(\d+(?:\.\d+)?)(?: bars?| credits?| latinum)?(?: please)?$/);
         if(reply)return giftOffer(st,Number(reply[1]));

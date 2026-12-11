@@ -419,6 +419,8 @@
   function answer(s,r,st,raw,hint){
     if(st.target.entity.playerOwned)return previous.answer(s,r,st,raw,hint);
     const q=clean(raw),account=assigned(s,r),job=s.shipCommunications?.bounty,card=st.contact.deal;
+    if(/\b(?:vouch for|guarantee|co sign|cosign) (?:my|our) (?:loan|debt|iou)\b/.test(q))
+      return say("You'll need your own credit, Captain. I won't sign as guarantor.");
     if(window.nativeDebtNotes&&/who.*(?:holds?|owns?|has|inherited).*(?:my |the )?(?:iou|debt|note|claim)|where.*(?:my iou|my note|pay.*estate)/.test(q)){
       const answer=window.nativeDebtNotes.locate(s);if(answer)return say(answer);
     }

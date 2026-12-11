@@ -350,6 +350,14 @@
   if(event.key==='Tab'){const nodes=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(n=>n.getClientRects().length),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
  });
  const resize=new ResizeObserver(()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(!panel.hidden&&!trade.hidden)renderTrade();});});resize.observe(manifest);
- function update(s,target,{visible=false}={}){launch.hidden=!visible||!api().reference(target);if(!panel.hidden&&(s!==state||!api().status(s,ref).ok))close({restore:false});}
+ function update(s,target,{visible=false}={}){
+  launch.hidden=!visible||!api().reference(target);
+  if(panel.hidden)return;
+  if(s!==state){close({restore:false});return;}
+  const channel=api().status(s,ref);
+  if(channel.ok)return;
+  close({restore:false});
+  if(channel.distance>channel.range)bridge.message('Carrier lost. The other ship is out of hail range.');
+ }
  window.nativeShipCommsView=Object.freeze({attach(value){bridge=value;},open,close,update,get active(){return !panel.hidden;}});
 })();

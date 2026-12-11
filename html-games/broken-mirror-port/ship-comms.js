@@ -233,9 +233,10 @@
    const classified=perspectives?.classify(message);
    const conversational=!a.hostile&&!a.threatened&&!ship.playerOwned;
    const personal=conversational && !a.disabled && window.nativeCaptainSocial.conversationStyle(ref)==='talkative';
-   const follow=perspectives?.followup(a,message);
-   const question=(conversational && perspectives?.contextualQuestion(follow,a.contact)) || message;
-   turn=(conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,message)) ||
+   const subject=conversational ? perspectives?.currentQuestion(message) || message : message;
+   const follow=perspectives?.followup(a,subject);
+   const question=(conversational && perspectives?.contextualQuestion(follow,a.contact)) || subject;
+   turn=(conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,question)) ||
     window.nativeCaptainSocial.personalTurn(ref,a,question,follow) || window.nativeCaptainConversation.answer(s,ref,a,question,hint);
    if(personal && classified && turn.unrecognized)turn=perspectives.conversationalReply(classified,a)||turn;
    if(follow){
@@ -334,6 +335,8 @@
     card={id:patch.cardId,status:'Open',deal:patch.deal};
    }
   }
+  if(turn?.tradeDraft)patch.tradeDraft=turn.tradeDraft;
+  else if(a.contact.tradeDraft && (Object.hasOwn(patch,'deal') || turn?.memory?.topic==='cargo'))patch.tradeDraft=null;
   if(turn?.home)patch.home=turn.home;
   if(action==='greet'&&!a.hostile&&!a.threatened)patch.chat=dialogue.topic(s,ref);
   else if(turn)patch.chat=turn.memory;

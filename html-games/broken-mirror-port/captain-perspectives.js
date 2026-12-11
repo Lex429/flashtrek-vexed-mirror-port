@@ -67,13 +67,34 @@
     ['dilithium',/\bdilithium\b/,'Dilithium is a crystal used in warp propulsion.']
   ];
   const facetRules=[
-    ['proof',/\b(?:what (?:would|could|will) (?:convince|prove|persuade|change your mind)|what (?:would )?counts? as (?:proof|evidence)|what (?:proof|evidence|kind of (?:proof|evidence))|(?:log|records?).*(?:look at|help|enough)|(?:can|could) you prove (?:it|that)|how (?:could|can|would) (?:i|we|you) (?:prove|verify|check)|would .* (?:convince|be enough))\b/],
-    ['belief',/\b(?:believe (?:it|that|me|them|this|the)|trust (?:it|that|them|the report)|buy (?:that story|that claim)|sound (?:true|credible|plausible)|think (?:its|it is|thats|that is) true|stake your .+ on|convinced|how sure|how confident)\b/],
-    ['source',/\b(?:who (?:first |else )?(?:told|reported|said)|who was (?:the|your) source|where did you (?:hear|get)|how do you know|anyone (?:else|besides me)|another source|who did (?:it|that) come from)\b/],
+    ['proof',/\b(?:(?:do you have|have you got|have you seen) (?:a |the |any )?(?:sensor (?:trace|log|reading)|scan data)|(?:sensors?|logs?|scans?) (?:back|bear) (?:that|it|the story) (?:up|out)|what (?:would|could|will) (?:convince|prove|persuade|change your mind)|what (?:would )?counts? as (?:proof|evidence)|what (?:proof|evidence|kind of (?:proof|evidence))|what (?:could|can) i show you|what would it take to verify|would (?:you (?:want|need|accept) )?(?:a |another |one )?(?:dated sensor log|second witness)|(?:log|records?).*(?:look at|help|enough)|(?:can|could) you prove (?:it|that)|(?:how )?(?:could|can|would) (?:i|we|you) (?:prove|verify|check)|would .* (?:convince|be enough))\b/],
+    ['belief',/\b(?:believe (?:it|that|me|them|this|the)|trust (?:it|that|them|the report)|(?:you buy|you buying) (?:it|that(?: story| claim)?|the story|their story)(?: yourself)?$|buy (?:that story|that claim)|think (?:that|it) (?:actually |really )?happened|stand behind (?:it|that(?: story| report)?)$|vouch for (?:it|that(?: story| report)?|the (?:story|report))$|(?:youd|you would|you could) vouch for$|put your (?:name|reputation) (?:behind|on(?: the line)?)|ring true|how seriously do you take|bet your .+ on|sound (?:true|credible|plausible)|think (?:its|it is|thats|that is) true|stake your .+ on|convinced|how sure|how confident)\b/],
+    ['source',/\b(?:who (?:first |else )?(?:told|reported|mentioned|said)|who passed (?:it|that) along|whose story|did it come from|who did you hear|where(?:d| did) (?:it|that|.+ (?:story|report|rumor)) come from|(?:whos|who is|who was) (?:the|your) source|where did you (?:hear|get)|how do you know|anyone (?:else|besides me)|another source|who did (?:it|that) come from)\b/],
     ['noEvidence',/\b(?:no (?:log|proof|evidence)|dont have (?:a log|proof|evidence)|just hearsay|never said i saw it)\b/],
-    ['name',/\b(?:have a name|(?:whats|what is) (?:its|the|your) (?:local )?name|what .*(?:called|call (?:it|that|this))|name (?:for|of) (?:it|that|this)|local name)\b/],
+    ['name',/\b(?:have (?:an? (?:actual |proper |local )?)?(?:name|title)|(?:whats|what is) (?:its|the|your) (?:local )?name|what .*(?:called|call (?:it|that|this))|name (?:for|of) (?:it|that|this)|what name .* (?:use|give)|local name)\b/],
     ['substitute',/\b(?:without|leave out|skip|omit|instead of|substitute)\b.*\b(?:oil|onions?|lentils?|salt|flour)\b/]
   ];
+  // Match a named source question against the reports this crew actually heard.
+  // Shared vocabulary alone is ambiguous if two reports tie.
+  function namedSource(q,claims){
+    const match=q.match(/\b(?:who (?:first )?(?:told you (?!to )(?:about |that )?|mentioned |reported )|(?:whos|who is|who was) your source (?:for|on) )(.+)/) || q.match(/where(?:d| did) (.+) (?:story|report|rumor) come from/);
+    if(!match)return null;
+    const filler=/^(?:a|about|again|an|and|at|did|do|failed|first|had|has|in|is|it|me|my|of|on|or|out|that|the|their|there|this|to|was|went|were|you|your)$/;
+    const words=[...new Set(match[1].split(' ').filter(w=>!filler.test(w)))];
+    if(!words.length)return null;
+    const candidates=claims.map(([id,text])=>{
+      const heard=new Set(clean(text).split(' '));
+      return {id,hits:words.filter(w=>heard.has(w)).length};
+    }).sort((a,b)=>b.hits-a.hits);
+    const best=candidates[0];
+    return {id:best && best.hits>=Math.min(2,words.length) && best.hits!==candidates[1]?.hits ? best.id : null};
+  }
+  function currentQuestion(raw){
+    // Discard only a topic-change preamble before a new informational question.
+    // Keep complete offers, cancellations and corrections in their original form.
+    const shift=raw.match(/^(?:speaking of (?:dinner|music|food|freight|letters)|different (?:subject|question|topic)|switching (?:gears|subjects)|(?:never mind|forget|leave|enough about) (?:the |your )?(?:music|supper|food|freight|letter|rumou?r|cargo)(?: for a (?:minute|second))?)[.,:!?]+\s*((?:who|what|where|which|how|does|do)\b.+)$/i);
+    return shift && !/\b(?:buy|sell|deal|offer|pay|accept|counter|cancel|owe|loan)\b/i.test(shift[1]) ? shift[1] : raw;
+  }
   function followup(status,raw){
     const q=clean(raw), contact=status.contact, current=contact.chat||{};
     const prior=contact.hailThreads||[];
@@ -135,9 +156,40 @@
     if(!term)return /\b(?:it|that|you mean)\b/.test(f.q)?{text:"Which word would you like me to explain, Captain?",memory:status.contact.chat||{}}:null;
     return {text:term[2],memory:status.contact.chat||{}};
   }
+  function reportDetail(note,q){
+    const eventWords=q.replace(/\b(?:due|set|supposed) to\b/g,'going to').replace(/\bshut(?:ting)? (?:down|(?:its|their|the) doors)\b/g,'close');
+    const which=eventWords.match(/^(?:(?:wait|so|again) )*(?:(?:what|which (?:place|facility|site|one|ship|station))(?: exactly)? (?:is|was|were|will be|would be) (?:going to )?([a-z]+)|what(?:s| was| is) (?:going to|supposed to) ([a-z]+))(?: again| exactly)?$/);
+    const timing=/^(?:when(?: exactly| was that| is that| did (?:it|that) happen| (?:is|was|will|would|did) (?:it|that|the .+) (?:be )?[a-z]+)?|(?:at )?what time(?: was that)?|did (?:i|they) (?:say|mention) when)$/.test(q);
+    if(!which && !timing)return null;
+    // Keep the report as supplied. Only extract from a single affirmative
+    // clause. Quoting the original preserves negation, uncertainty and alternatives.
+    const clause=note.trim().replace(/^(?:i (?:heard|was told)(?: (?:a|the) rumou?r)?|(?:a|another|some) (?:trader|freighter|pilot|captain) (?:said|told me))(?: that)?\s+/i,'').replace(/[.!?]+$/,'');
+    const parts=clause.match(/^((?:[a-z][\w’'-]*\s+){0,5}[a-z][\w’'-]*)\s+(?:is|was|are|were|will be|would be)\s+(?:going to )?([a-z]+)(?:\s+((?:at|on|in|by|after|before|this|next|last)\s+.+|tomorrow(?:\s+.+)?|today|tonight|yesterday))?$/i);
+    const quoted='Your transmission said “'+note+'”';
+    if(!parts || /\b(?:and|or|maybe|perhaps|if|not|never|said|heard)\b/i.test(clause)){
+      const verb=which?.[1] || which?.[2];
+      return !verb || clean(clause).split(' ').includes(verb)?quoted:null;
+    }
+    const [,subject,event,detail]=parts;
+    const questionVerb=which?.[1]||which?.[2];
+    const stem=v=>/^(?:clos(?:e|ing|ed)|shut(?:ting)?)$/i.test(v)?'close':v.toLowerCase().replace(/(?:ing|ed|e)$/,'');
+    if(which && stem(questionVerb)!==stem(event))return null;
+    if(which)return subject[0].toUpperCase()+subject.slice(1)+". That's what you reported.";
+    const namedEvent=q.match(/^when (?:is|was|will|would|did) (the .+?) (?:be )?([a-z]+)$/);
+    if(namedEvent && (clean(namedEvent[1])!==clean(subject) || stem(namedEvent[2])!==stem(event)))return null;
+    if(!detail)return "You didn't give me a time for that, Captain.";
+    if(/^(?:today|tonight|tomorrow|yesterday|(?:at|by|on|in|after|before|this|next|last) (?:\d|dawn|dusk|noon|midnight|sunrise|sunset|night|morning|shift|watch|week|month|day|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday))/i.test(detail))
+      return 'You said “'+detail+'”, Captain.';
+    return quoted;
+  }
   function knowledge(ref,status,raw,context=followup(status,raw)) {
     const q=clean(raw), ship=status.target.entity, memory=status.contact.chat;
     const claims=Object.entries(status.contact.heardClaims||{});
+    const activeNote=memory?.topic==='knowledge' && status.contact.heardClaims?.[memory.subject];
+    if(typeof activeNote==='string'){
+      const detail=reportDetail(activeNote,q);
+      if(detail)return {text:detail,memory};
+    }
     const recall=/\b(?:rumou?r|story|report|claim|thing|tip) (?:that )?i (?:mentioned|told|shared|passed|gave)|\b(?:what|anything) (?:was (?:it|that) )?(?:did )?i (?:tell|told) you|\bmy (?:earlier |old )?(?:rumou?r|report|tip)\b/.test(q);
     const reserve=restricted.some(([,pattern])=>pattern.test(q));
     if(!reserve && /\bhalkans?\b/.test(q) && /\b(?:personal account|your archive|your records|your people|your version)\b/.test(q)){
@@ -153,10 +205,13 @@
     const hearsay=/^(?:i (?:heard|was told)|(?:a|another|some) (?:freighter|trader|pilot|captain) (?:told me|said))\b/.test(q) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
     const evidence=memory?.topic==='knowledge' && /\b(?:no log|no proof|told me|just hearsay|besides me|apart from me|another source|anyone else|anybody else)\b/.test(q);
     const reportFacet=['source','belief','proof','noEvidence'].includes(context.facet);
+    if(status.contact.deal && /^(?:will|would|can|could) you buy (?:it|that)$/.test(q))return null;
+    const target=context.facet==='source' && !named ? namedSource(q,claims) : null;
+    if(target && !target.id)return {text:"I don't have a source for that report. What did you hear?",memory:memory||{}};
     const resumed=context.topic==='report' && (context.resume||context.correction||reportFacet);
-    const onReport=memory?.topic==='knowledge' && reportFacet && !context.topic && !/\b(?:your family|your ship|your job|my debt|price|my cargo|my offer|my trade)\b/.test(q);
-    if(!named&&!follow&&!recall&&!hearsay&&!evidence&&!resumed&&!onReport)return null;
-    const id=named?.[0]==='crossing' ? 'crossing:'+q.match(named[1])[0] : named?.[0]||(hearsay?'report:'+q:recall||resumed?claims.at(-1)?.[0]:memory?.subject);
+    const onReport=memory?.topic==='knowledge' && reportFacet && !context.topic && !/\b(?:your family|your ship(?! on)|your job|my debt|price|my cargo|my offer|my trade)\b/.test(q);
+    if(!named&&!follow&&!recall&&!hearsay&&!evidence&&!resumed&&!onReport&&!target)return null;
+    const id=named?.[0]==='crossing' ? 'crossing:'+q.match(named[1])[0] : named?.[0]||target?.id||(hearsay?'report:'+q:recall||resumed?claims.at(-1)?.[0]:memory?.subject);
     const knownRecord=ship.captainJournal?.generation===(ship.lifeGeneration||0) &&
       ship.captainJournal.entries.find(e=>e.kind==='hail' && e.who && /\bborg\b/i.test(e.who));
     const note=status.contact.heardClaims?.[id];
@@ -168,7 +223,7 @@
       const answers={
         source:'You brought it to me, Captain. Your transmission said “'+note+'”',
         belief:"I'd take it seriously enough to check. Yours is the only report I have, so I wouldn't change course on it yet.",
-        proof:"A dated sensor log with a location, or a second ship that saw it firsthand. Another copy of the same story wouldn't settle it.",
+        proof:(/\b(?:sensor (?:trace|reading)|(?:sensors?|scans?) (?:back|bear))\b/.test(q)?"I have no sensor reading that confirms it. ":"")+"A dated sensor log with a location, or a second ship that saw it firsthand. Another copy of the same story wouldn't settle it.",
         noEvidence:"Understood. I'll keep it down as something you heard. I don't have a second source."
       };
       return {text:answers[context.facet],memory:memoryOut};
@@ -254,5 +309,5 @@
     const line=text||ordinary[classified.move];
     return line?{text:line,memory:status.contact.chat,...(classified.move==='close'?{endConversation:true}:{})}:null;
   }
-  window.nativeCaptainPerspectives=Object.freeze({acts:acts.map(([id])=>id),classify,followup,threadUpdate,contextualQuestion,historyFollowup,definitionReply,knowledge,account,personalLines,conversationalReply});
+  window.nativeCaptainPerspectives=Object.freeze({acts:acts.map(([id])=>id),classify,currentQuestion,followup,threadUpdate,contextualQuestion,historyFollowup,definitionReply,knowledge,account,personalLines,conversationalReply});
 })();

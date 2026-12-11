@@ -34,6 +34,8 @@
     const q = clean(raw);
     const memory = st.contact.chat;
     const active = memory?.topic === topic;
+    const decision=active && (memory.choiceDecision || (memory.act==='choice'?memory.stage:null));
+    const continued=(text,act)=>({text,memory:{...memory,act,...(decision?{choiceDecision:decision}:{})}});
     const redirect = raw.match(/^(?:forget (?:it|the deal|the repairs)|never mind|change of subject)[.,!?\s]+(.+)/i);
     if (redirect) return delegate(redirect[1]);
     const fixing = repair.test(q), boarding = raid.test(q);
@@ -48,28 +50,39 @@
       const peace = window.nativeShipComms.ceasefireFor(s, st.target.entity, ref.category);
       return end(peace ? 'Our ceasefire still holds. You can pass.' : 'I have no standing ceasefire with your ship.');
     }
-    if (boarding && /\bor\b/.test(q) && (fixing || help.test(q))) return preference(s, ref, st, 'choice', true);
+    if (boarding && /\bor\b/.test(q) && (fixing || help.test(q))){
+      const turn=preference(s,ref,st,'choice',true);
+      turn.memory.choiceDecision=turn.memory.stage;
+      return turn;
+    }
     if (fixing && /\b(?:my|our) (?:ship|hull|engines)|\b(?:repair|fix|patch) (?:me|us)\b/.test(q) && /\b(?:can|could|would|will|please|need)\b/.test(q))
       return say('We can’t dispatch repair DOTs to your ship through this channel.', 'request', 'declined');
     const offering = /\b(?:want me to|shall i|should i|can i|could i|let me|i (?:can|could|meant)|ill|do you (?:want|need)|want my (?:repair )?(?:drones|dots)|offering to)\b/.test(q);
     if ((fixing && offering) || (st.disabled && /^(?:need a hand|want a hand|need help|want help|can i help(?: you)?|do you need (?:a hand|help))$/.test(q)))
       return preference(s, ref, st, 'offer', false);
     if (active && /^(?:what if i send (?:just )?one (?:drone|dot)|can i send (?:just )?one (?:drone|dot)|can we (?:board|come aboard) unarmed)$/.test(q))
-      return say('Keep your crew aboard. We can take outside repairs if the flight line is clear.', 'counteroffer', memory.stage);
+      return continued('Keep your crew aboard. We can take outside repairs if the flight line is clear.', 'counteroffer');
     if (/^(?:what are (?:your|the) terms|what (?:else )?can you offer|i accept your offer|is that your final offer)$/.test(q) && st.contact.extortionOffer) {
       const offer = window.nativeShipComms.offerStatus(s, ref);
       return end(offer.ok ? 'Our terms are ' + offer.summary + '. Use the transfer controls when you’re ready.' : offer.error);
     }
     if (active && decline.test(q)) return end('Understood. We’ll stand down the repair crew.');
     if (active && reason.test(q)) {
-      if (memory.stage === 'review' && st.disabled) return say('Our engines are out. Your DOTs can get to the hull without anyone boarding.', 'explain', 'review');
-      if (memory.stage === 'hold') return say('My engineers would be outside the hull. I need a quiet firing line before I send them out.', 'explain', 'hold');
-      if (memory.stage === 'declined') return end('There’s no repair transfer arranged between our ships.');
+      if (memory.stage === 'review' && st.disabled) return continued('Our engines are out. Your DOTs can get to the hull without anyone boarding.', 'explain');
+      if (memory.stage === 'hold') return continued('My engineers would be outside the hull. I need a quiet firing line before I send them out.', 'explain');
+      if (memory.stage === 'declined') return continued('There’s no repair transfer arranged between our ships.', 'explain');
     }
     if (active && accept.test(q) && ['hold','review'].includes(memory.stage))
       return preference(s, ref, st, 'affirm', false);
+    const askChoice=/^(?:(?:so|okay|wait|then) )*(?:which (?:one|option)(?: (?:was it|did you (?:want|pick|choose|prefer)))?|which (?:did|do|would) you (?:want|pick|choose|prefer)|what (?:did you (?:pick|choose|decide)|was your (?:choice|answer|decision))|whats your (?:choice|answer))(?: again| then)?$/;
+    if(decision && askChoice.test(q)){
+      const answer={declined:'Neither. We can still fly. Keep your boarders aboard.',
+        review:'Repairs, Captain. Send the repair DOTs and keep your boarding party aboard.',
+        hold:'Repairs, once you hold fire. Keep your boarders aboard.'}[decision];
+      if(answer)return {text:answer,memory:{...memory,act:'confirm',choiceDecision:decision}};
+    }
     if (active && /^(?:the other one|which one|do the other one|what about that)$/.test(q))
-      return say('Do you mean sending repair DOTs or sending a boarding party?', 'clarify', memory.stage);
+      return continued('Do you mean sending repair DOTs or sending a boarding party?', 'clarify');
     return delegate();
   }
   window.nativeCaptainConversation = Object.freeze({...previous, answer});

@@ -115,6 +115,10 @@
   function answer(state, ref, status, words, memory, route, hint) {
     const q = words.replace(/^(?:and |but )/,'');
     const aboutHome = /\b(?:your (?:home|homeworld|hometown)|homesick|back home|miss home|miss your home|call home|feel about home|wheres home|where (?:are you|do you come|did you grow up) from|where did you grow up|where you from)\b/.test(q);
+    const asksWhichPlace=/^(?:(?:so|and|wait) )*(?:(?:which|what) (?:star )?system (?:are we talking about|(?:is|was) (?:it|that)(?: in)?)|where (?:is|was) (?:it|that))(?: again| exactly)?$/.test(q);
+    if (memory.topic === 'home' && /^(?:where are you (?:headed|going)|whats your destination)(?: next)?$/.test(q)) return route(status.target.entity,ref);
+    if (asksWhichPlace && memory.topic === 'home') return home(ref,status,'');
+    if (asksWhichPlace && memory.topic === 'route') return route(status.target.entity,ref);
     if (memory.topic === 'home' && memory.beat === 'shareHome' && /^(?:(?:its been|about|nearly|almost|maybe|for) )*(?:a|one|two|three|four|six|several|many|[0-9]+) (?:days?|weeks?|months?|years?)(?: now)?$/.test(q))
       return {text:"That's a stretch to be away. I hope you get a chance to head back.",memory:{topic:'home',beat:'duration'}};
     if (sharesHomesickness.test(q) || aboutHome || hint === 'home' || memory.topic === 'home' && (homeDetail.test(q) || motivation.test(q) || follow.test(q) || location.test(q) || /^(?:(?:do you |ever )?(?:miss (?:it|the place)|go back|visit)|(?:how )?(?:far|close) (?:is it|away)|what(?:s it like there| do you miss most)|(?:are you|going|headed|when are you going) (?:back|there)|is it (?:near|far))\b/.test(q))) {
@@ -183,29 +187,62 @@
     const q=raw.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
     if(status.hostile || status.threatened || status.disabled || status.target.entity.playerOwned)return null;
     const contact=status.contact, prior=contact.socialStory, active=contact.chat?.topic==='personalStory';
-    const mealReference=/\b(?:soup|flatbread|recipe|that dish|your dish)\b/.test(q);
+    const explicitFreight=/\b(?:cargo|hold|freight|shipment|crates)\b/.test(q);
+    const explicitMusic=/\b(?:music|song|tune|melody|sing)\b/.test(q);
+    const explicitLetters=/\b(?:letters?|postcards?|writing to|write to)\b/.test(q);
+    const namedSingers=/\b(?:anyone|everyone|your crew|shipmates)\b.*\b(?:sing|hum|tap)(?:s)?\b/.test(q);
+    const crewPractice=/\b(?:others|crew|shipmates|everyone|everybody|rest of (?:them|you))\b.*\b(?:too|same|join in|as well)\b/.test(q);
+    const mealReference=/\b(?:soup|flatbread|recipe|(?:the|that|your) dish)\b/.test(q);
     const ingredients=/\b(?:ingredients?|vegetarian|vegan|meat|broth|whats in|what is in|whats actually in|what goes (?:in|into)|what did you put|what do you put|made (?:of|with)|allerg|animal products|how do you make|how do you cook|what went in)\b/.test(q);
     const mealActive=active && prior?.id==='food';
     const mealFacet=['name','substitute'].includes(follow?.facet);
     const mealReturn=follow?.topic==='meal' && (follow.resume||follow.correction);
-    if(prior?.visited?.food!==undefined && (mealReference || mealActive || mealReturn) &&
-      (mealFacet || ingredients || mealReference && /talking about|meant|not buying|you cook|your soup/.test(q)) &&
+    const interested=conversationStyle(ref)==='talkative';
+    const mealQuestion=(mealReference || mealActive || mealReturn) && !explicitMusic && !explicitLetters && !explicitFreight;
+    const tradingMeal=/\b(?:buying|selling|could i buy|can i buy)\b/.test(q) && !/\bnot (?:buying|selling)\b/.test(q);
+    if((prior?.visited?.food!==undefined || interested && mealReference) && mealQuestion && !tradingMeal &&
+      (mealFacet || crewPractice || ingredients || mealReference && /talking about|meant|not buying|you cook|your soup/.test(q)) &&
       !/\b(?:sell me|buy your|buy my|i want to buy|how much|for sale|per ton|trade my)\b/.test(q)){
       const food=stories.find(entry=>entry.id==='food');
       const lines=window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,food)||food.lines;
       const soup=lines[0].includes('soup');
       const dietary=/\b(?:meat|vegetarian|vegan|animal products)\b/.test(q);
       let text;
-      if(follow?.facet==='name')text=soup?"On my ship we call it watch soup. A bowl between shifts is about all the ceremony it gets.":"We call it pan bread at home. You can make it wherever there's a hot plate.";
+      if(crewPractice)text=soup?"On this ship we all call it watch soup. If someone calls for two bowls, the cook knows what they mean.":"Pan bread. Even the new hands call it that after their first watch.";
+      else if(follow?.facet==='name')text=soup?"On my ship we call it watch soup. A bowl between shifts is about all the ceremony it gets.":"We call it pan bread at home. You can make it wherever there's a hot plate.";
       else if(follow?.facet==='substitute'){
         if(/oil/.test(q))text=soup?"Sure. The onions can go straight into the stock.":"Sure. Use a dry pan and turn the bread before it sticks.";
         else if(/onion|salt/.test(q))text="Leave it out if you like. Nobody on my watch measures the seasoning.";
         else text=soup?"The lentils make it thick. Without them I'd use beans.":"Flour holds the dough together. I'd make a different dish without it.";
       }
       else text=dietary?(soup?"No meat. I use vegetable stock for the lentils.":"No meat in mine. Just flour, water, salt and oil."):soup?"My soup? Lentils, onions and vegetable stock. No meat. I slice the onions thin so they cook before my watch ends.":"My flatbread is flour, water, salt and oil. No meat. I cook it on the hot plate.";
-      return {text,memory:{topic:'personalStory'},socialStory:{...prior,id:'food',beat:1}};
+      if(!soup && /\byour soup\b/.test(q))text="I was talking about bread. "+text;
+      return {text,memory:{topic:'personalStory'},socialStory:{...prior,id:'food',beat:1,visited:{...prior?.visited,food:1}}};
     }
-    if(businessWords.test(q))return null;
+    if(businessWords.test(q) || explicitFreight)return null;
+    if(interested){
+      const scope=explicitLetters?'letters':explicitMusic?'music':active?prior?.id:null;
+      const recipient=/\b(?:who (?:was (?:that|it) (?:meant|intended) for|was going to get|gets?|did you (?:send|write)|do you (?:send|write)|were you writing to)|who is the recipient)\b/.test(q);
+      const trigger=/\b(?:what (?:brought .* on|set .* off|caused)|how(?:d| did) (?:it|that) happen|why .* (?:scare|bother|under your skin))\b/.test(q);
+      let text;
+      if(active && prior.id==='music' && /\b(?:it|that)\b/.test(q) && /\b(?:family recipe|recipe for)\b/.test(q))
+        return {text:"We were talking about music. Did you want to ask about the galley instead?",memory:contact.chat};
+      if(scope==='letters' && recipient)text="My letters go to my family back home. I'll share what I sent, but I keep their names off an open channel.";
+      if(scope==='music' && /\b(?:sheet music|written score|write (?:it|that) down)\b/.test(q))
+        text="We do it by ear, Captain. Nobody on this watch has a score to give you.";
+      if(scope==='music' && (follow?.facet==='name' || /\b(?:title|called)\b/.test(q) || crewPractice || namedSingers)){
+        const music=stories.find(s=>s.id==='music');
+        const lines=window.nativeCaptainPerspectives.personalLines(ref,status.target.entity,music);
+        const rhythm=lines[0].includes('rhythms');
+        text=(crewPractice||namedSingers)?(rhythm?"My navigator taps back. Sometimes it's just the two of us keeping time.":lines[2]):lines[1];
+      }
+      const relief=/\b(?:if|when) (?:someone|somebody|they) (?:finally )?answers?\b/.test(q);
+      if(scope==='fear' && (trigger||relief)){
+        const fear=stories.find(s=>s.id==='fear');
+        text=window.nativeCaptainPerspectives.personalLines(ref,status.target.entity,fear)[relief?2:1];
+      }
+      if(text)return {text,memory:{topic:'personalStory'},socialStory:{...prior,id:scope,beat:1,visited:{...prior?.visited,[scope]:1}}};
+    }
     const back=/\b(?:earlier|back to|you mentioned|you said)\b/.test(q);
     const addressed=/\b(?:you|your|aboard|on board)\b/.test(q);
     const direct=(addressed||active||back) && stories.find(story=>story.match.test(q));

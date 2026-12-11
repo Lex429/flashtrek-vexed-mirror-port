@@ -672,7 +672,8 @@ test('legacy memories and failed writes never pin a fictitious player flag or ho
 
 async function bargainingFixture(options){
  const f=await setup(options);
- for(const file of ['dialogue-acts','bargaining','captain-contracts']){
+ const layers=options?.allHails ? ['rumor-openings','subjects','return-hails','klingon-patrol','faction-accounts','faction-hails','lore-data','follow-ups','lore','dialogue-acts','bargaining','captain-contracts'] : ['dialogue-acts','bargaining','captain-contracts'];
+ for(const file of layers){
   const source=fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/mirror-hails',file+'.js'),'utf8');
   vm.runInContext(source,f.context);
  }
@@ -1656,4 +1657,165 @@ test('five multi-turn relations resolve a meal name, a return and three differen
  assert.equal(relation(),'return');
  assert.match(say('Back to the previous subject.'),/galley|soup|flatbread|portion|pan|hot plate|watch|bread/i);
  assert.equal(relation(),'return');
+});
+
+test('payer questions read the open card without replacing or settling it',async()=>{
+ const {ask,tap,contact,s,h}=await bargainingFixture();
+ for(const [offer,question,payer] of [
+  ['Sell me two Food for 20 bars.',"Whose wallet is that coming out of?",'You pay us.'],
+  ["I'll sell you two Food for 20 bars.","So who's paying whom?",'We pay you.'],
+  ['Trade my four Trellium for your two Food.',"Who's footing the bill?",'Neither ship pays bars.']
+ ]){
+  ask(offer);
+  const id=contact().cardId, terms=copy(contact().deal);
+  assert.ok(id);
+  const holdings=()=>[s.latinum,h.credits,s.solFreightHold[5],h.cargo.tons];
+  const before=holdings();
+  assert.ok(ask(question).text.startsWith(payer),question);
+  assert.equal(contact().cardId,id);
+  assert.deepEqual(copy(contact().deal),terms);
+  assert.deepEqual(holdings(),before);
+  ask('Cancel');
+  assert.match(ask(question).text,/no open trade card/);
+  assert.equal(tap(save,id).ok,false);
+ }
+ ask("I'll sell you two Food for 20 bars.");
+ const id=contact().cardId;
+ assert.match(ask("No, reverse it. I'm buying yours.").text,/buy Food from us/);
+ assert.equal(contact().chat.direction,'buy');
+ assert.equal(tap(save,id).ok,false);
+});
+
+test('hails distinguish home and destination, belief and evidence, and remembered and unknown sources',async()=>{
+ const {ask,contact,h}=await bargainingFixture();
+ h.homeBase={system:1};h.destinationSystem=2;
+ ask('Where did you grow up?');
+ assert.match(ask('Which system are we talking about?').text,/Sol/);
+ ask('Where are you headed?');
+ assert.doesNotMatch(ask('Which star system was that in again?').text,/Sol|Come again/);
+ ask('I heard the dock lights went out.');
+ for(const q of ['Sounds fishy. You buy it?','Do you believe them?'])
+  assert.match(ask(q).text,/only report/);
+ assert.match(ask('What would change your mind?').text,/dated sensor log/);
+ ask('I heard the mining skiffs disappeared.');
+ ask('Where are you headed?');
+ assert.match(ask('Different topic. Who told you about the dock lights?').text,/You brought it.*dock lights/);
+ assert.match(ask('Who told you about the missing engines?').text,/don.t have a source/);
+ ask('I heard someone repaired the dock lights.');
+ assert.match(ask('Who reported the dock lights?').text,/don.t have a source/);
+ assert.equal(Object.keys(contact().heardClaims).length,3);
+});
+
+test('recipient clarification survives reload and reads the freight destinations on the ship',async()=>{
+ const {s,h,w,ref,api}=await bargainingFixture({allHails:true});
+ const r={...ref};
+ while(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')r.generation=(r.generation||0)+1;
+ h.lifeGeneration=r.generation;
+ const ask=q=>api.respond(s,r,'chat',save,q).text;
+ ask('Where are you headed?');
+ assert.match(ask('Who was that meant for?'),/letters.*freight/);
+ s.shipCommunications=copy(s.shipCommunications);
+ assert.match(ask('The letter.'),/family back home/);
+ assert.match(ask('Who was going to get it?'),/family back home/);
+ ask('Different subject: what are you hauling?');
+ assert.match(ask('What did you put in there?'),/8 t/);
+ assert.match(ask('Who was going to get it?'),/no consignee/);
+ Object.assign(h.cargo,{fromPort:3,fromSystem:1,toPort:5,toSystem:1});
+ assert.match(ask("Where'd that come from originally?"),/picked up the cargo at Earth/);
+ assert.match(ask('Who ordered the shipment?'),/receiving dock at Mars/);
+});
+
+test('damage and hearsay answers use this crew’s own records and preserve the open card',async()=>{
+ const {s,h,w,ref,ask,contact}=await bargainingFixture({allHails:true});
+ ask('Is your ship damaged?');
+ assert.match(ask("How'd that happen?").text,/haven.t got a damage report/);
+ w.nativeCaptainExperiences.recordPlayer(s,h,'hit',1,10,'Your weapons hit my ship.');
+ assert.match(ask('What put that hole in your ship?').text,/Your weapons hit my ship/);
+ const next={...ref,generation:(ref.generation||0)+1};
+ h.lifeGeneration=next.generation;
+ assert.match(w.nativeShipComms.respond(s,next,'chat',save,'What put that hole in your ship?').text,/haven.t got a damage report/);
+ h.lifeGeneration=ref.generation||0;
+ ask('Sell me two Food for 20 bars.');
+ const id=contact().cardId;
+ ask('I heard the dock lights went out.');
+ assert.match(ask('Is that something you’d vouch for?').text,/only report/);
+ assert.match(ask('Could you vouch for my loan instead?').text,/guarantor/);
+ assert.equal(contact().cardId,id);
+});
+
+test('the same repair follow-up recalls the decision after asking why and reloading',async()=>{
+ for(const [phase,expected] of [['holding',/^Neither/],['disabled',/^Repairs/]]){
+  const {h,s,w,ask,contact}=await bargainingFixture({allHails:true});
+  h.phase=phase;w.nativeShipSystems.refreshShip(s,h,'civilian');
+  ask('Do you want me to fix you or raid you?');
+  ask('Why?');
+  s.shipCommunications=copy(s.shipCommunications);
+  assert.match(ask('Which one?').text,expected);
+  assert.match(ask('Which did you prefer?').text,expected);
+  assert.equal(contact().deal,undefined);
+ }
+});
+
+test('draft roles reverse without substituting stock, survive reload, and never move goods',async()=>{
+ const {ask,tap,contact,h,s}=await bargainingFixture({allHails:true});
+ const holdings=()=>[s.latinum,h.credits,s.solFreightHold[5],h.cargo.tons];
+ const initial=holdings();
+ ask('What are you hauling?'); // An old Food quote must not resolve "soup".
+ for(const [line,side] of [["I'm buying the soup.",'buy'],["You're buying it from me.",'sell'],['Swap sides.','buy']]){
+  assert.match(ask(line).text,/do you mean Food/);
+  assert.equal(contact().tradeDraft.direction,side);
+  assert.equal(contact().tradeDraft.label,'soup');
+  assert.match(ask("Who's paying whom?").text,side==='buy'?/You'd pay us/:/We'd pay you/);
+  assert.ok(!contact().cardId);
+  s.shipCommunications=copy(s.shipCommunications);
+ }
+ ask("You're buying my soup.");
+ ask('Where do you call home?');
+ assert.match(ask('Who pays whom?').text,/We'd pay you/);
+ ask('I meant Food.');
+ assert.equal(contact().chat.direction,'sell');
+ assert.equal(contact().chat.name,'Food');
+ assert.ok(!contact().tradeDraft);
+ assert.match(ask("Who's paying whom?").text,/We'd pay you for Food/);
+ assert.ok(!tap().ok);assert.deepEqual(holdings(),initial);
+ ask('Sell me two Food for 20 bars.');
+ const id=contact().cardId;assert.ok(id);
+ ask("I'm buying the soup.");
+ assert.ok(!tap(save,id).ok);
+ ask('Cancel the trade');
+ assert.ok(!contact().tradeDraft);
+ assert.doesNotMatch(ask("Who's paying whom?").text,/You'd pay|We'd pay/);
+ assert.deepEqual(holdings(),initial);
+});
+
+test('report details follow the selected claim, preserve attribution and uncertainty, and handle missing times',async()=>{
+ const {ask,s,contact}=await bargainingFixture({allHails:true});
+ for(const subject of ['dock','refinery']){
+  ask('I heard a rumor that the '+subject+' is closing.');
+  ask('Where do you call home?');
+  ask('Remember that rumor I told you?');
+  s.shipCommunications=copy(s.shipCommunications);
+  assert.match(ask('What was closing?').text,new RegExp('^The '+subject+'\\. That.s what you reported'));
+  assert.match(ask('When?').text,/didn.t give me a time/i);
+ }
+ ask('I heard the east refinery is closing at noon.');
+ assert.match(ask('Which facility was closing?').text,/^The east refinery\./);
+ assert.match(ask('Which facility was due to shut its doors?').text,/^The east refinery\./);
+ assert.match(ask('When was that?').text,/You said “at noon”/);
+ ask('I heard the dock is not closing.');
+ assert.match(ask('What was closing?').text,/transmission said.*not closing/);
+ assert.equal(Object.keys(contact().heardClaims).length,4);
+});
+
+test('an explicit soup purchase cannot be diverted into ingredients or an old cargo quote',async()=>{
+ const {ask,contact}=await bargainingFixture({allHails:true});
+ ask('What are you hauling?');
+ for(const q of ["Can I buy your soup?","I'm buying your soup."]){
+  assert.match(ask(q).text,/do you mean Food/i);
+  assert.equal(contact().tradeDraft.label,'soup');
+  assert.ok(!contact().cardId);
+ }
+ assert.match(ask('Yes').text,/Food/);
+ assert.equal(contact().chat.direction,'buy');
+ assert.ok(!contact().cardId);
 });
