@@ -229,7 +229,18 @@
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
    message=message.trim();
-   turn=window.nativeCaptainSocial.personalTurn(ref,a,message) || window.nativeCaptainConversation.answer(s,ref,a,message,hint);
+   const perspectives=window.nativeCaptainPerspectives;
+   const classified=perspectives?.classify(message);
+   const conversational=!a.hostile&&!a.threatened&&!ship.playerOwned;
+   const personal=conversational && !a.disabled && window.nativeCaptainSocial.conversationStyle(ref)==='talkative';
+   turn=perspectives?.knowledge(ref,a,message) || (personal && perspectives?.account(ref,a,message)) ||
+    window.nativeCaptainSocial.personalTurn(ref,a,message) || window.nativeCaptainConversation.answer(s,ref,a,message,hint);
+   if(personal && classified && turn.unrecognized)turn=perspectives.conversationalReply(classified,a)||turn;
+   if(classified)patch.lastDialogueAct=classified.act;
+   if(turn.heardClaim){
+    const claims=Object.entries(a.contact.heardClaims||{}).filter(([id])=>id!==turn.heardClaim.id);
+    patch.heardClaims=Object.fromEntries([...claims.slice(-11),[turn.heardClaim.id,turn.heardClaim.text]]);
+   }
    if(turn.socialStory)patch.socialStory=turn.socialStory;
    if(turn.personalQuestions)patch.personalQuestions=turn.personalQuestions;
    if(turn.endHail){
@@ -324,7 +335,7 @@
   catch(error){undoBargain?.();if(trustBefore===undefined)delete ship.captainTrust;else ship.captainTrust=trustBefore;if(journalBefore===undefined)delete ship.captainJournal;else ship.captainJournal=journalBefore;if(previous===undefined)delete s.shipCommunications;else s.shipCommunications=previous;if(traitsBefore===undefined)delete ship.crewTraits;else ship.crewTraits=traitsBefore;if(hostilityBefore===undefined)delete ship.commsHostility;else ship.commsHostility=hostilityBefore;return {ok:false,error:error.message};}
   if(peace)window.nativeCivilianTraffic.applyCeasefires(s);
   if(ref.category==='civilian')window.nativeCivilianTraffic.hail(s,ship,text);
-  return {ok:true,text,attack,endHail:!!turn?.endHail,apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};
+  return {ok:true,text,attack,endHail:!!(turn?.endHail||turn?.endConversation),apology:action==='apologize',accepted,trade:action==='trade'&&!a.tradeError,refused:action==='trade'&&!!a.tradeError};
  }
  function rows(s,ref,direction='buy'){
   const target=resolve(s,ref);if(!target)return [];

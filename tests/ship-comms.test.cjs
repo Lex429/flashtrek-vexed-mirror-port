@@ -3,7 +3,7 @@ const {fixture}=require('./npc-economy-fixture.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v)),save=()=>({ok:true});
 async function setup(options={}){
  const f=await fixture({full:false,economic:false,regional:true,...options}),w=f.window,s=f.state,h=f.ship;
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-perspectives.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),f.context);
  Object.assign(s,{shipName:'Wayfarer',system:1,x:90000,y:90000,hull:50,phase:'flight',landed:false,latinum:10000,deuranium:0,minerals:{trellium:10},solFreightHold:{5:6},localContracts:[]});
  Object.assign(h,{system:1,x:90100,y:90000,hull:100,phase:'holding',credits:5000,cargo:{good:5,tons:8},oreHold:0});
  for(const key of ['localLeg','journey','task','retaliationTargetId','retaliationId','factionResponse'])delete h[key];
@@ -124,7 +124,7 @@ test('a saved offer transfers real cargo and credits for free once, then further
  const f=demandFixture(await setup()),{api,ref,s,h,w}=f,before={cargo:h.cargo.tons,money:s.latinum+h.credits,latinum:s.latinum};
  assert.equal(api.respond(s,ref,'threaten',save).ok,true);const offer=api.offerStatus(s,ref);assert.equal(offer.ok,true);assert.ok(offer.quantity>0);
  const saved=copy(s),reload=await fixture({saved,economic:false,regional:true});
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-perspectives.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
  assert.equal(reload.window.nativeShipComms.offerStatus(reload.state,ref).offer.id,offer.offer.id);
  const taken=w.nativeNpcLives.takeCommsOffer(s,ref,offer.offer.id,save);assert.equal(taken.ok,true);assert.equal(s.latinum,before.latinum+offer.credits);assert.equal(s.latinum+h.credits,before.money);
  assert.equal(h.cargo.tons,before.cargo-offer.quantity);assert.equal(s.solFreightHold[5],6+offer.quantity);
@@ -228,7 +228,7 @@ test('accepted apologies cancel only the participating fight shots, preserve spe
  const ours=fire(h),theirs=fire(foreign),remote=fire(ally);assert.equal(ours.ok,true,JSON.stringify({error:ours.error,reason:ours.reason}));assert.equal(theirs.ok,true,JSON.stringify({error:theirs.error,reason:theirs.reason}));assert.equal(remote.ok,true);remote.event.system=2;const ready=h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt;
  assert.equal(api.respond(s,ref,'apologize',save).accepted,true);assert.equal(ours.event.cancelled,true);assert.equal(remote.event.cancelled,true);assert.notEqual(theirs.event.cancelled,true);assert.equal(h.shipEquipment.instances[ours.event.weaponInstanceId].readyAt,ready);
  const reload=await fixture({saved:copy(s),economic:false,regional:true});
- for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
+ for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-perspectives.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),reload.context);
  const a=reload.state.civilianTraffic.ships.find(v=>v.id===h.id),b=reload.state.civilianTraffic.ships.find(v=>v.id===ally.id);
  assert.equal(reload.window.nativeShipComms.status(reload.state,ref).fighting,false);assert.equal(reload.window.nativeFactionDefence.target(reload.state,a),null);assert.equal(reload.window.nativeFactionDefence.target(reload.state,b),null);
  reload.step();assert.notEqual(a.retaliationTargetId,'player');assert.notEqual(b.retaliationTargetId,'player');
@@ -244,7 +244,7 @@ test('a durable accepted apology replays pending fleet cleanup after reload befo
  const {s,h,ally,w,api,ref}=await battle();let durable;
  assert.equal(api.respond(s,ref,'apologize',()=>{durable=copy(s);return {ok:true};}).accepted,true);
  assert.ok(durable.shipCommunications.peacePending.length);assert.equal(durable.civilianTraffic.ships.find(v=>v.id===h.id).retaliationTargetId,'player');
- const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
+ const loaded=await fixture({saved:durable,economic:false,regional:true});for(const file of ['fleet-transfers.js','ship-hail-dialogue.js','captain-perspectives.js','captain-social.js','captain-conversation.js','ship-comms.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file),'utf8'),loaded.context);
  loaded.step();for(const id of [h.id,ally.id]){const ship=loaded.lives.find(loaded.state,id);assert.notEqual(ship.retaliationTargetId,'player');assert.equal(loaded.window.nativeShipComms.fighting(loaded.state,ship),false);}
  assert.equal(loaded.state.shipCommunications.peacePending.length,0);
 });
@@ -1439,16 +1439,16 @@ test('long hails sustain twenty turns across seven topic orders and thirty-two c
    const replies=new Set();
    for(let j=0;j<6;j++){
     const [opening,first,second]=topics[(offset+j)%topics.length];
-    for(const [q,expected] of [[opening,first],[j%2?'How come?':'Why?',second],['Go on.',/./]]){
+    for(const [q,beat] of [[opening,0],[j%2?'How come?':'Why?',1],['Go on.',2]]){
      const response=ask(q);
      assert.equal(response.ok,true);assert.equal(response.endHail,false);
-     assert.match(response.text,expected);assert.ok(!replies.has(response.text));replies.add(response.text);
+     assert.equal(api.status(s,r).contact.socialStory.beat,beat);assert.ok(!replies.has(response.text));replies.add(response.text);
      assert.equal(api.status(s,r).contact.chat.topic,'personalStory');
     }
    }
    assert.match(ask('Can I sell you Food?').text,/food|tons|price|offer/i);
    const [question,first]=topics[offset];
-   assert.match(ask('Earlier, '+question).text,first);
+   assert.equal(ask('Earlier, '+question).text,[...replies][0]);
   }
  }
 });
@@ -1486,12 +1486,12 @@ test('a named follow-up can skip a beat and business leaves a route back to the 
  while(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')r.generation=(r.generation||0)+1;
  h.lifeGeneration=r.generation;
  const say=q=>api.respond(s,r,'chat',save,q).text;
- assert.match(say('Do you write letters?'),/record my answers/);
- assert.match(say('Did she reply?'),/engine had anything/);
- assert.match(say('How do you sleep?'),/cabin/);
+ const opening=say('Do you write letters?');assert.match(opening,/I write from/);
+ const answer=say('Did she reply?');assert.equal(api.status(s,r).contact.socialStory.beat,2);
+ assert.match(say('How do you sleep?'),/cabin|pillow/);
  assert.match(say('Can I sell you Food?'),/food|tons|price/i);
- assert.match(say('Earlier you mentioned letters.'),/record my answers/);
- assert.match(say('What did you send?'),/engine noise/);
+ assert.equal(say('Earlier you mentioned letters.'),opening);
+ assert.notEqual(say('What did you send?'),answer);
 });
 
 test('strict business crews redirect and cool down without fighting',async()=>{
@@ -1506,4 +1506,90 @@ test('strict business crews redirect and cool down without fighting',async()=>{
  w.nativeSimulation.advance(s,121);
  assert.equal(api.respond(s,r,'rehail',save).text,undefined);
  assert.equal(api.status(s,r).fighting,false);
+});
+
+test('twenty distinct captains each answer twenty turns using their own log, allegiance and private reports',async()=>{
+ const {s,h,w,api,context}=await setup({full:true});
+ const base='../html-games/broken-mirror-port/mirror-hails/';
+ for(const file of ['rumor-openings','subjects','return-hails','klingon-patrol','faction-accounts','faction-hails','lore-data','follow-ups','lore','dialogue-acts','bargaining','captain-contracts']){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,base+file+'.js'),'utf8'),context);
+ }
+ const governors=[1,2,5,7,8];
+ const voices=new Set(),flags=new Set(),ids=new Set();
+ const crews=[];
+ for(let id=83000;crews.length<20;id++){
+  const r={category:'civilian',id:String(id),generation:0};
+  if(w.nativeCaptainSocial.conversationStyle(r)!=='talkative')continue;
+  const ship={...copy(h),id,lifeGeneration:0,ownerGovernmentId:governors[crews.length%5]};
+  delete ship.captainJournal;delete ship.captainTrust;
+  s.civilianTraffic.ships.push(ship);crews.push([ship,r]);
+ }
+ w.nativeNpcLives.invalidateMembership(s);w.nativeShipSystems.invalidateShips(s);
+ let turns=0;
+ for(const [i,[ship,r]] of crews.entries()){
+  const say=q=>{const reply=api.respond(s,r,'chat',save,q);assert.ok(reply.ok,q);assert.equal(reply.endHail,false);turns++;return reply.text};
+  ids.add(r.id);
+  w.nativeCaptainExperiences.freight(ship,'delivered',10,i+1,'Food','Dock '+i);
+  const event=ship.captainJournal.entries[0].line;
+  assert.equal(say('What happened on your last run?'),event);
+  assert.match(say('Were you there?'),/own ship/);
+  assert.match(say('Where was it?'),/log/);
+  assert.match(say('Who was it?'),/no other name/);
+  assert.match(say('What happened next?'),/entry ends/);
+  assert.match(say('Who did you a favor?'),/can.t put a name/i);
+  flags.add(say('What does your flag mean to you?'));
+  assert.match(say('Were you there yourself?'),/wasn.t an eyewitness/);
+  const opening=say('Do you write letters?');voices.add(opening);
+  const content=say('What did you send?');assert.ok(content.includes(event));
+  assert.notEqual(say('Did she reply?'),content);
+  assert.match(say('Can I sell you Food?'),/food|price|tons/i);
+  assert.equal(say('Earlier you mentioned letters.'),opening);
+  assert.match(say('Who attacked Wolf 359?'),/don.t have a record/);
+  assert.match(say('Were you there?'),/no firsthand/);
+  assert.match(say('Who are the Borg?'),/don.t have a record/);
+  const claim='I heard the Borg attacked Wolf 359 near dock '+i+'.';
+  assert.match(say(claim),/you told me/);
+  const reported=say('Is that true?');assert.ok(reported.includes(claim));assert.match(reported,/no independent confirmation/);
+  assert.match(say('What happened to Mirror Spock?'),/don.t have a record/);
+  assert.match(say('What do your records say about Halkan?'),/council/i);
+ }
+ assert.equal(turns,400);assert.equal(ids.size,20);assert.equal(flags.size>=5,true);
+ assert.ok(voices.size>=10,'letter openings: '+voices.size);
+ console.log('400 turns, '+voices.size+' letter openings, '+flags.size+' faction accounts.');
+});
+
+test('each dialogue-act family is reachable, including transcript-only and nonverbal input',async()=>{
+ const {w}=await setup();
+ const examples={
+  excluded:' ',nonverbal:'[sighs]',abandon:'I thought…... ',uninterp:'erm uh',third_pty:'Helm, stand by',self_talk:'Note to self',
+  quote:'"Keep going"',or:'Or would you go?',tag_q:'Your sister, right?',decl_q:'You flew where?',yn_decl_q:'You remember me?',
+  backchannel_q:'Is that so?',repeat_q:'Come again?',rhet_q:'Who could blame you?',open_q:"What’s on your mind?",
+  commit:'I promise to pay',directive:'Tell me more',wh_q:'Who flew that ship?',yn_q:'Did you fly it?',apology:'Sorry',
+  thank:'Thanks',close:'Safe travels',open:'Hello',hold:'One second',sum:'In other words',completion:"And that's when they left",
+  repeat:'You just said that',downplay:'No big deal',reject:'I disagree',ans_dispref:"I'd rather not",maybe:'Partly',
+  hedge:'I guess so',agree:'Exactly',affirm:'I do',neg:"I don't",yes:'Yes',no:'No',acknowledge:'Understood',apprec:'I can imagine',
+  backchannel:'Uh-huh',answer:'Neither',opinion:'I think the council was right',other:'Anyway',statement:'My ship is yellow'
+ };
+ const model=w.nativeCaptainPerspectives;
+ assert.deepEqual([...model.acts].sort(),Object.keys(examples).sort());
+ for(const [act,line] of Object.entries(examples))assert.equal(model.classify(line).act,act,line);
+});
+
+test('restricted topics distinguish a private claim, replacement crew, actual Borg contact and collective identity',async()=>{
+ const {api,s,h,ref,w}=await setup();
+ const say=(q,r=ref)=>api.respond(s,r,'chat',save,q).text;
+ h.ownerGovernmentId=1;
+ const claim='I heard the Borg attacked Wolf 359.';
+ say(claim);
+ const loaded=copy(s);
+ assert.ok(api.respond(loaded,ref,'chat',save,'What happened at Wolf 359?').text.includes(claim));
+ h.lifeGeneration=(ref.generation||0)+1;
+ const next={...ref,generation:h.lifeGeneration};
+ assert.match(say('What happened at Wolf 359?',next),/don.t have a record/);
+ w.nativeCaptainExperiences.record(h,'hail',1,0,'Our ship exchanged signals with Borg survey craft.',{who:'Borg survey craft'});
+ assert.match(say('What are the Borg?',next),/exchanged signals/);
+ assert.match(say('What do you know about Locutus?',next),/don.t have a record/);
+ h.ownerGovernmentId=14;
+ assert.match(say('Are you Borg?',next),/We are the Collective/);
+ assert.match(say('What happened at Wolf 359?',next),/don.t have a record/);
 });

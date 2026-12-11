@@ -212,7 +212,8 @@
     if(!story)return null;
     const visited=prior?.visited || {};
     const beat=isDetail ? detail+1 : callback ? 0 : prior?.id===story.id ? Math.min(3,prior.beat+1) : 0;
-    return {text:story.lines[beat] || "That's about all I have to tell on that one, Captain.",memory:{topic:'personalStory'},socialStory:{id:story.id,beat,visited:{...visited,[story.id]:beat}}};
+    const lines=window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,story)||story.lines;
+    return {text:lines[beat] || "That's about all I have to tell on that one, Captain.",memory:{topic:'personalStory'},socialStory:{id:story.id,beat,visited:{...visited,[story.id]:beat}}};
   }
   window.nativeCaptainSocial = Object.freeze({answer,duty,personalTurn,conversationStyle});
 })();
