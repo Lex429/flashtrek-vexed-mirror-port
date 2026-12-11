@@ -120,6 +120,7 @@
       id:key(refOf(owner))+'/'+key(refOf(target))+'/'+at};
   }
   function impact(s,h,result,hit){
+    creditorHit(s,h,result,hit);
     if(result.destroyed){
       const job=s.shipCommunications?.bounty;
       if(job && (!job.proof||job.type==='capture') && same(job.target,refOf(h))){
@@ -197,7 +198,7 @@
     const b=balance(s,d),paid=round(d.deposit+(d.paid||0));
     return 'Your original price was '+d.total+' bars. We credited '+paid+' bars'+(d.cargoCredit?' ('+d.cargoCredit+' from cargo)':'')+'. You still owe '+b.total+' bars to '+d.name+
       '. Principal '+b.principal+', interest '+b.interest+'. '+(d.dueDay?'Due '+deadlineLabel(s,d.dueDay)+'.':'Due on your next hail.')+
-      (d.rate?' Simple interest is '+round(d.rate*100)+'% per late game day.':' No interest.');
+      (d.rate?' Simple interest is '+round(d.rate*100)+'% per late game day.':' No interest.')+(d.damage?' Documented hull damage: '+d.damage+' bars.':'')+(d.concession?' Forgiven: '+d.concession+' bars.':'')+(d.work?' Active work: '+(d.work.kind==='mine'?'mine '+d.work.tons+' dilithium ('+d.work.mined+' collected).':'complete the pledged freight run.'):'');
   }
   function creditSchedule(s,turn,schedule){
     if(turn.deal?.kind!=='credit')return turn;
@@ -221,6 +222,144 @@
     const turn=finance(s,r,st,raw,hint,normalized);
     if(!turn)return null;
     return creditSchedule(s,turn,{dueDay:deadline,rate:old?old.rate||0:st.terms.tier==='trusted'?0:.01});
+  }
+  function accountEvents(d,line){
+    (d.events||=[]).push(line);d.events=d.events.slice(-12);
+  }
+  function debtOptions(s,r,st,a,q){
+    const d=a.debt,b=balance(s,d),w=barter.bargainingWords(q);
+    const card={kind:'amendment',account:d.id,revision:d.revision||0,quotedDay:gameDay(s),give:[],take:[]};
+    const quote=(changes,details)=>say(details+' Tap Accept terms to confirm.',Object.assign(card,changes,{details}));
+    const dispute=/disput|doesnt add up|not what i owe|already paid|wrong (amount|balance)|why.*charg|what.*(?:raid|seiz|seizure|attack)|show.*(?:ledger|account)|dont owe|overcharg|charged (?:twice|too much)/.test(q);
+    if(dispute){
+      const expected=round(d.total-d.deposit+(d.damage||0)-(d.principalCredited||0));
+      if(d.audit&&same(a.owner,r)&&d.due>expected&&expected>=0){
+        const adjustment=round(d.due-expected);
+        return quote({correction:adjustment},'The original agreement and posted credits show a principal overcharge of '+adjustment+' bars. Correct the principal to '+expected+' bars.');
+      }
+      return say(summary(d,s)+' '+(d.events||[]).join(' ')+' '+(d.lastPayment?'Last credit: '+d.lastPayment.amount+' bars. ':'')+'If you need different terms, ask me to waive part of it.');
+    }
+    if(!same(a.owner,r))return null;
+    const n=w.match(/(?:pay|give|offer|take|accept|forgive|waive|settle for) (?:you |me )?(\d+(?:\.\d+)?)/)||w.match(/(\d+(?:\.\d+)?) (?:bars?|latinum)/);
+    const value=n&&Number(n[1]);
+    if(/sorry|apolog|keep the (?:rest|change)|as a gift/.test(q)&&value>b.total){
+      if(!Number.isSafeInteger(Math.round(value*1000))||round(value)!==value||value>s.latinum)return say('You cannot fund that apology payment.',null);
+      return quote({amount:b.total,cashPaid:value,give:[money(value)]},'Pay '+b.total+' in debt and '+round(value-b.total)+' as an apology gift. Total '+value+' bars.');
+    }
+    if(/apolog|sorry|extra as a gift/.test(q)&&!n)return say('Tell me the total you want to pay, including your apology gift.',null);
+    if(/forgiv|waiv|write off|call (?:it|us) even|settle for|im broke|break on/.test(q)){
+      if(!['friendly','trusted'].includes(st.terms.tier)||d.attacks||d.concession||gameDay(s)-(st.contact.concessionDay??-100)<30)return say('I won’t write off this balance. I can discuss work instead.',null);
+      const max=st.terms.tier==='trusted'?b.total:round(b.total/2);
+      const settlement=/even|settle for|(?:pay|give|take|accept).*forgiv.*(?:rest|remainder|balance)|(?:pay|give|take|accept).*waiv.*(?:rest|remainder|balance)/.test(q);
+      const waived=round(Math.min(max,settlement&&n?b.total-value:n?value:max));
+      if(!(waived>0))return say('What smaller settlement are you asking for?',null);
+      const pay=settlement?round(b.total-waived):0;
+      if(pay>s.latinum)return say('You cannot fund that settlement.',null);
+      return quote({amount:round(waived+pay),waived,cashPaid:pay,give:pay?[money(pay)]:[]},'Pay '+pay+' bars. I forgive '+waived+'. Remaining balance '+round(b.total-waived-pay)+'.');
+    }
+    if(/work.*off|work.*for you|job.*(?:debt|owe)|mining|mine .*for you|haul|cargo run|do for you|anything else.*(?:want|trade|resolve)|turn in.*ore|deliver.*ore/.test(q)){
+      if(d.work){
+        const job=d.work;
+        if(job.kind==='mine'&&job.mined>=job.tons){
+          const leg={key:'supply:dilithium',product:'supply:dilithium',name:'Dilithium',n:job.tons};
+          return quote({amount:Math.min(b.total,job.credit),workDone:true,give:[leg]},'Hand over '+job.tons+' newly mined dilithium for '+Math.min(b.total,job.credit)+' bars of credit.');
+        }
+        return say(job.kind==='mine'?'Mine and collect '+job.tons+' dilithium, then hail me to deliver it. Recorded '+job.mined+'.':'Complete the freight run. Its payout goes toward this debt.');
+      }
+      if(/haul|cargo run/.test(q)){
+        const job=(s.localContracts||[]).find(j=>j.pay>0&&!Object.values(s.shipCommunications.contacts).some(c=>c.debt?.work?.shipment===j.id));
+        if(!job)return quote({work:{kind:'haul',shipment:null,credit:b.total}},'Pick up a new paid freight run at a port. I’ll take its earnings up to '+b.total+' bars when you deliver. You keep any excess.');
+        return quote({work:{kind:'haul',shipment:job.id,credit:Math.min(job.pay,b.total)}},'Deliver your loaded '+job.tons+' t of '+(window.nativeSolEconomy.goods[job.good]||'freight')+' to its contracted port. I take up to '+Math.min(job.pay,b.total)+' bars of its payout. You keep any excess.');
+      }
+      if(!/mining|mine /.test(q))return say('Mine dilithium for us, or assign the earnings from a freight run. Which do you want?');
+      const tons=Math.max(1,Math.min(4,Math.ceil(b.total/10))),credit=Math.min(b.total,tons*10);
+      return quote({work:{kind:'mine',tons,credit,mined:0}},'Mine '+tons+' dilithium after accepting, then bring it to us for '+credit+' bars of debt credit.');
+    }
+    return null;
+  }
+  function outsideCredit(s,c,amount,line){
+    const d=c.debt,b=balance(s,d),credit=round(Math.min(amount,b.total));
+    if(!(credit>0))return 0;
+    const interest=Math.min(b.interest,credit);
+    d.interestTicks=b.interestTicks-Math.round(interest*1e7);d.interest=round(d.interestTicks/1e7);
+    d.interestDay=Math.max(gameDay(s),d.dueDay||0);d.due=round(d.due-credit+interest);
+    d.principalCredited=round((d.principalCredited||0)+credit-interest);
+    d.paid=round((d.paid||0)+credit);d.dodgedVisit=d.visit;d.revision=(d.revision||0)+1;
+    d.lastPayment={amount:credit,day:gameDay(s),minute:eventMinute(s),goods:line};
+    accountEvents(d,line+' credited '+credit+' bars.');
+    if(c.deal?.kind==='amendment'){c.deal=null;c.cardId=null;}
+    if(credit===b.total){
+      c.lastRepayment={...d.lastPayment,id:d.id,events:d.events};delete c.debt;
+      const hunt=s.shipCommunications.hunts?.find(v=>v.id===d.id);
+      if(hunt){const payee=ship(s,hunt.hunter);if(payee)payee.credits=round((payee.credits||0)+(hunt.fee||0));s.shipCommunications.hunts=s.shipCommunications.hunts.filter(v=>v!==hunt);}
+    }
+    return credit;
+  }
+  function mineCredit(s,type,n){
+    if(type!=='dilithium')return;
+    for(const c of Object.values(s.shipCommunications?.contacts||{})){
+      const job=c.debt?.work;if(job?.kind!=='mine'||job.mined>=job.tons)continue;
+      const used=Math.min(n,job.tons-job.mined);job.mined+=used;n-=used;if(!n)break;
+    }
+  }
+  function loadFreight(s,j){
+    if(!(j.pay>0))return;
+    const accounts=Object.values(s.shipCommunications?.contacts||{});
+    if(accounts.some(c=>c.debt?.work?.shipment===j.id))return;
+    const waiting=accounts.find(c=>c.debt?.work?.kind==='haul'&&c.debt.work.shipment==null);
+    if(waiting)waiting.debt.work.shipment=j.id;
+  }
+  function freightCredit(s,j){
+    for(const c of Object.values(s.shipCommunications?.contacts||{})){
+      const d=c.debt;if(d?.work?.shipment!==j.id)continue;
+      const h=ship(s,d.owner);if(!alive(h))continue;
+      const credit=outsideCredit(s,c,Math.min(d.work.credit,j.pay),'Freight delivery');
+      s.latinum=round(s.latinum-credit);h.credits=round((h.credits||0)+credit);delete d.work;return credit;
+    }
+    return 0;
+  }
+  function creditorHit(s,h,result,hit,r=refOf(h)){
+    const c=contact(s,r),d=c.debt;if(!d)return;
+    if(!hit.physicalContact&&(hit.source==='player'||hit.sourceId==='player'||hit.sourcePlayerOwned)&&result.amount>0){
+      const b=balance(s,d),damage=round(result.hullDamage||0);
+      d.attacks=(d.attacks||0)+1;d.revision=(d.revision||0)+1;
+      d.interestTicks=b.interestTicks;d.interest=b.interest;d.interestDay=Math.max(gameDay(s),d.dueDay||0);
+      d.due=round(d.due+damage);d.damage=round((d.damage||0)+damage);
+      accountEvents(d,'Day '+gameDay(s)+': player weapons hit us; hull damage charged '+damage+' bars.');
+    }
+    if(result.destroyed)inheritDebt(s,c,h);
+  }
+  function inheritDebt(s,c,h){
+    const d=c.debt,gov=h?.ownerGovernmentId??d.government;
+    const hunt=s.shipCommunications.hunts?.find(v=>v.id===d.id);
+    if(hunt){const recipient=ship(s,hunt.hunter);if(alive(recipient))recipient.credits=round((recipient.credits||0)+(hunt.fee||0));s.shipCommunications.hunts=s.shipCommunications.hunts.filter(v=>v!==hunt);}
+    if(c.deal?.kind==='amendment'){c.deal=null;c.cardId=null;}
+    if(gov==null||gov===0){c.writtenOff=d.id;delete c.debt;return;}
+    d.government=gov;
+    const heir=s.civilianTraffic?.ships?.find(v=>v!==h&&alive(v)&&!v.playerOwned&&v.ownerGovernmentId===gov&&!assigned(s,refOf(v)));
+    if(!heir){d.estate=true;return;}
+    const r=refOf(heir),next=s.shipCommunications.contacts[key(r)]||={};
+    accountEvents(d,'The estate of '+d.name+' assigned this claim to '+heir.name+'.');
+    d.owner=r;d.name=heir.name;d.estate=false;d.revision=(d.revision||0)+1;
+    next.debt=d;c.successor=heir.name;delete c.debt;
+  }
+  function raidCredit(s,result,impact){
+    if(!result.disabled||result.destroyed||result.beforeStage==='disabled'||impact.source!=='ai'||impact.physicalContact)return;
+    const h=window.nativeNpcLives.find(s,impact.sourceId);if(!alive(h))return;
+    const a=assigned(s,refOf(h));if(!a)return;
+    const c=contact(s,a.owner),owner=ship(s,a.owner);if(!alive(owner))return;
+    if(comms().status(s,refOf(h)).distance>comms().tradeRange)return;
+    accountEvents(c.debt,'Day '+gameDay(s)+': '+h.name+' disabled and boarded your ship.');
+    const b=balance(s,c.debt),cashTaken=round(Math.min(b.total,s.latinum||0));
+    if(cashTaken){s.latinum=round(s.latinum-cashTaken);owner.credits=round((owner.credits||0)+cashTaken);outsideCredit(s,c,cashTaken,'Boarding seizure of '+cashTaken+' bars');}
+    if(!c.debt)return;
+    for(const row of window.nativeFleetTransfers.items(s,s)){
+      if(row.blocked||!row.key.startsWith('freight:'))continue;
+      const price=window.nativeNpcLives.tradePrices?.[Number(row.key.split(':')[1])];if(!(price>0))continue;
+      const n=Math.min(Math.floor(row.amount),Math.floor(balance(s,c.debt).total/price));if(n<1)continue;
+      const step=window.nativeFleetTransfers.stage(s,s,h,row.key,n);if(!step.ok)continue;
+      outsideCredit(s,c,n*price,'Boarding seizure of '+n+' '+row.name);break;
+    }
   }
   function accountOffer(s,r,st,a,q){
     const d=a.debt,b=balance(s,d),words=barter.bargainingWords(q);
@@ -276,8 +415,14 @@
   function answer(s,r,st,raw,hint){
     if(st.target.entity.playerOwned)return previous.answer(s,r,st,raw,hint);
     const q=clean(raw),account=assigned(s,r),job=s.shipCommunications?.bounty,card=st.contact.deal;
+    if(/who.*(?:inherit|got the debt|owns.*debt|owe now|handling.*estate)|where.*(?:creditor|pay.*estate)/.test(q)){
+      const claims=Object.values(s.shipCommunications?.contacts||{}).filter(c=>c.debt?.events?.some(e=>e.startsWith('The estate of ')));
+      if(claims.length)return say(claims.map(c=>c.debt.name+' handles the estate claim. Last known in '+location(s,c.debt.owner)+'.').join(' '));
+    }
+    if(!account&&st.contact.successor&&/debt|estate|owe|pay|account/.test(q))return say('That claim was transferred to '+st.contact.successor+'.');
+    if(!account&&st.contact.lastRepayment?.events&&/apolog|gift|raid|forgiv|attack|settlement|dispute/.test(q))return say('The account is closed. '+st.contact.lastRepayment.events.join(' '));
     if(!account && !card && st.contact.lastRepayment && /\b(?:owe|balance|paid you|debt)\b/.test(q))
-      return say('Your balance is zero. The last payment was '+st.contact.lastRepayment.amount+' bars'+(st.contact.lastRepayment.goods?' in cargo ('+st.contact.lastRepayment.goods+')':'')+'.');
+      return say('Your balance is zero. The last payment was '+st.contact.lastRepayment.amount+' bars'+(st.contact.lastRepayment.waived?' and we forgave '+st.contact.lastRepayment.waived+' bars':'')+(st.contact.lastRepayment.tip?' plus an apology gift of '+st.contact.lastRepayment.tip+' bars':'')+(st.contact.lastRepayment.goods?' in cargo ('+st.contact.lastRepayment.goods+')':'')+'.');
     if(card?.kind==='amendment'||card?.kind==='bountyChange'){
       if(/^(?:cancel|no deal|never ?mind|forget it|pass|no thanks|withdraw)/.test(q))return {...say('Revised terms withdrawn.',null),canceled:true};
       if(/^(?:deal|yes|ok|i accept|accept|sounds good|done|sold)$/.test(q))return say('Tap Accept terms on the current card.');
@@ -293,7 +438,7 @@
         const days=account.debt.dueDay==null?0:Math.max(0,gameDay(s)-account.debt.dueDay);
         return say((days?'You’re '+days+' game '+(days===1?'day':'days')+' late. ':'You’re still within the agreed terms. ')+summary(account.debt,s));
       }
-      const offer=accountOffer(s,r,st,account,q);
+      const offer=debtOptions(s,r,st,account,q)||accountOffer(s,r,st,account,q);
       if(offer)return offer;
       if(/\b(?:owe|debt|balance|interest|principal|deadline|due|rate|repay|pay (?:you|off|the rest|my|now)|settle up|how much is left|when (?:do i|must i|should i) pay)\b/.test(q) && !/\b(?:bounty|job|for \d)\b/.test(q))
         return say(summary(account.debt,s)+' Tap Pay balance on the account card.');
@@ -362,7 +507,7 @@
     if(comms().funds(st.target.entity)<j.reward)throw Error('The reward is no longer funded.');
   }
   function recordSale(s,r,st,d){
-    return {id:st.contact.cardId,owner:r,name:st.name,total:d.total,deposit:round(d.total-d.due),due:d.due,items:clone(d.take),
+    return {id:st.contact.cardId,owner:r,name:st.name,government:st.target.entity.ownerGovernmentId,audit:true,total:d.total,deposit:round(d.total-d.due),due:d.due,items:clone(d.take),
       openedDay:gameDay(s),dueDay:d.dueDay,rate:d.rate||0,started:now(s),lastVisit:now(s),visit:0,dodgedVisit:0,dodges:0};
   }
   function chooseHunter(s,owner,debt){
@@ -447,7 +592,13 @@
         }else{
           const creditor=ship(s,account.owner);
           if(st.distance>comms().tradeRange||!alive(creditor))throw Error('Meet the creditor or collector within transfer range.');
-          if(amend?.until){
+          if(amend?.correction){
+            debt.due=round(debt.due-amend.correction);accountEvents(debt,'Dispute upheld. Corrected '+amend.correction+' bars of excess principal.');text=summary(debt,s);
+          }else if(amend?.work){
+            if(debt.work)throw Error('You already have a work agreement.');
+            if(amend.work.kind==='haul'&&amend.work.shipment!=null&&(!(s.localContracts||[]).some(j=>j.id===amend.work.shipment)||Object.values(next.contacts).some(v=>v.debt?.work?.shipment===amend.work.shipment)))throw Error('That freight run is no longer available.');
+            debt.work=clone(amend.work);text='Work agreed. '+amend.details;
+          }else if(amend?.until){
             if(amend.until<=gameDay(s)||debt.dodges>=2||st.terms.tier==='closed'||st.terms.tier==='wary')throw Error('Those extension terms are no longer available.');
             debt.interest=b.interest;debt.interestTicks=b.interestTicks;debt.dueDay=debt.interestDay=amend.until;
             debt.extensions=(debt.extensions||0)+1;
@@ -455,23 +606,29 @@
           }else{
             const amount=amend?amend.amount:b.total;
             if(!(amount>0&&amount<=b.total))throw Error('That payment exceeds the current balance.');
-            if(amend&&amend.give[0].key!==cash){
+            if(amend?.waived&&(debt.attacks||debt.concession||!['friendly','trusted'].includes(st.terms.tier)))throw Error('Those concession terms are no longer available.');
+            if(amend?.workDone&&(!debt.work||debt.work.mined<debt.work.tons))throw Error('The mining contract is incomplete.');
+            if(amend?.give[0]&&amend.give[0].key!==cash){
               const value=barter.values(s,r,st,amend)[0];
-              if(round(value)<amount)throw Error('The cargo valuation has changed. Ask for a fresh card.');
+              if(!amend.workDone&&round(value)<amount)throw Error('The cargo valuation has changed. Ask for a fresh card.');
               undoCargo=barter.settle(s,r,st,amend);
-            }else{change(s,-amount);change(creditor,amount);}
+            }else{const paid=amend?.cashPaid??amount;change(s,-paid);change(creditor,paid);}
+            if(amend?.waived){c.concessionDay=gameDay(s);debt.concession=amend.waived;accountEvents(debt,'Forgave '+amend.waived+' bars.');}
+            if(amend?.workDone)delete debt.work;
+            if(amend?.cashPaid>amount)accountEvents(debt,'Apology gift of '+round(amend.cashPaid-amount)+' bars.');
             const interestPaid=Math.min(b.interest,amount);
             debt.interestTicks=b.interestTicks-Math.round(interestPaid*1e7);debt.interest=round(debt.interestTicks/1e7);debt.due=round(debt.due-(amount-interestPaid));
             debt.interestDay=Math.max(debt.dueDay||gameDay(s),gameDay(s));
+            debt.principalCredited=round((debt.principalCredited||0)+amount-interestPaid);
             debt.paid=round((debt.paid||0)+amount);
-            const goods=amend&&amend.give[0].key!==cash?barter.list(amend.give):null;
+            const goods=amend?.give[0]&&amend.give[0].key!==cash?barter.list(amend.give):null;
             if(goods)debt.cargoCredit=round((debt.cargoCredit||0)+amount);
-            debt.lastPayment={day:gameDay(s),minute:eventMinute(s),amount,goods};
+            debt.lastPayment={day:gameDay(s),minute:eventMinute(s),amount:amend?.waived?amend.cashPaid:amount,goods,waived:amend?.waived,tip:amend?.cashPaid>amount?round(amend.cashPaid-amount):0};
             if(amount===b.total){
               const hunt=next.hunts?.find(v=>v.id===debt.id);
               if(hunt?.fee){const hunter=ship(s,hunt.hunter);change(alive(hunter)?hunter:creditor,hunt.fee);}
               if(hunt)next.hunts=next.hunts.filter(v=>v.id!==debt.id);
-              c.lastRepayment={id:debt.id,amount,at,...debt.lastPayment};c.repaidCount=debt.dodges?Math.max(0,(c.repaidCount||0)-1):(c.repaidCount||0)+1;delete c.debt;
+              c.lastRepayment={id:debt.id,amount,at,...debt.lastPayment,events:debt.events};c.repaidCount=debt.dodges||debt.concession?Math.max(0,(c.repaidCount||0)-1):(c.repaidCount||0)+1;delete c.debt;
               text='Credited '+amount+' bars to '+debt.name+'. Your balance is zero.';
             }else text='Credited '+amount+' bars. '+summary(debt,s);
           }
@@ -548,10 +705,14 @@
   }
   function pursue(s){
     const data=s.shipCommunications;
-    if(!data?.hunts?.length)return;
+    if(!data)return;
     const at=now(s);
     if((data.nextCollectionAt||0)>at)return;
     data.nextCollectionAt=at+5;
+    for(const c of Object.values(data.contacts||{})){
+      if(c.debt&&(c.debt.estate||!alive(ship(s,c.debt.owner))))inheritDebt(s,c,ship(s,c.debt.owner));
+    }
+    if(!data.hunts?.length)return;
     for(const hunt of data.hunts){
       let h=ship(s,hunt.hunter);
       const creditor=ship(s,hunt.owner);
@@ -582,6 +743,6 @@
       }
     }
   }
-  window.nativeCaptainContracts=Object.freeze({validateCredit,validateJob,recordSale,assigned,summary,balance,panels,operate,loot,impact,evidence,pursue,collectionTarget,objective});
+  window.nativeCaptainContracts=Object.freeze({validateCredit,validateJob,recordSale,assigned,summary,balance,panels,operate,loot,impact,creditorHit,raidCredit,mineCredit,loadFreight,freightCredit,evidence,pursue,collectionTarget,objective});
   window.nativeCaptainConversation=Object.freeze({...previous,answer});
 })();

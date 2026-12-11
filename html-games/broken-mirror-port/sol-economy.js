@@ -315,6 +315,7 @@
     const descriptor=window.nativeShipDefinitions.describe(state,ship,{category:'tug'});
     const result=window.nativeShipDamage.apply(descriptor,damage,impact);
     if(!result.ok)return result;
+    window.nativeCaptainContracts?.creditorHit?.(state,ship,result,impact,{category:'tug',id:String(ship.id),generation:ship.lifeGeneration||0});
     window.nativeCaptainExperiences?.playerHit(state,ship,result,impact);
     window.nativeShipEffects.hit(state,descriptor,result,impact);
     const reputation=result.destroyed&&!['ai','environment'].includes(impact.source)?window.nativeFactionStanding.shipDestroyed(state,Number(ship.ownerGovernmentId)||solGovernmentId):null;
@@ -547,7 +548,7 @@
     const job={id:Date.now()+Math.random(),from,to,good,tons,pay};
     const authorized=window.nativeCargoPermits?.authorize(state,job);if(authorized&&!authorized.ok)return authorized;
     economy.ports[from][good]-=tons;
-    (state.localContracts||=[]).push(job);
+    (state.localContracts||=[]).push(job);window.nativeCaptainContracts?.loadFreight?.(state,job);
     return {ok:true,message:`Loaded ${tons} t of ${goods[good]} for ${names[to]}. Payment: ${pay} latinum.`};
   }
   function deliver(state,id) {
@@ -559,8 +560,9 @@
     state.localContracts=state.localContracts.filter(c=>c!==job);state.latinum+=job.pay;
     economy.flows.externalPlayerPayments=(economy.flows.externalPlayerPayments||0)+job.pay;
     window.nativeCargoPermits?.complete(state,job);
+    const debtCredit=window.nativeCaptainContracts?.freightCredit?.(state,job)||0;
     note(economy,`Your Tug delivered ${job.tons} t${goods[job.good]?' of '+goods[job.good]:''} to ${names[job.to]}.`);
-    return {ok:true,message:`Delivered ${job.tons} t to ${names[job.to]}. ${job.pay} latinum received.`};
+    return {ok:true,message:`Delivered ${job.tons} t to ${names[job.to]}. ${job.pay-debtCredit} latinum received.${debtCredit?' Debt credited: '+debtCredit+' bars.':''}`};
   }
   function select(id){if(targetId!==id)tugSelectedAt=0;targetId=id;return id;}
   function clearTarget(){targetId=null;}

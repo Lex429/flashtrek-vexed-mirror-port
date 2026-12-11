@@ -105,6 +105,7 @@
     for(const index of available)state.asteroidOreDrops[rock.slotId]&=~(1<<index);
     if(rock.oreType==='dilithium')state.dilithium=(Number(state.dilithium)||0)+available.length;
     else{state.minerals||={};state.minerals[rock.oreType]=(Number(state.minerals[rock.oreType])||0)+available.length;}
+    if(mined)window.nativeCaptainContracts?.mineCredit?.(state,rock.oreType,available.length);
     if(mined)collectField(rock,available);else for(const index of available)collect(rock,index);
     return {ok:true,rock,indices:available,count:available.length,message:`${available.length} ${rock.oreLabel} transported aboard.`};
   }

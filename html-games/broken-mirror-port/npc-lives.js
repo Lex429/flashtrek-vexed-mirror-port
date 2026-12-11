@@ -659,7 +659,7 @@
     source.stock[good]-=tons;destination.incoming[good]+=tons;destination.fundsReserved+=pay;
     life.playerFreightSequence=sequence;
     life.reservations[reservationId]={version:2,owner:'player',system:source.system,port:source.port,good,tons,sourceReserved:false,destination:{system:destination.system,port:destination.port},destinationReserved:true,payment:pay,unitPrice:quote.rate};
-    (state.localContracts||=[]).push(job);
+    (state.localContracts||=[]).push(job);window.nativeCaptainContracts?.loadFreight?.(state,job);
     return {ok:true,job,message:`Loaded ${tons} t of ${window.nativeSolEconomy.goods[good]} for ${window.nativePlayerContracts.address(job).name}. Payment: ${pay} latinum.`};
   }
   function deliverPlayerFreight(state,id) {
@@ -675,7 +675,8 @@
     destination.incoming[job.good]=Math.max(0,destination.incoming[job.good]-job.tons);
     destination.fundsReserved=Math.max(0,destination.fundsReserved-job.pay);delete life.reservations[job.reservationId];
     window.nativeCargoPermits?.complete(state,job);
-    return {...result,message:`Delivered ${job.tons} t to ${window.nativePlayerContracts.address(job).name}. ${job.pay} latinum received.`};
+    const debtCredit=window.nativeCaptainContracts?.freightCredit?.(state,job)||0;
+    return {...result,message:`Delivered ${job.tons} t to ${window.nativePlayerContracts.address(job).name}. ${job.pay-debtCredit} latinum received.${debtCredit?' Debt credited: '+debtCredit+' bars.':''}`};
   }
   function restorePlayerFreight(state,life,saved) {
     for(const job of state.localContracts||[]){

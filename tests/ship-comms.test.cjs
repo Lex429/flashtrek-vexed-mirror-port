@@ -1275,3 +1275,64 @@ test('history follow-ups separate local witnesses, chart history and unknown inc
  assert.match(ask('What do you think of that?'),/our people|Our people/);
  assert.match(ask('Were you there yourself?'),/didn’t witness/);
 });
+
+test('apology overpayment, negotiated release, and substantiated dispute use separate confirmed terms',async()=>{
+ for(const mode of ['gift','release','audit']){
+  const {s,h,ask,contact,tap}=await datedAccount();s.latinum=400;
+  const cash=h.credits;
+  if(mode==='gift')ask('I will pay 200 bars because I am sorry');
+  if(mode==='release')ask('I can pay 35 if you forgive the rest');
+  if(mode==='audit'){contact().debt.due+=20;ask('I dispute that balance');}
+  assert.equal(contact().deal?.kind,'amendment');assert.equal(s.latinum,400);
+  assert.equal(tap(()=>({ok:false})).ok,false);assert.equal(h.credits,cash);
+  const id=contact().cardId;assert.ok(tap().ok);assert.equal(tap(save,id).ok,false);
+  if(mode==='release')assert.match(ask('What do I owe?').text,/35 bars and we forgave 25/);
+  if(mode==='audit'){assert.equal(contact().debt.due,60);assert.equal(s.latinum,400);}
+  else {const n=mode==='gift'?200:35;assert.equal(s.latinum,400-n);assert.equal(h.credits,cash+n);assert.equal(contact().debt,undefined);}
+ }
+});
+test('work credits require fresh mining and cargo handover or completion of the pledged freight',async()=>{
+ for(const mode of ['mine','haul']){
+  const {s,h,w,ask,contact,tap}=await datedAccount();
+  s.localContracts=[{id:28,good:5,tons:3,pay:22}];
+  const m=w.nativeCaptainContracts;
+  ask(mode==='mine'?'Can I work this off mining?':'Can I do a cargo run?');
+  assert.ok(contact().deal?.work);assert.ok(tap().ok);assert.equal(contact().debt.due,60);
+  if(mode==='mine'){
+   m.mineCredit(s,'trellium',4);assert.equal(contact().debt.work.mined,0);
+   m.mineCredit(s,'dilithium',4);s.dilithium=5;ask('Turn in my ore');assert.ok(tap().ok);
+   assert.equal(s.dilithium,1);assert.equal(contact().debt.due,20);
+  }else{
+   const cash=h.credits;s.latinum+=22;
+   assert.equal(m.freightCredit(s,{id:27,pay:22}),0);assert.equal(m.freightCredit(s,s.localContracts[0]),22);
+   assert.equal(h.credits,cash+22);assert.equal(contact().debt.due,38);assert.equal(m.freightCredit(s,s.localContracts[0]),0);
+  }
+ }
+});
+test('attacks, seizure and creditor succession preserve one dated debt and one receipt',async()=>{
+ const {s,h,w,target,contact,ask}=await datedAccount();
+ const m=w.nativeCaptainContracts;h.ownerGovernmentId=target.ownerGovernmentId=2;
+ m.impact(s,h,{amount:15,hullDamage:15},{source:'player'});assert.equal(contact().debt.due,75);
+ assert.match(ask('I dispute the debt').text,/hull damage charged 15/);
+ s.latinum=12;s.solFreightHold={};m.raidCredit(s,{disabled:true},{source:'ai',sourceId:h.id});
+ assert.equal(s.latinum,0);assert.equal(contact().debt.due,63);
+ const id=contact().debt.id;h.hull=0;m.impact(s,h,{destroyed:true},{source:'environment'});
+ const open=Object.values(s.shipCommunications.contacts).filter(c=>c.debt?.id===id);
+ assert.equal(open.length,1);assert.equal(open[0].debt.due,63);assert.notEqual(open[0].debt.owner.id,String(h.id));
+});
+
+test('a future haul binds only once and a private creditor death clears the claim before a hunt',async()=>{
+ const {s,h,w,contact,ask,tap}=await datedAccount();
+ const m=w.nativeCaptainContracts;s.localContracts=[];ask('Can I do a cargo run for you?');assert.ok(tap().ok);
+ m.loadFreight(s,{id:501,pay:12});m.loadFreight(s,{id:502,pay:50});assert.equal(contact().debt.work.shipment,501);
+ const id=contact().debt.id;h.ownerGovernmentId=0;h.hull=0;m.impact(s,h,{destroyed:true},{source:'environment'});
+ assert.equal(contact().debt,undefined);assert.equal(contact().writtenOff,id);
+});
+test('boarding cargo is transferred and credited at its recorded value, with no second claim on the seized goods',async()=>{
+ const {s,h,w,contact,ask}=await datedAccount();
+ s.latinum=0;s.solFreightHold={5:1};
+ const price=w.nativeNpcLives.tradePrices[5],before=h.fleetStores?.stacks?.['freight:5']||0;
+ w.nativeCaptainContracts.raidCredit(s,{disabled:true},{source:'ai',sourceId:h.id});
+ assert.equal(s.solFreightHold[5],0);assert.equal(h.fleetStores.stacks['freight:5'],before+1);
+ assert.equal(contact().debt.due,60-price);assert.match(ask('Show me the ledger').text,/Boarding seizure of 1 Food/);
+});
