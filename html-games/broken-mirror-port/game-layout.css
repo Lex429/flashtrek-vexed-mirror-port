@@ -22,6 +22,9 @@ body>footer{position:absolute;z-index:50;bottom:0;left:0;right:0;display:flex;al
 #distressBtn[data-pending=true]{color:#9bdae4;border-color:#4b899b88;opacity:.8}
 .dev-select{display:block;margin:14px 0;color:#9dd9ee;font-size:12px;letter-spacing:.08em;text-transform:uppercase}.dev-select select{display:block;width:100%;margin-top:6px;padding:9px 10px;background:#101c29;color:#e7f7ff;border:1px solid #426077;border-radius:4px;font:14px system-ui}
 #connection{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#campaign-clock{flex:none;color:#b8d8e4;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:850px){body.playing>footer{flex-wrap:wrap}#campaign-clock{font-size:10px}}
+@media(max-width:620px){#campaign-clock{width:100%;text-align:center}}
 body:not(.playing)>footer{display:none}
 body.warping>footer #connection{visibility:hidden}
 body:has(#galaxy-map:not([hidden]))>footer{visibility:hidden;pointer-events:none}

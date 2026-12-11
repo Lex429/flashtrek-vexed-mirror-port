@@ -83,6 +83,11 @@
       shipType: next.shipType, shipName: next.shipName, shipClass: next.shipClass,
       hull: next.hull, shields: next.shields, events
     };
+    if(window.nativeWorldTime?.elapsedMinutes){
+      report.departureMinute=window.nativeWorldTime.elapsedMinutes(game);
+      report.arrivalMinute=window.nativeWorldTime.elapsedMinutes(next);
+      report.campaignStartUtc=game.campaignStartUtc??window.nativeWorldTime.campaignStartUtc;
+    }
     next.lastJourney = report;
     return {next, report};
   }

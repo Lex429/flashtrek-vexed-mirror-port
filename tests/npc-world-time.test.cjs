@@ -90,6 +90,9 @@ test('planning a player warp advances the copied freight world once and leaves t
   assert.equal(window.nativeSimulation.seconds(prepared.next),122);
   assert.equal(prepared.next.solEconomy.lifeClock,122);
   assert.ok(prepared.next.solEconomy.freighters[0].deliveries>=1,'Distant freight continued during the player calendar skip');
+  assert.equal(prepared.report.departureMinute,0);assert.equal(prepared.report.arrivalMinute,1440);
+  assert.equal(prepared.report.campaignStartUtc,window.nativeWorldTime.campaignStartUtc);
+  assert.deepEqual(plain(prepared.next.lastJourney),plain(prepared.report));
   assert.equal(prepared.report.elapsedDays,1);assert.equal(prepared.report.originId,1);assert.equal(prepared.report.systemId,2);
 });
 
@@ -100,4 +103,31 @@ test('registered player inspection projects the real wallet, owned freight and c
   const before=JSON.stringify(state),player=window.nativeShipSystems.inspectAll(state).find(ship=>ship.id==='player');
   assert.equal(player.credits,5432);assert.equal(player.faction,'Player Government');assert.equal(player.cargo.reduce((sum,lot)=>sum+lot.tons,0),22);
   assert.equal(player.cargo[2].contractId,8);assert.equal(JSON.stringify(state),before);
+});
+
+test('Earth clock starts at the release anniversary, with original Flash stardate rollover',()=>{
+  const window={};load(vm.createContext({window}),['world-time.js','population-simulation.js']);
+  const time=window.nativeWorldTime;
+  assert.equal(new Date(time.campaignStartUtc).toISOString(),'2365-05-21T19:54:00.000Z');
+  assert.match(time.earthDate(0),/May 21, 2365.*3:54 PM ET/);
+  assert.equal(time.stardate(1),'2903.3');
+  assert.equal(time.stardate(6),'2903.8');
+  assert.equal(time.stardate(97),'2903.99');
+  assert.equal(time.stardate(98),'2904.1');
+  assert.match(time.earthDate(5*1440),/May 26, 2365.*3:54 PM ET/);
+  assert.match(time.earthDate(4*60+6),/May 21, 2365.*8:00 PM ET/);
+  assert.match(time.earthDate(8*60+6),/May 22, 2365.*12:00 AM ET/);
+  for(const [iso,expected] of [
+    ['2365-12-31T19:54:00Z',/Dec 31, 2365.*2:54 PM ET/],
+    ['2366-01-01T19:54:00Z',/Jan 1, 2366.*2:54 PM ET/],
+    ['2368-02-29T19:54:00Z',/Feb 29, 2368.*2:54 PM ET/],
+    ['2400-02-29T19:54:00Z',/Feb 29, 2400.*2:54 PM ET/]
+  ])assert.match(time.earthDate((Date.parse(iso)-time.campaignStartUtc)/60000),expected);
+  let state={day:1};
+  for(let step=1;step<=48000;step++){
+    window.nativePopulation.advanceSeconds(state,.125);
+    if(step%137===0)state=plain(state);
+    assert.equal(time.elapsedMinutes(state),Math.floor(step*1.5));
+  }
+  assert.equal(time.elapsedMinutes({day:157}),156*1440);
 });

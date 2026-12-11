@@ -10,7 +10,7 @@
     <div class="warp-flash" aria-hidden="true"></div><canvas class="warp-space" aria-label="Your ship travelling through warp"></canvas>
     <section class="warp-report" hidden aria-label="Journey report">
       <div class="warp-report-heading"><span class="warp-kicker">JOURNEY REPORT</span></div>
-      <div class="warp-elapsed"><strong data-days></strong><div><span>DAYS ELAPSED</span><b data-stardate></b></div></div>
+      <div class="warp-elapsed"><strong data-days></strong><div><span>DAYS ELAPSED</span><b data-stardate></b><b data-earth-departure></b><b data-earth-arrival></b></div></div>
       <div class="warp-destination"><div data-emblem></div><div><span class="warp-kicker">DESTINATION SYSTEM</span><h2 data-system></h2><span data-government></span></div></div>
       <dl class="warp-readings"><div><dt>Your standing</dt><dd data-standing></dd></div><div><dt>Local prestige</dt><dd data-prestige></dd></div><div><dt>Antimatter used</dt><dd data-fuel-used></dd></div><div><dt>Antimatter aboard</dt><dd data-fuel-remaining></dd></div></dl>
       <div class="warp-bulletins"><h3>During your journey</h3><ol data-events></ol></div>
@@ -146,7 +146,12 @@
   }
   function populateReport(){
     const report=session.report;
-    setText('[data-days]',report.elapsedDays??0);setText('[data-stardate]',`STARDATE / DAY ${report.day??1}`);setText('[data-system]',report.destinationName||report.systemName||session.destinationLabel||'Destination');
+    setText('[data-days]',report.elapsedDays??0);setText('[data-stardate]',`DAY ${report.day??1} · STARDATE ${window.nativeWorldTime.stardate(report.day)}`);
+    // Older trip receipts only recorded whole days. Keep their original precision.
+    for(const [label,minute] of [['Departure',report.departureMinute],['Arrival',report.arrivalMinute]]){
+      setText('[data-earth-'+label.toLowerCase()+']',Number.isFinite(minute)?label+' · '+window.nativeWorldTime.earthDate(minute,report.campaignStartUtc):'');
+    }
+    setText('[data-system]',report.destinationName||report.systemName||session.destinationLabel||'Destination');
     setText('[data-government]',report.governmentName||'');setText('[data-standing]',report.standing||'');
     overlay.querySelector('[data-standing]').style.color=window.nativeFactionStanding?.colors[report.standing]||standings[report.standing]||'#c4d4df';
     setText('[data-prestige]',`${Math.floor(report.prestige||0)}%`);setText('[data-fuel-used]',`${report.fuelUsed||0} t`);setText('[data-fuel-remaining]',`${report.fuelRemaining??0} t`);

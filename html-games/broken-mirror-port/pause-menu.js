@@ -3,6 +3,7 @@
   const stage=document.getElementById('game'),overlay=document.createElement('section');
   overlay.id='pause-menu';overlay.hidden=true;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Pause menu');
   overlay.innerHTML=`<div class="pause-card"><span class="pause-kicker">COMMAND</span><h2 data-pause-title>Paused</h2>
+    <p data-campaign-start hidden></p>
     <p style="max-width:420px;color:#a9c5d3;font-size:13px;line-height:1.7">W / &uarr; Thrust toward nose &middot; A/D Turn<br>Tap S / &darr; Drift &middot; Hold S / &darr; Stop<br>Press S / &darr; again at rest to reverse<br>Tap X Full stop &middot; Q Quick turnaround<br>Shift Smart target &middot; Quick taps Cycle &middot; Hold Clear<br>Ctrl Hail ship / beam item / mine asteroid<br>Space Fire at the locked target<br>Crossfield: V Spore jump behind target<br>Hold B Phase flight &middot; Release B Reappear<br>Shift+V Escape jump &middot; 3 s recharge &middot; 4 antimatter</p>
     <p class="controller-help"><strong>Controller</strong><br>Left stick: steer toward the direction pushed; tilt farther for stronger thrust<br>D-pad: keyboard flight — Up thrust, Left/Right turn, Down drift / brake / reverse<br>L1: full stop · Create / Share: map · Touchpad click: inventory · Options: pause<br>R2: fire · Squeeze L2: select / cycle targets<br>Map: D-pad / stick browse · ✕ open system / destination / chosen action<br>L2 / R2 zoom · ○ / B back one view · R3 center on your ship<br>✕: dock / port services / mine / confirm · ○: back / cancel / undock<br>□: inventory shortcut · △: map shortcut<br>Center the stick after closing a menu</p>
     <div class="pause-home"><button data-resume>Resume</button><button data-options>Options</button><button data-save>Save game</button><button data-hub>Return to games</button></div>
@@ -39,6 +40,9 @@
     }
     home.hidden=screen==='options';options.hidden=screen!=='options';for(const guide of overlay.querySelectorAll('.pause-card > p'))guide.hidden=screen==='options';feedback('');sync();syncVibration();
     const active=!!bridge?.active();overlay.querySelector('[data-save]').hidden=!active;
+    const start=bridge?.campaignStart?.(),origin=overlay.querySelector('[data-campaign-start]');
+    origin.hidden=screen==='options'||!Number.isFinite(start);
+    if(!origin.hidden)origin.textContent='Campaign began '+window.nativeWorldTime.earthDate(0,start)+' · Stardate '+window.nativeWorldTime.stardate(1);
     overlay.querySelector('[data-resume]').textContent=active?'Resume':'Back to menu';overlay.querySelector('[data-pause-title]').textContent=screen==='options'?'Options':active?'Paused':'Game menu';
     overlay.querySelector(screen==='options'?`[data-display="${window.nativeView.selection}"]`:'[data-resume]').focus({preventScroll:true});
   }
