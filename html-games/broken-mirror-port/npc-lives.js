@@ -1597,9 +1597,15 @@
       if(!commissionFleetHull(state,ship,at))schedule(state,ship,Math.max(at,now(state))+1);
       return;
     }
-    if(ship.factionResponse&&!window.nativeFactionDefence?.engagement(state,ship)){resumeWork(state,ship,'System defence contact ended');return;}
+    const responseTarget=ship.factionResponse && (window.nativeFactionDefence?.engagement(state,ship)||window.nativeCaptainContracts?.collectionTarget(state,ship));
+    if(ship.factionResponse&&!responseTarget){resumeWork(state,ship,'System defence contact ended');return;}
     if(ship.navigationRequest){if(ship.navigationRequest.taskId===job?.id&&(job.status==='active'||ship.navigationRequest.phase==='parking'&&ship.dockingMove)){advanceNavigation(state,ship,at);return;}delete ship.navigationRequest;runtime.get(state)?.navigation?.delete(ship);}
-    if(ship.factionResponse){const target=window.nativeFactionDefence?.engagement(state,ship);if(target)respondToThreat(state,ship,target,at);else resumeWork(state,ship,'System defence contact ended');return;}
+    if(ship.factionResponse){
+      const collecting=ship.factionResponse.collection && !window.nativeFactionDefence?.engagement(state,ship);
+      respondToThreat(state,ship,responseTarget,at);
+      if(collecting&&ship.factionResponse)ship.factionResponse.collection=true;
+      return;
+    }
     if(ship.playerOwned&&!(job?.status==='active'&&['mining','fleet-haul','fleet-cargo','freight','trade'].includes(job.kind))){playerFleetAction(state,ship,at);return;}
     if(ship.travelResume){if(ship.localLeg&&!arriveLeg(state,ship,at))return;localTravelLeg(state,ship,at);return;}
     if(job?.phase==='mining-departure'){

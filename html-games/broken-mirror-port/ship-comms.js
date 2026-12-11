@@ -25,7 +25,7 @@
  }
  function fighting(s,ship,category='civilian'){
   if(ceasefireFor(s,ship,category))return false;
-  if(ship.retaliationTargetId==='player'&&qty(ship.retaliationUntil)>time(s)||ship.factionResponse?.targetId==='player'||ship.commsHostility?.until>time(s))return true;
+  if(ship.retaliationTargetId==='player'&&qty(ship.retaliationUntil)>time(s)||ship.factionResponse?.targetId==='player'&&!ship.factionResponse.collection||ship.commsHostility?.until>time(s))return true;
   if(s.factionDefence?.orders?.some(o=>String(o.shipId)===String(ship.id)&&o.targetId==='player'))return true;
   return (s.shipCommunications?.engagements||[]).some(r=>r.category===category&&r.id===String(ship.id)&&(r.generation||0)===(ship.lifeGeneration||0)&&r.until>time(s));
  }
@@ -109,6 +109,8 @@
    }
    if(a.terms.bias)text=window.nativeCaptainTrust.flagReason(ref,a.terms)+' '+text;
   }
+  const account=window.nativeCaptainContracts?.assigned(s,ref);
+  if(account)text=window.nativeCaptainContracts.summary(account.debt)+' Open our channel to pay.';
   return {...a,text,topic};
  }
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -183,21 +185,37 @@
   const a=status(s,ref);if(!a.ok)return a;
   const ship=a.target.entity;let text,patch={},attack=false,peace=null,accepted=false;
   const journalBefore=ship.captainJournal,trustBefore=ship.captainTrust,traitsBefore=ship.crewTraits,hostilityBefore=ship.commsHostility;
+  const contracts=window.nativeCaptainContracts;
+  if(['pay-debt','collect-bounty','redeem-bounty','abandon-bounty','visit-debt','defer-debt'].includes(action))
+   return contracts?.operate(s,ref,a,action,message,save)||{ok:false,error:'No agreement available.'};
   let turn=null,settlement=null;
   const cardAction=action==='accept-card'||action==='cancel-card';
   if(cardAction){
    if(!a.contact.deal || typeof message!=='string' || message!==a.contact.cardId)return {ok:false,error:'That trade card is no longer open.'};
    if(action==='accept-card'){
-    try{window.nativeCaptainBargaining.validate(s,ref,a,a.contact.deal);settlement=a.contact.deal;}
+    try{
+     const deal=a.contact.deal;
+     if(deal.kind==='bounty')contracts.validateJob(s,ref,a,deal.job);
+     else{
+      if(deal.kind==='credit')contracts.validateCredit(a,deal);
+      window.nativeCaptainBargaining.validate(s,ref,a,deal);
+     }
+     settlement=deal;
+    }
     catch(error){text=error.message;}
    }
    patch.deal=null;
+   if(settlement?.kind==='bounty')text='Commission accepted. '+contracts.objective(settlement.job);
    text=text||(settlement?'Transfer complete. '+window.nativeCaptainBargaining.terms(settlement):'Trade canceled.');
   }
   if(action==='chat'){
    if(typeof message!=='string'||!message.trim()||message.length>window.nativeCaptainConversation.limit)return {ok:false,error:'Enter a message of 1–240 characters.'};
    message=message.trim();
    turn=window.nativeCaptainConversation.answer(s,ref,a,message,hint);
+   if(turn.refuseDebt){
+    const owed=contracts.assigned(s,ref);
+    return contracts.operate(s,ref,a,'defer-debt',owed?.debt.id,save,message);
+   }
    action=turn.action||'chat';
   }
   if(action==='threaten'&&a.fighting)return {ok:false,error:'Use Apologize to ask for a ceasefire while fighting.'};
@@ -235,7 +253,13 @@
    if(action!=='threaten'||patch.threatCount)window.nativeCaptainExperiences?.recordPlayer(s,ship,action,ship.system,time(s),account);
   }
   let undoBargain;
-  if(settlement){
+  if(settlement?.kind==='bounty'){
+   const credits=ship.credits;
+   ship.credits-=settlement.job.reward;
+   undoBargain=()=>{ship.credits=credits;};
+   next.bounty={...settlement.job,id:a.contact.cardId};
+  }else if(settlement){
+   if(settlement.kind==='credit')patch.debt=contracts.recordSale(s,ref,a,settlement);
    try{undoBargain=window.nativeCaptainBargaining.settle(s,ref,a,settlement);}
    catch(error){return {ok:false,error:error.message};}
    patch.lastBargain=settlement;
@@ -247,7 +271,7 @@
   let card;
   if(Object.hasOwn(patch,'deal')){
    const last=next.history.find(entry=>entry.card?.id===a.contact.cardId && entry.ship===key(ref) && entry.card);
-   if(last)last.card.status=settlement?'Completed':action==='accept-card'?'Unavailable':action==='cancel-card'||turn?.canceled?'Canceled':'Replaced';
+   if(last)last.card.status=settlement?.kind==='bounty'||settlement?.kind==='credit'?'Accepted':settlement?'Completed':action==='accept-card'?'Unavailable':action==='cancel-card'||turn?.canceled?'Canceled':'Replaced';
    patch.cardId=null;
    if(patch.deal){
     patch.cardSequence=(a.contact.cardSequence||0)+1;

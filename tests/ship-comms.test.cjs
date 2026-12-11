@@ -670,9 +670,9 @@ test('legacy memories and failed writes never pin a fictitious player flag or ho
  assert.equal(contact.home,undefined);
 });
 
-async function bargainingFixture(){
- const f=await setup();
- for(const file of ['dialogue-acts','bargaining']){
+async function bargainingFixture(options){
+ const f=await setup(options);
+ for(const file of ['dialogue-acts','bargaining','captain-contracts']){
   const source=fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/mirror-hails',file+'.js'),'utf8');
   vm.runInContext(source,f.context);
  }
@@ -965,4 +965,177 @@ test('fresh conversational wording keeps both the actual bid and the price expla
  assert.match(ask("Can I pay half now and half after delivery?").text,/one transfer/);
  assert.equal(tap(save,id).ok,false);
  assert.equal(s.latinum,10000);
+});
+
+async function contractFixture(){
+ const f=await bargainingFixture({full:true}),{s,w,h,ref,api}=f;
+ const others=s.civilianTraffic.ships.filter(x=>x!==h).slice(0,2);
+ for(const [i,other] of others.entries()){
+  Object.assign(other,{system:s.system,x:s.x+125+i*12,y:s.y,hull:100,shields:0,phase:'holding',credits:1000,cargo:null,oreHold:0});
+  for(const k of ['task','journey','dockingMove','disputeId','retaliationId','factionResponse','scriptedDemo','playerOwned'])delete other[k];
+  other.crewTraits={version:1,aggression:.2,caution:.7};
+  w.nativeNpcLives.refreshLocation(s,other);w.nativeShipSystems.refreshShip(s,other,'civilian');
+ }
+ w.nativeCaptainTrust.observe(h,'help',0,{player:true});
+ const target=others[0],targetRef={category:'civilian',id:String(target.id),generation:target.lifeGeneration||0};
+ const operate=(action,id,r=ref,write=save)=>api.respond(s,r,action,write,id);
+ if(!w.nativeShipLoot)vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port/ship-looting.js'),'utf8'),f.context);
+ return {...f,target,targetRef,operate,other:others[1]};
+}
+test('half now or all next hail uses real wallets, survives a fresh loaded world and pays exactly once',async()=>{
+ for(const half of [true,false]){
+  const {h,s,w,ask,contact,tap,ref,api}=await contractFixture();
+  s.latinum=half?60:0;
+  const phrase='Sell me 3 Food for 120 bars '+(half?'half now and half next time I hail you':'and I will pay you next time');
+  assert.ok(ask(phrase).ok);
+  const card=contact().cardId;
+  assert.equal(contact().deal.due,half?60:120);
+  assert.equal(ask('deal').ok,true);
+  assert.equal(s.solFreightHold[5],6);
+  assert.equal(tap(()=>({ok:false})).ok,false);
+  assert.equal(contact().debt,undefined);assert.equal(contact().cardId,card);
+  assert.match(tap().text,/Transfer complete/);
+  assert.equal(s.latinum,0);assert.equal(s.solFreightHold[5],9);assert.equal(h.cargo.tons,5);
+  assert.equal(tap(save,card).ok,false);
+  const due=half?60:120;assert.equal(contact().debt.due,due);
+  assert.equal(api.respond(s,ref,'pay-debt',save,card).ok,false);
+  const loaded=await fixture({saved:copy(s),economic:false,regional:true}),live=loaded.window;
+  for(const file of ['fleet-transfers','ship-hail-dialogue','captain-social','captain-conversation','ship-comms','mirror-hails/dialogue-acts','mirror-hails/bargaining','mirror-hails/captain-contracts'])
+   vm.runInContext(fs.readFileSync(path.join(__dirname,'../html-games/broken-mirror-port',file+'.js'),'utf8'),loaded.context);
+  const state=loaded.state,crew=live.nativeShipComms.resolve(state,ref).entity;state.latinum=due;
+  assert.match(live.nativeShipComms.opening(state,ref).text,new RegExp('owe '+due));
+  const pay=(write=save)=>live.nativeShipComms.respond(state,ref,'pay-debt',write,card);
+  const before=crew.credits;
+  assert.equal(pay(()=>({ok:false})).ok,false);assert.equal(crew.credits,before);assert.equal(state.latinum,due);
+  assert.match(pay().text,/balance is zero/);assert.equal(pay().ok,false);
+  assert.equal(crew.credits,before+due);assert.equal(state.latinum,0);assert.equal(state.solFreightHold[5],9);
+  assert.match(live.nativeShipComms.respond(state,ref,'chat',save,'What do I owe you?').text,/zero/);
+ }
+});
+test('crew trust limits unsecured credit and only the current offer can hand over goods',async()=>{
+ const {h,s,w,ref,ask,contact,tap}=await contractFixture();
+ delete h.captainTrust;delete h.captainJournal;delete s.faction;
+ ask('Sell me three Food for 120 bars');const old=contact().cardId;
+ ask('I will pay you next time');
+ assert.equal(contact().deal.due,30);assert.equal(contact().deal.give[0].n,90);
+ assert.equal(tap(save,old).ok,false);
+ ask('Never mind');assert.equal(contact().deal,null);
+ w.nativeCaptainTrust.observe(h,'threaten',0,{player:true});
+ ask('Sell me 2 Food for 100 bars and I will pay you next time');
+ assert.equal(contact().deal,null);assert.equal(s.solFreightHold[5],6);
+ w.nativeCaptainTrust.observe(h,'help',0,{player:true});
+ ask('I will pay you next time');ask('2 Food for 100 bars');
+ assert.equal(contact().deal?.kind,'credit');const id=contact().cardId;
+ ask("Actually make it 90 bars");assert.notEqual(contact().cardId,id);
+ assert.equal(tap(save,id).ok,false);
+ h.cargo.tons=0;assert.doesNotMatch(tap().text,/Transfer complete/);
+ assert.equal(contact().debt,undefined);
+});
+test('later encounters count genuine refusals once, then the creditor or a paid crew pursues and can settle',async()=>{
+ for(const self of [true,false]){
+  const {h,s,w,ref,ask,contact,tap,api,operate}=await contractFixture();
+  h.crewTraits={version:1,aggression:self?.9:.2,caution:.5};h.cargo=null;h.fleetStores={version:1,stacks:{'freight:5':8}};
+  ask('100 bars for 2 Food, half now and half next time');assert.match(tap().text,/Transfer complete/);
+  const id=contact().debt.id;
+  for(let i=0;i<4;i++){operate('visit-debt',id);ask('not now');}assert.equal(contact().debt.dodges,0);
+  for(let i=1;i<=3;i++){
+   w.nativeSimulation.advance(s,61);operate('visit-debt',id);ask('What do I owe?');assert.equal(contact().debt.dodges,i-1);
+   ask("I won't pay");ask('maybe later');operate('visit-debt',id);assert.equal(contact().debt.dodges,i);
+  }
+  const [hunt]=s.shipCommunications.hunts;assert.equal(s.shipCommunications.hunts.length,1);
+  assert.equal(hunt.fee,self?0:10);
+  const hunter=w.nativeNpcLives.find(s,hunt.hunter.id);
+  assert.equal(hunter===h,self);w.nativeCaptainContracts.pursue(s);
+  assert.equal(hunter.factionResponse?.collection,true);assert.equal(hunter.factionResponse.targetId,'player');
+  const start=hunter.credits;
+  assert.match(operate('pay-debt',id,hunt.hunter).text,/balance is zero/);
+  assert.equal(contact().debt,undefined);assert.equal(s.shipCommunications.hunts.length,0);
+  assert.equal(hunter.credits,start+(self?50:10));assert.equal(operate('pay-debt',id,hunt.hunter).ok,false);
+ }
+});
+test('bounties escrow a negotiated reward and require proof from the actual named crew',async()=>{
+ for(const type of ['collect','raid','destroy']){
+  const {s,w,h,ref,target,targetRef,other,ask,tap,contact,operate}=await contractFixture();
+  w.nativeCaptainContracts.evidence(s,h,target,type==='collect'?'unpaid delivery':type==='raid'?'theft of mined ore':'damage to our hull',40);
+  if(type==='collect'){assert.match(ask('Any destruction jobs?').text,/leave the ship intact/);assert.ok(!contact().deal);}
+  const q=({collect:'Any collection jobs?',raid:'Any boarding jobs?',destroy:'Any destruction jobs?'})[type];
+  assert.match(ask(q).text,/40 bars|receipt|recorder/);const old=contact().cardId;
+  ask('How about 85 bars?');assert.notEqual(contact().cardId,old);
+  const id=contact().cardId,original=h.credits;
+  assert.equal(tap(()=>({ok:false})).ok,false);assert.equal(s.shipCommunications.bounty,undefined);assert.equal(h.credits,original);
+  assert.match(tap().text,/accepted/);assert.equal(h.credits,original-85);
+  assert.equal(operate('redeem-bounty',id).ok,false);
+  const accounts=w.nativeCaptainContracts;
+  accounts.impact(s,other,{destroyed:true},{source:'player',sourceId:'player'});
+  assert.ok(!s.shipCommunications.bounty.proof);
+  s.shipCommunications=copy(s.shipCommunications);
+  if(type==='collect'){
+   const balance=s.latinum,funds=target.credits;
+   assert.equal(operate('collect-bounty',id,targetRef,()=>({ok:false})).ok,false);
+   assert.equal(target.credits,funds);assert.equal(s.latinum,balance);
+   assert.match(operate('collect-bounty',id,targetRef).text,/Received 40/);
+   assert.equal(target.credits,funds-40);assert.equal(operate('collect-bounty',id,targetRef).ok,false);
+  }else if(type==='raid'){
+   target.phase='disabled';target.shields=0;target.oreHold=2;
+   assert.equal(w.nativeShipLoot.take(s,targetRef,'oreHold',1,{commit:()=>({ok:false})}).ok,false);
+   assert.ok(!s.shipCommunications.bounty.proof);
+   assert.ok(w.nativeShipLoot.take(s,targetRef,'oreHold',1,{commit:save}).ok);
+   assert.equal(s.shipCommunications.bounty.proof.kind,'boarding receipt');
+  }else{
+   target.shields=0;target.hull=5;
+   assert.equal(w.nativeCivilianTraffic.hit(s,target.id,999,{source:'player',sourceId:'player'}).destroyed,true);
+   assert.equal(s.shipCommunications.bounty.proof.kind,'flight recorder');
+  }
+  const wallet=s.latinum;
+  assert.equal(operate('redeem-bounty',id,targetRef).ok,false);
+  assert.equal(operate('redeem-bounty',id,ref,()=>({ok:false})).ok,false);assert.equal(s.latinum,wallet);
+  assert.match(operate('redeem-bounty',id).text,/Proof verified/);
+  assert.equal(s.latinum,wallet+85-(type==='collect'?40:0));assert.equal(operate('redeem-bounty',id).ok,false);
+  assert.equal(s.shipCommunications.bounty,undefined);ask(q);assert.ok(!contact().deal);
+ }
+});
+
+test('explicit installments match the actual price and follow-ups do not substitute a different balance',async()=>{
+ const {ask,contact}=await contractFixture();
+ for(const [line,deposit,due] of [
+  ['60 bars now and 60 next time I hail you',60,60],['Half upfront and half next time',60,60],
+  ["I'll pay you 40 now and the remaining 80 next hail",40,80],['I offer half now and half next time',60,60],
+  ['Half now and half later',60,60],["I'll pay you in full next time",0,120]]){
+  ask('Sell me three Food for 120 bars');const reply=ask(line);
+  assert.equal(contact().deal?.kind,'credit',line+' '+reply.text);
+  assert.equal(contact().deal.give[0]?.n||0,deposit,line);assert.equal(contact().deal.due,due,line);
+  ask('Never mind');
+ }
+ ask('Sell me three Food for 120 bars');assert.match(ask('90 now and 60 next hail').text,/total/);
+ assert.ok(!contact().deal);
+});
+test('a bounty cannot be claimed for another generation, an environmental kill or a story in chat',async()=>{
+ const {s,w,h,ref,target,targetRef,ask,contact,tap,operate}=await contractFixture();
+ w.nativeCaptainContracts.evidence(s,h,target,'damage to our hull',40);
+ ask('Any destruction jobs?');const id=contact().cardId;tap();
+ const m=w.nativeCaptainContracts;
+ m.impact(s,{...target,lifeGeneration:targetRef.generation+1},{destroyed:true},{source:'player',sourceId:'player'});
+ ask('I destroyed them. Pay me.');assert.equal(operate('redeem-bounty',id).ok,false);
+ m.impact(s,target,{destroyed:true},{source:'environment'});assert.ok(s.shipCommunications.bounty.failed);
+ assert.equal(operate('redeem-bounty',id).ok,false);
+ assert.equal(operate('abandon-bounty',id,ref).ok,true);assert.equal(h.credits,5000);
+});
+
+test('a mobile collector uses the normal pursuit leg and a real cross-system journey',async()=>{
+ const {s,h,w,ask,tap,contact,operate}=await contractFixture();
+ h.crewTraits={version:1,aggression:.95,caution:.4};h.cargo=null;h.fleetStores={version:1,stacks:{'freight:5':6}};
+ ask('Sell me two Food for 100 bars, half now and half next time');tap();
+ const id=contact().debt.id;
+ for(let i=0;i<3;i++){w.nativeSimulation.advance(s,61);operate('visit-debt',id);ask('Not now');}
+ const x=h.x=s.x+4000,y=h.y=s.y;
+ w.nativeShipSystems.refreshShip(s,h,'civilian');
+ w.nativeCaptainContracts.pursue(s);
+ assert.equal(h.factionResponse.collection,true);
+ assert.ok(h.localLeg,'scheduled an approach from outside hail range');
+ assert.equal(h.x,x);assert.equal(h.y,y);
+ s.system=2;w.nativeSimulation.advance(s,6);w.nativeCaptainContracts.pursue(s);
+ assert.equal(h.system,1,'hunter was not teleported');
+ assert.equal(h.task.reason,'Following an unpaid captain');
+ assert.equal(h.task.destination.system,2);
+ assert.ok(h.journey||h.localLeg||h.warpVisual,'travel owner scheduled departure');
 });

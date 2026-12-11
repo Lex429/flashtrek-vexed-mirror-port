@@ -67,10 +67,16 @@
    term.textContent=label;value.textContent=window.nativeCaptainBargaining.list(legs)||'Nothing';
    details.append(term,value);
   }
-  node.append(details);
+  if(deal.kind==='credit'){
+   const term=document.createElement('dt'),value=document.createElement('dd');
+   term.textContent='Due next hail';value.textContent=deal.due+' bars';details.append(term,value);
+  }
+  if(deal.kind==='bounty'){
+   const desc=document.createElement('p');desc.textContent=window.nativeCaptainBargaining.terms(deal);node.append(desc);
+  }else node.append(details);
   if(status==='Open'){
    const actions=document.createElement('div');actions.className='comms-card-actions';
-   for(const [label,action] of [['Accept trade','accept-card'],['Cancel','cancel-card']]){
+   for(const [label,action] of [[deal.kind==='bounty'?'Accept contract':'Accept trade','accept-card'],['Cancel','cancel-card']]){
     const button=document.createElement('button');button.type='button';button.textContent=label;
     button.dataset.cardAction=action;button.dataset.cardId=id;
     button.onclick=()=>{
@@ -100,6 +106,22 @@
   }
   if(current.deal && current.cardId && !history.some(t=>t.card?.id===current.cardId))
    tradeCard(current.deal,'Current trade','Open',current.cardId);
+  for(const info of window.nativeCaptainContracts?.panels(state,ref)||[]){
+   const node=document.createElement('article'),title=document.createElement('h3'),body=document.createElement('p');
+   node.className='comms-trade-card';title.textContent=info.title;body.textContent=info.text;node.append(title,body);
+   const actions=document.createElement('div');actions.className='comms-card-actions';
+   function button(label,action){
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.accountAction=action;
+    b.onclick=()=>{
+     if(waiting||!node.isConnected)return;
+     const result=api().respond(state,ref,action,bridge.save,info.id);
+     if(result.ok)bridge.refresh();drawTranscript();renderOffer();notice(result.text||result.error);input.focus();
+    };actions.append(b);
+   }
+   if(info.action)button(info.button,info.action);
+   if(info.action==='pay-debt')button('Ask for more time','defer-debt');
+   node.append(actions);transcript.append(node);
+  }
   transcript.scrollTop=transcript.scrollHeight;
  }
  function showChat(){
@@ -111,7 +133,8 @@
   chat.hidden=false;trade.hidden=true;$('.comms-conversation').hidden=true;
   $('[data-comms-talk]').hidden=true;$('[data-comms-back]').hidden=false;
   $('[data-comms-heading]').textContent='CAPTAIN CHANNEL';panel.dataset.view='chat';
-  notice('Ask about home, work, other factions, or your last encounter.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
+  const grievance=api().status(state,ref).target.entity.bountyGrievance;
+  notice(grievance?'This crew has a grievance. Ask “Any bounties?” to discuss a contract.':'Ask about cargo, paying next hail, work, or your last encounter.');input.value='';input.focus();transcript.scrollTop=transcript.scrollHeight;
  }
  $('[data-comms-talk]').onclick=showChat;
  $('.comms-compose').onsubmit=async event=>{
@@ -152,11 +175,22 @@
   for(const {node,inert}of background)node.inert=inert;background=[];bridge?.clearInput();ref=null;state=null;
   if(restore)(previousFocus?.isConnected&&!previousFocus.closest('[hidden]')?previousFocus:document.getElementById('space')).focus({preventScroll:true});
  }
+ function leaveByChoice(){
+  const account=ref&&window.nativeCaptainContracts?.assigned(state,ref);
+  if(account && account.debt.visit>account.debt.dodgedVisit && api().status(state,ref).distance<=api().tradeRange){
+   const result=api().respond(state,ref,'defer-debt',bridge.save,account.debt.id);
+   if(!result.ok){notice(result.error);return;}
+   if(result.text)bridge.message(result.text);
+  }
+  close();
+ }
  function open(){
   if(!panel.hidden)return true;
   if(!bridge?.allowed())return false;
   const s=bridge.state(),candidate=api().reference(bridge.target());if(!candidate)return false;
   const a=api().opening(s,candidate);if(!a.ok){bridge.message(a.error);return true;}
+  const account=window.nativeCaptainContracts?.assigned(s,candidate);
+  if(account)api().respond(s,candidate,'visit-debt',bridge.save,account.debt.id);
   previousFocus=document.activeElement;bridge.clearInput();window.nativeShipLootView?.close({restore:false});state=s;ref=candidate;category='goods';units=1;page=0;
   reviewingHelp=false;
   $('#ship-comms-title').textContent=a.name;
@@ -253,6 +287,8 @@
  }
  function renderOffer(){
   renderDisabledActions();
+  const account=window.nativeCaptainContracts?.assigned(state,ref);
+  $('[data-comms-close]').firstChild.textContent=account && account.debt.visit>account.debt.dodgedVisit && api().status(state,ref).distance<=api().tradeRange?'Leave without paying ':'End hail ';
   const current=api().offerStatus(state,ref),status=api().status(state,ref),contact=status.contact;
   $('.comms-offer').hidden=reviewingHelp||status.fighting||!current.offer;
   $('[data-comms-action="trade"]').disabled=!!status.fighting;
@@ -292,7 +328,7 @@
   if(!raid.ok){renderOffer();notice(raid.error);return;}
   const reference={...ref};close({restore:false});window.nativeShipLootView.open({reference});
  };
- $('[data-comms-close]').onclick=()=>close();launch.onclick=open;
+ $('[data-comms-close]').onclick=leaveByChoice;launch.onclick=open;
  $('[data-comms-back]').onclick=()=>{const fromChat=!chat.hidden;showTrade(false);renderOffer();$(fromChat?'[data-comms-talk]':'[data-comms-action="trade"]').focus({preventScroll:true});};
  previewReply($('[data-comms-action="threaten"]'),()=>ref&&api().status(state,ref).fighting?window.nativeCaptainVoices.speak(ref,'challenge'):'');
  for(const b of panel.querySelectorAll('[data-comms-action]'))b.onclick=()=>communicate(b.dataset.commsAction==='threaten'&&api().status(state,ref).fighting?'apologize':b.dataset.commsAction);
@@ -300,7 +336,7 @@
  for(const b of panel.querySelectorAll('[data-comms-quantity]'))b.onclick=()=>{units=b.dataset.commsQuantity==='max'?'max':Number(b.dataset.commsQuantity);renderTrade();};
  for(const b of panel.querySelectorAll('[data-comms-page]'))b.onclick=()=>{page+=b.dataset.commsPage==='next'?1:-1;renderTrade();if(b.disabled)(b.dataset.commsPage==='next'?$('[data-comms-page="previous"]'):$('[data-comms-page="next"]')).focus({preventScroll:true});};
  panel.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();leaveByChoice();return;}
   if(event.target===input&&event.key!=='Tab'){event.stopPropagation();return;}
   if(event.key==='Tab'){const nodes=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(n=>n.getClientRects().length),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
  });

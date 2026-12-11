@@ -261,6 +261,7 @@
       anchor:preview?{...player}:midpoint,bounds:preview?{x:265,y:155}:{x:440,y:330},pending:[],volleys:0,hits:0,misses:0,blocked:0,hails:[],nextHailAt:traffic.clock+3};
     traffic.disputes.push(dispute);
     for(const ship of [a,b]){if(!ship.scriptedDemo)window.nativeNpcLives?.suspendCombat(state,ship,'Combat interrupted work');combat.begin(ship,ship===a?'claimant':'thief',traffic.clock);ship.disputeId=dispute.id;ship.phase='fighting';ship.miningRockSlot=null;miningVisuals.delete(ship.id);window.nativeShipSystems?.refreshShip?.(state,ship,'civilian',ship.system);}
+    window.nativeCaptainContracts?.evidence(state,a,b,reason,Math.max(1,b.stolenOre||1)*(window.nativeNpcLives?.tradePrices?.[0]||10));
     window.nativeCaptainExperiences?.dispute(state,dispute,a,b);
     hail(state,a,reason.startsWith('mining claim')?'This mining claim is reserved. Keep clear.':reason.startsWith('theft')?'Return the ore you stole!':'Pay for that delivery!');
     queueHail(state,dispute,b,'Keep your distance. This cargo is mine.');
@@ -433,7 +434,7 @@
       const order=orders.get(String(ship.id)),target=order?.target;
       if(!target){
         // Also unwind mass-rally orders saved by the previous implementation.
-        if(ship.factionResponse)window.nativeNpcLives?.resumeWork?.(state,ship,'Defence reserves remain on duty');
+        if(ship.factionResponse&&!ship.factionResponse.collection)window.nativeNpcLives?.resumeWork?.(state,ship,'Defence reserves remain on duty');
         const record=state.civilianTraffic.retaliations.find(record=>record.a===ship.id&&record.factionAlert);
         if(record)endRetaliation(state,record,ship);
         continue;
@@ -635,6 +636,7 @@
     if(lives)lives.social?.(state);
     advanceDisputes(state,dt);
     advanceProjectileAwareness(state,dt);
+    window.nativeCaptainContracts?.pursue(state);
     advanceCommsThreats(state);
     advanceRetaliations(state,dt);
     window.nativeNpcPrometheus?.advance(state,dt);
@@ -658,6 +660,7 @@
     window.nativeCaptainExperiences?.playerHit(state,ship,result,impact);
     window.nativeShipEffects.hit(state,descriptor,result,impact);
     if(result.destroyed&&window.nativeNpcPrometheus?.takeCommand(state,ship))return {...result,destroyed:false,sectionDestroyed:true};
+    window.nativeCaptainContracts?.impact(state,ship,result,impact);
     if(ship.combatAI&&result.amount>0){
       const ai=ship.combatAI,dispute=state.civilianTraffic.disputes.find(entry=>entry.id===ship.disputeId);ai.lastHitAt=state.civilianTraffic.clock;
       if(ship.shields<=0&&!ai.shieldWarning){ai.shieldWarning=true;queueHail(state,dispute,ship,'Shields down. Taking evasive action!');}

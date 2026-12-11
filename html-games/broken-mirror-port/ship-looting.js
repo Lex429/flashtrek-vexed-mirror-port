@@ -77,12 +77,13 @@
       }
     }
     if(!result.ok)return result;
+    const undoProof=window.nativeCaptainContracts?.loot(state,ref,key,tons);
     const oldLog=state.shipLoot;
     state.shipLoot={version:1,transfers:(oldLog?.transfers||0)+1,history:[{at:window.nativeSimulation.seconds(state),from:{...ref},item:key,name:row.name,quantity:tons},...(oldLog?.history||[])].slice(0,40)};
     const rollback=()=>{
       if(dest){const destination=dest===state?state:row.mineral?state.minerals:state.solFreightHold;if(hadField)destination[field]=previous;else delete destination[field];}
       if(oldMinerals===undefined)delete state.minerals;if(oldFreight===undefined)delete state.solFreightHold;
-      result.undo();if(oldLog===undefined)delete state.shipLoot;else state.shipLoot=oldLog;
+      undoProof?.();result.undo();if(oldLog===undefined)delete state.shipLoot;else state.shipLoot=oldLog;
       window.nativeShipSystems.refreshShip(state,holder,ref.category);window.nativeShipSystems.refreshShip(state,state,'player');
     };
     window.nativeShipSystems.refreshShip(state,holder,ref.category);window.nativeShipSystems.refreshShip(state,state,'player');
@@ -131,8 +132,9 @@
     }
     const credits=qty(victim.credits);victim.credits=0;state.latinum=qty(state.latinum)+credits;raider.fleetStats||={};raider.fleetStats.earnings=qty(raider.fleetStats.earnings)+credits;raider.fleetStats.raided=qty(raider.fleetStats.raided)+tons;
     const rollback=()=>{for(const item of stages.reverse())item.undo();raider.cargo=before.cargo;if(before.oreHold===undefined)delete raider.oreHold;else raider.oreHold=before.oreHold;if(before.stats)raider.fleetStats=before.stats;else delete raider.fleetStats;state.latinum=before.latinum;victim.credits=before.credits;};
+    const raidRef=reference(target),undoProof=raidRef&&window.nativeCaptainContracts?.loot(state,raidRef,credits>0?'supply:latinum':'cargo',credits||tons);
     let written;try{written=commit?.()||{ok:true};}catch(error){written={ok:false,error:error.message};}
-    if(!written.ok){rollback();return {ok:false,error:written.error||'Unable to save the raid.'};}
+    if(!written.ok){undoProof?.();rollback();return {ok:false,error:written.error||'Unable to save the raid.'};}
     window.nativeShipSystems.refreshShip(state,raider,'civilian');window.nativeShipSystems.refreshShip(state,victim,target.category);
     return {ok:true,tons,credits};
   }
