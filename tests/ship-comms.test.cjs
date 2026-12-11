@@ -902,3 +902,67 @@ accept:['Deal','Yes','Agreed','Accept','I accept your offer','Sounds good','You 
   }
  }
 });
+
+test('captain bargaining retains the terms across 1,500 conversations',async()=>{
+ const run=require('./bartering-conversations.cjs');
+ const result=await run(await bargainingFixture(),!!process.env.REPORT_BARTER);
+ assert.equal(result.cases,1500);
+ assert.deepEqual(result.failures.slice(0,3),[],result.failures.length+' failed conversations');
+});
+
+test('clarifications survive reload, require a fresh card and respect the actual follow-up',async()=>{
+ const {s,h,w,ask,tap,contact}=await bargainingFixture();
+ const original=s.latinum;
+ ask('120 bars for three Food');
+ const old=contact().cardId;
+ assert.match(ask('Double it').text,/120 → 240.*3 → 6/);
+ s.shipCommunications=copy(s.shipCommunications);
+ assert.equal(tap(save,old).ok,false);
+ ask('I meant the cash');
+ assert.equal(contact().deal.give[0].n,240);
+ const revised=contact().cardId;
+ ask('Deal, unless you meant each.');
+ assert.equal(tap(save,revised).ok,false);
+ ask('Yes, the total');
+ assert.notEqual(contact().cardId,revised);
+ assert.equal(contact().deal.give[0].n,240);
+ assert.equal(contact().deal.take[0].n,3);
+ ask("What about a gift? I don't want a trade.");
+ assert.equal(contact().deal,null);
+ w.nativeCaptainTrust.observe(h,'help',0,{player:true});
+ ask('20 bars');
+ assert.equal(contact().deal.kind,'favor');
+ assert.equal(contact().deal.take[0].n,20);
+ assert.equal(s.latinum,original);
+ assert.match(tap().text,/Transfer complete/);
+ assert.equal(s.latinum,original+20);
+});
+
+test('changing one item preserves other items on either side of a bundle',async()=>{
+ const {s,h,ask,contact}=await bargainingFixture();
+ s.solFreightHold[0]=5;
+ h.fleetStores={version:1,stacks:{'supply:antimatter':3}};
+ ask('Trade my 2 Ore and 400 bars for your 2 Food and 1 antimatter');
+ assert.equal(contact().deal.take.length,2);
+ ask('Make it 3 Food');
+ assert.deepEqual(copy(contact().deal.take).map(l=>l.n),[3,1]);
+ ask('Make it 1 Ore');
+ assert.deepEqual(copy(contact().deal.give).map(l=>l.n),[1,400]);
+ ask('90 for all five');
+ assert.equal(contact().deal,null);
+});
+
+
+test('fresh conversational wording keeps both the actual bid and the price explanation in view',async()=>{
+ const {s,ask,tap,contact}=await bargainingFixture();
+ ask("Would you part with a couple of tons of food for forty-two bars?");
+ assert.match(ask("So does the 42 cover all two?").text,/42 bars total.*21 bars per unit/);
+ ask("I'd go as high as 95 bars");
+ assert.equal(contact().deal.give[0].n,95);
+ ask("I'll chip in 5 more bars");
+ const id=contact().cardId;
+ assert.equal(contact().deal.give[0].n,100);
+ assert.match(ask("Can I pay half now and half after delivery?").text,/one transfer/);
+ assert.equal(tap(save,id).ok,false);
+ assert.equal(s.latinum,10000);
+});

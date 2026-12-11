@@ -13,6 +13,85 @@
   const say=(text,deal)=>({text,memory:{topic:'bargaining'},...(deal===undefined?{}:{deal})});
   const amt=m=>words[m]??Number(m);
   const add=(legs,leg)=>{const found=legs.find(l=>l.key===leg.key);if(found)found.n+=leg.n;else legs.push(leg);};
+  const smallNumbers={...words,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+  const tens={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+  const digitWords=Object.keys(words).filter(w=>w!=='ten'&&w!=='zero').join('|');
+  const spokenTens=new RegExp('\\b('+Object.keys(tens).join('|')+')(?:[ -]('+digitWords+'))?\\b','g');
+  const spokenSmall=new RegExp('\\b('+Object.keys(smallNumbers).join('|')+')\\b','g');
+  function bargainingWords(raw){
+    return clean(raw).replace(/^(?:(?:ok(?:ay)?|actually|hang on|hold on|wait|fine|well|look|so|just so were clear|hey captain|captain|listen) )+/,'')
+      .replace(/\b(?:a )?couple (?:of )?/g,'2 ').replace(spokenTens,(_,ten,unit)=>tens[ten]+(words[unit]||0))
+      .replace(spokenSmall,word=>smallNumbers[word])
+      .replace(/\b(a|\d+) (hundred|thousand|million)\b/g,(_,n,scale)=>(n==='a'?1:Number(n))*({hundred:100,thousand:1000,million:1e6})[scale])
+      .replace(/\b(\d+00) (?:and )?(\d{1,2})\b/g,(_,base,n)=>Number(base)+Number(n));
+  }
+  function oneLetterOff(a,b){
+    if(Math.min(a.length,b.length)<3 || Math.abs(a.length-b.length)>1)return false;
+    if(a.length>b.length)return oneLetterOff(b,a);
+    let i=0,j=0,edits=0;
+    while(i<a.length && j<b.length){
+      if(a[i]===b[j]){i++;j++;continue;}
+      if(++edits>1)return false;
+      if(a.length===b.length)i++;
+      j++;
+    }
+    return edits+(b.length-j)+(a.length-i)===1;
+  }
+  const clone=d=>JSON.parse(JSON.stringify(d));
+  function proposal(s,ref,st,d){
+    const original=clone(d);
+    const reply=evaluate(s,ref,st,d);
+    return {...reply,proposal:original,deal:reply.deal||null};
+  }
+  function priceExplanation(d){
+    if(d.kind==='favor')return 'It’s a gift. '+terms(d)+' You owe us nothing.';
+    const legs=[...d.give,...d.take],payment=legs.find(l=>l.key===cash),items=legs.filter(l=>l.key!==cash);
+    if(!payment||new Set(items.map(l=>l.product)).size!==1 || legs.some(l=>l.key!==cash && d.give.includes(l)===d.give.includes(payment)))
+      return 'That price is for the whole bundle. '+terms(d);
+    const quantity=items.reduce((n,l)=>n+l.n,0);
+    const unit=payment.n/quantity,rounded=Math.round(unit*1000)/1000;
+    return payment.n+' bars total for '+quantity+' '+items[0].name+'. '+(Math.abs(rounded-unit)>1e-9?'About ':'')+rounded+' bars per unit. '+terms(d);
+  }
+  function askingPrice(s,ref,d){
+    const rows=api().rows(s,ref,'buy');
+    let normal=0;
+    for(const item of d.take){
+      const row=rows.find(r=>r.key===item.key && (r.destinationKey||r.key)===item.product);
+      if(!row)return 'That’s our asking price for this shipment. '+terms(d);
+      normal+=item.n*row.unitPrice;
+    }
+    const offered=d.give[0].n;
+    const reason=offered>normal?'That’s above my usual asking price. I’d normally ask ':
+      offered<normal?'I’m selling below my usual price. I’d normally ask ':'At my usual asking price, that cargo comes to ';
+    return reason+(Math.round(normal*1000)/1000)+' bars. '+priceExplanation(d);
+  }
+  function revisedQuantity(change,leg){
+    if(change.op==='set')return change.n;
+    if(change.op==='double')return leg.n*2;
+    return leg.n+change.n;
+  }
+  function revision(s,ref,st,d,change,which){
+    const draft=clone(d),legs=[...draft.give,...draft.take];
+    const goods=legs.filter(l=>l.key!==cash);
+    const label=which.replace(/^(?:(?:i meant|i mean|just|the|my|your) )+/,'').replace(/ (?:amount|quantity)$/,'');
+    const found=legs.filter(l=>l.key===cash?currency.test(label)||label==='price'||label==='payment':
+      clean(l.name)===label || goods.length===1 && /^(?:quantity|cargo|tons?|units?|items?)$/.test(label));
+    if(found.length>1)throw Error('That item is split across lots. State both sides of the new offer so I can check the available stock.');
+    if(!found.length){
+      const choices=legs.map(l=>(l.key===cash?'the price':l.name)+' ('+l.n+' → '+revisedQuantity(change,l)+')');
+      return {text:'Which did you mean, '+choices.join(' or ')+'?',memory:{topic:'bargainClarification',draft:d,change},deal:null};
+    }
+    found[0].n=revisedQuantity(change,found[0]);
+    return proposal(s,ref,st,draft);
+  }
+  function termsQuestion(q,d){
+    if(d.kind==='favor' && /^(?:is|do|am|will|would|are|must|what if) /.test(q) && /\b(?:gift|pay (?:you|it) back|want it back|repay|owe you|loan)\b/.test(q))
+      return 'It’s a gift. '+terms(d)+' You owe us nothing.';
+    if(/^(?:(?:can|could) you (?:tell|remind) me )?(?:whos? (?:paying|pays|giving|gets|gives|supplies|sending (?:the )?(?:money|cash|cargo))|which (?:1 of us|ship) (?:pays|supplies)|am i (?:paying|getting)|are you paying|what (?:am i|are you) (?:giving|getting)|what do (?:i|you) (?:give|get)|what goes from (?:my|your) ship|how much (?:do i owe|will i pay|are you paying))\b/.test(q))
+      return terms(d);
+    if(/^(?:is |are |does |what(?:s)? |how much|how many|per (?:ton|unit)|each or |total or )/.test(q) && /\b(?:each|apiece|per (?:ton|unit|item)|total|(?:cover|for) (?:all|the lot|the whole)|(?:a |1 )?single (?:ton|unit))\b/.test(q))
+      return priceExplanation(d);
+  }
   function parse(s,ref,side,txt,implicit){
     txt=txt.replace(/^(?:my|your|a|an|the) /,'').trim();
     const match=txt.match(number),n=match?amt(match[1]):1;
@@ -22,7 +101,11 @@
 
     const rows=api().rows(s,ref,side);
     const named=rows.filter(r=>clean(r.name)===name);
-    const found=named.length?named:rows.filter(r=>name && (' '+clean(r.name)+' ').includes(' '+name+' '));
+    let found=named.length?named:rows.filter(r=>name && (' '+clean(r.name)+' ').includes(' '+name+' '));
+    if(!found.length && /^[a-z]+$/.test(name)){
+      const near=rows.filter(r=>oneLetterOff(name,clean(r.name)));
+      if(new Set(near.map(r=>r.name)).size===1)found=near;
+    }
     if(!found.length)throw Error(side==='sell'?'I can’t find that item in your hold.':'We have no such item to offer.');
     const loose=found.filter(r=>!r.blocked);
     if(!loose.length)throw Error(found[0].blocked);
@@ -146,18 +229,68 @@
     const earned=(st.terms.personal?.score||0)*20-(st.contact.giftPaid||0);
     return Math.max(0,Math.floor(Math.min(earned,api().funds(st.target.entity)*.12)));
   }
+  function giftOffer(st,requested){
+    if(st.tradeError)return say(st.tradeError,null);
+    const max=cap(st);
+    if(!max)return say(st.terms.personal?.score>0 && api().funds(st.target.entity)<9?'I remember you, but I have no money to spare.':st.contact.giftPaid?'I’ve already given you all I can spare.':'Free latinum? I don’t know you well enough to pay your bills.',null);
+    const n=Math.min(requested??50,max);
+    if(!(n>0))return {text:'How many bars do you need? Give me a positive amount.',memory:{topic:'giftAmount'},deal:null};
+    return say('I can spare '+n+' bars for you. Tap Accept on the card and I’ll send them.',{kind:'favor',give:[],take:[money(n)]});
+  }
   function answer(s,ref,st,raw,hint){
     const fallback=()=>previous.answer(s,ref,st,raw,hint);
     if(st.target.entity.playerOwned)return fallback();
-    let q=clean(raw);
+    let q=bargainingWords(raw);
     const prior=st.contact.deal,active=!!prior;
     const cashWords=/\b(?:money|latinum|credits?|bars?)\b/.test(q);
     const threat=/^(?:give me|pay me|send me|hand over|transfer)\b/.test(q)&&/\bor (?:else|ill|we|well|i)\b/.test(q)||/^hand over\b|^(?:ill|i will|well|we will) (?:fire|shoot|attack|board) (?:unless|if you dont)\b/.test(q);
-    const amount=q.match(/\b(\d+(?:\.\d{1,3})?|one|two|three|four|five|six|seven|eight|nine|ten|a hundred|one hundred)\s+(?:bars?|credits?|latinum)\b/);
-    const requested=amount ? (amount[1].endsWith('hundred')?100:amt(amount[1])) : undefined;
+    const amount=q.match(/(?:^|\s)(-?\d+(?:\.\d+)?)\s+(?:bars?|credits?|latinum)\b/);
+    const requested=amount ? Number(amount[1]) : undefined;
+    if(threat && cashWords && requested!=null && requested<=0)return say('What payment are you demanding?',null);
     if(threat && cashWords && !st.fighting)return {action:'threaten',memory:{},deal:null,demandAmount:requested};
     if(threat && cashWords && st.fighting)return say('We’re already under fire. Hail us for a ceasefire if you want terms.',null);
     try{
+      const chat=st.contact.chat;
+      const pending=chat?.topic==='bargainClarification'?chat:null;
+      const cancel=/^(?:no|no thanks(?: ill pass)?|no deal|forget (?:it|the whole thing|the deal)|never ?mind|(?:i )?withdraw my offer|i refuse|cancel(?: (?:the |my |this )?(?:order|trade|purchase|offer|deal)| that)?|call (?:it|the deal) off|lets cancel the trade|i changed my mind|pass|im (?:out|walking away)|lets (?:drop it|call (?:it|the whole thing) off)|(?:nope )?keep it|(?:just kidding )?dont (?:sell me anything|take my money)|keep your .+|i dont need .+ anymore)$/;
+      if((prior||pending||chat?.topic==='giftAmount') && cancel.test(q))return {...say('Trade canceled.',null),canceled:true};
+      if(!active && chat?.topic==='giftAmount'){
+        const reply=q.match(/^(?:i (?:just |only )?(?:need|want) )?(\d+(?:\.\d+)?)(?: bars?| credits?| latinum)?(?: please)?$/);
+        if(reply)return giftOffer(st,Number(reply[1]));
+      }
+      const mentionsTrade=cashWords || /\b(?:buy|sell|barter|trade|offer|deal)\b/.test(q);
+      if(mentionsTrade && /^(?:if i (?:offered|were to offer)|suppose i|hypothetically|what if i (?:offered|were to))\b/.test(q))
+        return say('Asking what I’d take? Send the terms as your own offer and I’ll give you an answer.');
+      if(mentionsTrade && /^(?:my \w+|someone|they|he|she) (?:said|says|told me)\b/.test(q))
+        return say('Those are their terms. What would you offer from your own hold?');
+      if(active && /^deal (?:unless|if) .*\b(?:each|total)\b/.test(q)){
+        const text=priceExplanation(prior)+' Did you mean that total?';
+        return {text,memory:{topic:'bargainClarification',draft:prior,basis:true},deal:null};
+      }
+      if(mentionsTrade && /\b(?:only if|on condition|provided (?:that|you)|as long as|unless|if you (?:meant|fix|repair))\b/.test(q))
+        return say((prior && /\b(?:each|total)\b/.test(q)?priceExplanation(prior)+' ':'')+'That condition needs a separate agreement. Send a fresh offer if you want to trade.',null);
+      if(active && /\b(?:installments?|(?:half|some|\d+ bars?) now .+ (?:later|after|on delivery)|pay (?:the rest|you) (?:later|on delivery))\b/.test(q))
+        return say('The card settles in one transfer. I can’t promise a second payment later.',null);
+      if(active && /\b(?:a gift|for free)\b/.test(q) && /\b(?:dont want (?:a |to )?trade|instead of (?:a )?trade)\b/.test(q))
+        return {text:'We can talk about a gift. How many bars are you asking for?',memory:{topic:'giftAmount'},deal:null};
+      if(active){
+        const explanation=termsQuestion(q,prior);
+        if(explanation)return say(explanation,st.contact.cardId?undefined:prior);
+      }
+      if(!active && pending?.basis && /^(?:yes|yes (?:the )?total|(?:the )?total|for the lot|for all of (?:it|them))$/.test(q)){
+        if(pending.draft.kind==='favor')return giftOffer(st,pending.draft.take[0].n);
+        return proposal(s,ref,st,clone(pending.draft));
+      }
+      if(pending?.draft && pending.change && !active){
+        if(/^(?:deal|yes|accept|sold|done)$/.test(q))
+          return {...say('There’s no open trade card. Which term did you mean?'),memory:pending};
+        if(!/\b(?:for|buy|sell|trade|swap|instead|add|offer|spare)\b/.test(q))
+          return revision(s,ref,st,pending.draft,pending.change,q);
+      }
+      if(active && prior.kind==='favor'){
+        const change=q.match(/^(?:(?:i )?(?:only |just )?(?:need|want)|make (?:it|that)) (\d+(?:\.\d+)?)(?: (?:bars?|credits?|latinum))?(?: now| instead)?$/);
+        if(change)return giftOffer(st,Number(change[1]));
+      }
       if(/^(?:make me (?:an?|your) (?:crazy |wild |ridiculous )?offer|whats your (?:craziest|wildest) offer|offer me something(?: ridiculous| crazy)?)$/.test(q))return captainOffer(s,ref,st);
       if(/^(?:what (?:was our last deal|did we (?:trade|exchange) last time)|remember our last (?:deal|barter))$/.test(q) && st.contact.lastBargain)
         return say('Our last settled terms were these. '+terms(st.contact.lastBargain));
@@ -186,10 +319,8 @@
         if(prior.kind==='favor')return say('That’s everything I’m willing to give away. '+terms(prior));
         return say('Name your counteroffer. '+terms(prior));
       }
-      if((prior||st.contact.cardSequence) && /^(?:yes(?: please)?|agreed|accept|i accept(?: your offer)?|deal|sounds good|(?:you|we) have a deal|lets do it|i agree|sold|go ahead with (?:the )?trade|confirm (?:the )?order|done)$/.test(q))
+      if((prior||st.contact.cardSequence) && /^(?:yes(?: please| do it)?|take my money|(?:sure )?lets do it|agreed|accept|i accept(?: your offer)?|deal|sounds good|(?:you|we) have a deal|i agree|sold|go ahead with (?:the )?trade|confirm (?:the )?order|done)$/.test(q))
         return prior?say('Tap Accept on the trade card to complete the transfer.',st.contact.cardId?undefined:prior):say('There’s no open trade card. Send me a new offer.');
-      if(prior && /^(?:no|no thanks|no deal|forget it|never mind|(?:i )?withdraw my offer|i refuse|cancel(?: (?:the |my |this )?(?:order|trade|purchase|offer)| that)?|call it off|lets cancel the trade|i changed my mind|pass|im out|keep your .+|i dont need .+ anymore)$/.test(q))
-        return {...say('Trade canceled.',null),canceled:true};
       if(prior && /^(?:what (?:is|was) (?:our|the) deal|remind me of (?:our|the) (?:deal|offer))$/.test(q))return say(terms(prior)+' See the trade card.',st.contact.cardId?undefined:prior);
       const preference=q.match(/^(?:do you need|would you (?:want|buy)|are you interested in) (?:my |some )?(.+)$/);
       if(preference && !/\b(help|repair|hand|me|us)\b/.test(preference[1])){
@@ -200,21 +331,27 @@
       const good=window.nativeSolEconomy.goods[wanted(st)];
       if((active && /^(?:why|why so (?:much|little)|why that price|is that your best offer|why do you need .+)$/.test(q)) || !st.disabled && /^(?:what (?:do you|does your crew) (?:want|need)(?: to buy)?|what are you short (?:of|on)|what cargo do you need)$/.test(q)){
         if(active && prior.kind==='favor')return say('I remember how you treated this crew. That’s what I can spare.');
+        if(active && prior.give.some(l=>l.key===cash) && !prior.give.some(l=>l.key!==cash))
+          return say(askingPrice(s,ref,prior));
         const need=good?'We have an outstanding job for '+good+'.':'We have no outstanding cargo order. I’m buying for resale.';
         return say(need+(active?' '+terms(prior):' What have you got?'));
       }
       if(/^(?:can i borrow|give me a loan|lend me)\b/.test(q))return say('We don’t issue loans. Ask for a gift or propose a trade.',null);
       if(/^give me (?:(?:all (?:of )?your )?(?:latinum|credits|bars)|(?:\d+(?:\.\d+)?|one|two|three) .+) for (?!free|nothing)/.test(q))q=q.replace(/^give me /,'sell me ');
       if(!q.includes(' if i give you ') && !q.includes(' and ill give you ') && !threat && cashWords && /^(?:(?:can|could|will|would) you (?:spare|give|send)|(?:please )?(?:give me|send me|spare me)|i need)\b/.test(q) && !/\bfor\b(?! free| nothing)/.test(q)){
-        if(st.tradeError)return say(st.tradeError,null);
-        const max=cap(st);
-        if(!max)return say(st.terms.personal?.score>0 && api().funds(st.target.entity)<9?'I remember you, but I have no money to spare.':st.contact.giftPaid?'I’ve already given you all I can spare.':'Free latinum? I don’t know you well enough to pay your bills.',null);
-        const n=Math.min(requested??50,max);
-        if(!n)return say('How many bars do you need?');
-        return say('I can spare '+n+' bars for you. Tap Accept on the card and I’ll send them.',{kind:'favor',give:[],take:[money(n)]});
+        return giftOffer(st,requested);
       }
       // Translate alternate sentence orders before assigning the player/captain sides.
-      q=q.replace(/^actually /,'').replace(/ deal$/,'')
+      q=q.replace(/ (?:you in|sound fair)$/,'').replace(/( for .+) instead$/,'$1')
+        .replace(/^(?:id|i would) like (.+ for .+)$/,'sell me $1')
+        .replace(/^you get (.+?) i get (.+)$/,'trade $1 for $2')
+        .replace(/\bplus\b/g,'and')
+        .replace(/^(\d+(?:\.\d+)?)(?: bars?| credits?| latinum)? (?:a|per) (?:ton|unit) ill take (.+)$/,'sell me $2 for $1 bars each')
+        .replace(/^(?:could|can|would) you part with /,'sell me ')
+        .replace(/^(?:ill |i will )?(?:chip in|throw in) /,'throw in ')
+        .replace(/^throw in another /,'throw in ')
+        .replace(/^(add|throw in) (\d+(?:\.\d+)?) more /,'$1 $2 ')
+        .replace(/^actually /,'').replace(/ deal$/,'')
         .replace(/^take (.+?) and give me (.+)$/,'sell me $2 for $1')
         .replace(/^give me (.+?) and ill give you (.+)$/,'sell me $1 for $2')
         .replace(/^give me (.+?) if i give you (.+)$/,'sell me $1 for $2')
@@ -222,15 +359,49 @@
         .replace(/^(.+? (?:food|ore|antimatter)) (.+? (?:bars?|latinum|credits?)) total$/,'sell me $1 for $2')
         .replace(/ at (.+ (?:per ton|each))$/,' for $1');
       if(active){
+        if(prior.kind==='barter'){
+          const double=q.match(/^double (.+)$/);
+          if(double)return revision(s,ref,st,prior,{op:'double'},double[1]);
+          const ambiguous=q.match(/^(?:(?:make it|make that) (\d+(?:\.\d+)?)|how about (\d+(?:\.\d+)?) instead)$/);
+          if(ambiguous)return revision(s,ref,st,prior,{op:'set',n:Number(ambiguous[1]||ambiguous[2])},'');
+          q=q.replace(/^(?:ill do|id go as high as|i can go (?:up )?to) (\d+(?:\.\d+)?)(?: bars?)?$/,'$1 final offer')
+            .replace(/^ill do (\d+(?:\.\d+)?) for the lot$/,'$1 for the lot')
+            .replace(/^(?:can|could) we make (?:it|that) (\d+(?:\.\d+)?) (?:bars?|latinum|credits?)(?: total)?$/,'$1 final offer')
+            .replace(/^leave the (.+?) alone /,'keep the $1 ');
+          const finalBid=q.match(/^(?:(?:my )?(?:best|final|last) offer(?: is)? (\d+(?:\.\d+)?)|(?:same \d+ (?:tons?|units?) )?(\d+(?:\.\d+)?)(?: bars?| credits?| latinum)? (?:thats my (?:best|final|last) offer|(?:my )?(?:best|final|last) offer|for (?:the lot|all \d+)))$/);
+          if(finalBid){
+            const quantity=q.match(/(?:^same |for all )(\d+(?:\.\d+)?)/);
+            if(quantity){
+              const goods=[...prior.give,...prior.take].filter(l=>l.key!==cash);
+              if(new Set(goods.map(l=>l.product)).size!==1 || Number(quantity[1])!==goods.reduce((sum,l)=>sum+l.n,0))
+                throw Error('Which item and quantity do you want for that price? The card lists '+terms(prior));
+            }
+            return revision(s,ref,st,prior,{op:'set',n:Number(finalBid[1]||finalBid[2])},'price');
+          }
+          const fewer=q.match(/^(?:scratch (\d+) (?:of those )?tons? leave the price alone|(\d+) (?:less|fewer) tons? for the same price)$/);
+          if(fewer)return revision(s,ref,st,prior,{op:'add',n:-Number(fewer[1]||fewer[2])},'quantity');
+          const discount=q.match(/^(?:keep the|same) (.+?)(?: but)? (?:knock|take) (\d+(?:\.\d+)?)(?: bars?| credits?| latinum)? off (?:the )?(?:price|cash)$/);
+          if(discount){
+            if(![...prior.give,...prior.take].some(l=>clean(l.name)===discount[1]))throw Error('Which item stays in the bundle?');
+            return revision(s,ref,st,prior,{op:'add',n:-Number(discount[2])},'price');
+          }
+        }
         q=q.replace(/^(?:change the quantity to|i only want|same price but just|make that) (.+?)(?: now| for the same .+)?$/,'make it $1')
           .replace(/^give me (.+?) instead of .+$/,'make it $1')
           .replace(/^(.+?) instead still .+$/,'make it $1');
         const revised=q.match(/^(?:how about|what about) (.+?) for (.+)$/);
-        if(revised)q=(prior.take.some(l=>l.key!==cash)?'sell me ':'trade ')+revised[1]+' for '+revised[2];
-        if(/^how about \d+(?:\.\d+)? instead$/.test(q) || /^(?:make it|make that) (?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)$/.test(q))
-          throw Error('Do you mean the quantity or the price? Please name both terms.');
+        if(revised){
+          const left=revised[1].replace(number,'').trim().replace(/^(?:tons?|units?)(?: of)? /,'');
+          const belongsTo=legs=>legs.some(l=>l.key===cash?currency.test(left):clean(l.name)===left);
+          const selling=belongsTo(prior.give) || !belongsTo(prior.take) && prior.take.some(l=>l.key===cash);
+          q=(selling?'trade ':'sell me ')+revised[1]+' for '+revised[2];
+        }
       }
       if(/^(?:my|our|your) .+ for (?:my|our|your) /.test(q))q='trade '+q;
+      if(/^\d+(?:\.\d+)? (?!bars?\b|credits?\b|latinum\b)[a-z ]+ for \d+(?:\.\d+)?(?: (?:bars?|credits?|latinum))?$/.test(q)){
+        const selling=active && prior.give.some(l=>l.key!==cash) && prior.take.some(l=>l.key===cash);
+        q=(selling?'trade ':'sell me ')+q;
+      }
       let d;
       const counter=q.match(/^(?:how about|what about|make it|would you take) (.+?)(?: then| instead)?$/);
       const extra=q.match(/^(?:(?:ill|i can) )?(?:throw in|add) (.+)$/);
@@ -243,8 +414,10 @@
           if(leg && m && (!tail||currency.test(tail)))leg.n=amt(m[1]);
           else {
             const name=counter[1].replace(number,'').trim().replace(/^(?:tons?|units?) of /,'');
-            const giving=d.give.find(l=>clean(l.name)===name);
-            if(giving && m)giving.n=amt(m[1]);else d.take=offerLegs(s,ref,'buy',counter[1]);
+            const matches=[...d.give,...d.take].filter(l=>clean(l.name)===name);
+            if(matches.length===1 && m)matches[0].n=amt(m[1]);
+            else if(d.take.length===1 && !matches.length)d.take=offerLegs(s,ref,'buy',counter[1]);
+            else throw Error('Which part of the bundle should change? Name both sides of the revised offer.');
           }
         }
       }else{
@@ -278,9 +451,7 @@
           payment[0].n=Math.round(payment[0].n*goods[0].n*1000)/1000;
         }
       }
-      const proposal=JSON.parse(JSON.stringify(d));
-      const reply=evaluate(s,ref,st,d);
-      return {...reply,proposal,deal:reply.deal||null};
+      return proposal(s,ref,st,d);
     }catch(error){
       return {text:error.message,memory:{topic:'bargainClarification'},deal:null};
     }
