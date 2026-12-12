@@ -71,6 +71,32 @@
   }
 
   const jobs = {freight:'a freight delivery',delivery:'a cargo delivery',trade:'a supply run',mining:'a mining run',repair:'a repair mission',rescue:'a rescue mission',patrol:'patrol duty',reposition:'our next port of call',idle:'standby duty'};
+  const asksOrders = /^(?:(?:okay|ok|so|anyway|and|now|then|but|different (?:topic|subject)|(?:enough about|forget|never mind|leave aside) (?:her|(?:your|the) (?:sister|family))) )*(?:what (?:are|were) your (?:current |standing )?orders|(?:what is|whats) your (?:current )?(?:assignment|mission|job)|what (?:were|are) you (?:ordered|assigned|sent) to do|(?:what about|tell me about|lets talk about|back to) your (?:orders|assignment|patrol)|your orders)(?: (?:then|now|out here|today|instead))?$/;
+  const asksReason = /^(?:(?:and|so|but|okay|then) )*(?:why(?: is that|s that| though| exactly| those orders| did they send you(?: there)?| were you sent(?: there)?| (?:that|the) (?:assignment|patrol))?|how come|what(?:s| is) (?:the reason|that for)|what for)$/;
+  function orders(ref, ship, explain) {
+    const job = ship.task?.status === 'active' ? ship.task : null;
+    const patrol = job?.requirements?.fleetPatrol || job?.kind === 'patrol' || (!job && ship.role === 'patrol');
+    const reason = job?.reason || '';
+    const destination = systemName(job?.destination?.system);
+    let text;
+    if (explain) {
+      const demand = reason.match(/^(.+? needs .+?)(?:;|$)/i);
+      const cause = (reason || job?.description || '').match(/\bbecause (.+?)[.!]?$/i);
+      if (cause) text = 'Because ' + cause[1] + '.';
+      else if (demand) text = demand[1] + '.';
+      else if (job?.kind === 'medical' && job.requirements?.callId != null) text = 'A disabled ship called for help.';
+      else if (patrol) text = "They didn't say. All I got was where to patrol.";
+      else if (!job && !ship.assignment) text = "I'm waiting for someone to give me a job.";
+      else text = "That's all the brief says. They didn't tell me why.";
+    } else if (job?.requirements?.fleetPatrol || (!job && patrol)) {
+      const here = systemName(ship.system);
+      text = here && destination && destination !== here ? "We're on patrol between " + here + ' and ' + destination + '.'
+        : here ? "We're patrolling " + here + '.' : "We're on patrol.";
+    } else {
+      text = duty(ref,ship,'orders').text;
+    }
+    return {text,memory:{topic:'duty',beat:'orders'}};
+  }
   function duty(ref, ship, words, route) {
     const job = ship.task?.status === 'active' ? ship.task : null;
     const assignment = ship.assignment;
@@ -187,6 +213,16 @@
     const q=raw.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
     if(status.hostile || status.threatened || status.disabled || status.target.entity.playerOwned)return null;
     const contact=status.contact, prior=contact.socialStory, active=contact.chat?.topic==='personalStory';
+    if (asksOrders.test(q)) return orders(ref,status.target.entity,false);
+    if (contact.chat?.topic==='duty' && contact.chat.beat==='orders' && asksReason.test(q))
+      return orders(ref,status.target.entity,true);
+    const sisterQuestion=/^(?:(?:(?:and|so|but|do you|dont you|did you|you|ever|still|really|sometimes) )*miss (?:her|your sister)(?: (?:much|sometimes|at all|out here|when youre away))?|is it hard (?:being|to be) away from her)$/;
+    if (active && prior?.id==='family' && sisterQuestion.test(q)) {
+      const family=stories.find(story=>story.id==='family');
+      const original=window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,family) || family.lines;
+      if (prior.relative==='sister' || /\bmy sister\b/i.test(original[0]))
+        return {text:"Yeah. Sometimes I play the same letter twice.",memory:contact.chat,socialStory:prior};
+    }
     const explicitFreight=/\b(?:cargo|hold|freight|shipment|crates)\b/.test(q);
     const explicitMusic=/\b(?:music|song|tune|melody|sing)\b/.test(q);
     const explicitLetters=/\b(?:letters?|postcards?|writing to|write to)\b/.test(q);
@@ -272,8 +308,10 @@
     if(!story)return null;
     const visited=prior?.visited || {};
     const beat=isDetail ? detail+1 : callback ? 0 : prior?.id===story.id ? Math.min(3,prior.beat+1) : 0;
-    const lines=window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,story)||story.lines;
-    return {text:lines[beat] || "That's about all I have to tell on that one, Captain.",memory:{topic:'personalStory'},socialStory:{id:story.id,beat,visited:{...visited,[story.id]:beat}}};
+    const namedSister=story.id==='family' && (/\bsister\b/.test(q) || (prior?.id==='family' && prior.relative==='sister'));
+    const lines=namedSister?story.lines:window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,story)||story.lines;
+    const relative=story.id==='family' && /\bmy sister\b/i.test(lines[0]) ? {relative:'sister'} : {};
+    return {text:lines[beat] || "That's about all I have to tell on that one, Captain.",memory:{topic:'personalStory'},socialStory:{id:story.id,beat,...relative,visited:{...visited,[story.id]:beat}}};
   }
   window.nativeCaptainSocial = Object.freeze({answer,duty,personalTurn,conversationStyle});
 })();
