@@ -78,16 +78,22 @@
     const patrol = job?.requirements?.fleetPatrol || job?.kind === 'patrol' || (!job && ship.role === 'patrol');
     const reason = job?.reason || '';
     const destination = systemName(job?.destination?.system);
+    const solShortage = job?.kind==='freight' && /unmet Sol port shortage/i.test(reason);
+    const port = solShortage && window.nativeSolEconomy.names[job.toPort ?? ship.assignment?.to];
+    const freight = solShortage && window.nativeSolEconomy.goods[job.good ?? ship.assignment?.good];
     let text;
     if (explain) {
       const demand = reason.match(/^(.+? needs .+?)(?:;|$)/i);
       const cause = (reason || job?.description || '').match(/\bbecause (.+?)[.!]?$/i);
       if (cause) text = 'Because ' + cause[1] + '.';
       else if (demand) text = demand[1] + '.';
+      else if (solShortage) text = (port || 'The receiving port') + ' is short of ' + (freight?.toLowerCase() || 'supplies') + '.';
       else if (job?.kind === 'medical' && job.requirements?.callId != null) text = 'A disabled ship called for help.';
       else if (patrol) text = "They didn't say. All I got was where to patrol.";
       else if (!job && !ship.assignment) text = "I'm waiting for someone to give me a job.";
       else text = "That's all the brief says. They didn't tell me why.";
+    } else if (port && freight) {
+      text = "We're taking " + freight.toLowerCase() + ' to ' + port + '.';
     } else if (job?.requirements?.fleetPatrol || (!job && patrol)) {
       const here = systemName(ship.system);
       text = here && destination && destination !== here ? "We're on patrol between " + here + ' and ' + destination + '.'
