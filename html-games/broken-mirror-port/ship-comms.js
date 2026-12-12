@@ -33,6 +33,22 @@
   }
   pass(a,kb,fromA,fromB);pass(b,ka,fromB,fromA);
  }
+ // Recall the last speaker's actual words on this channel, including ordinary
+ // statements that were never classified as a rumor. Do not quote a prior recall.
+ const recallWords=/^(?:wait |so |again )?(?:what (?:did|have) (i|you) (?:just |last )?(?:say|said|(?:tell|told) (you|me))|what was (?:it|that) (i|you) (?:just |last )?(?:said|told (you|me)))(?: just now| again)?$/;
+ const normalizedWords=text=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ function recallTurn(s,ref,message,contact){
+  const match=recallWords.exec(normalizedWords(message));
+  if(!match)return null;
+  const player=(match[1]||match[3])==='i',recipient=match[2]||match[4];
+  if(recipient && recipient!==(player?'you':'me'))return null;
+  const history=chatHistory(s,ref);
+  const previous=player?history.findLast(t=>!recallWords.test(normalizedWords(t.message)) &&
+   !/\?\s*$/.test(t.message) && !/^(?:who|what|when|where|why|how|which|do you|does|did|can (?:i|you)|could (?:i|you)|are you|is it)\b/.test(normalizedWords(t.message))):history.at(-1);
+  const words=player?(previous?.message||Object.values(contact.heardClaims||{}).at(-1)):previous?.text;
+  return {text:words?(player?'You said, “':'I said, “')+words+'”':
+   (player?"I didn't catch anything from you before that.":"I haven't said anything to you on this channel yet."),memory:contact.chat||{}};
+ }
  function relayReply(c,message){
   const received=(c.rumorLog||[]).filter(r=>r.path.length>1);
   if(!received.length)return null;
@@ -278,7 +294,9 @@
    const subject=conversational ? perspectives?.currentQuestion(message) || message : message;
    const follow=perspectives?.followup(a,subject);
    const question=(conversational && perspectives?.contextualQuestion(follow,a.contact)) || subject;
-   turn=(conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || (conversational && relayReply(a.contact,question)) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,question)) ||
+   turn=(conversational && recallTurn(s,ref,subject,a.contact)) ||
+    (conversational && !a.disabled && window.nativeCaptainSocial.focusedTurn?.(ref,a,subject)) ||
+    (conversational && (perspectives?.definitionReply(follow,a) || perspectives?.historyFollowup(follow,a))) || (conversational && relayReply(a.contact,question)) || perspectives?.knowledge(ref,a,question,follow) || (personal && perspectives?.account(ref,a,question)) ||
     window.nativeCaptainSocial.personalTurn(ref,a,question,follow) || window.nativeCaptainConversation.answer(s,ref,a,question,hint);
    if(personal && classified && turn.unrecognized)turn=perspectives.conversationalReply(classified,a)||turn;
    if(follow){

@@ -89,6 +89,8 @@
       else if (demand) text = demand[1] + '.';
       else if (solShortage) text = (port || 'The receiving port') + ' is short of ' + (freight?.toLowerCase() || 'supplies') + '.';
       else if (job?.kind === 'medical' && job.requirements?.callId != null) text = 'A disabled ship called for help.';
+      else if (patrol && reason && !/^(?:.*\bterritorial patrol|.*\bpatrol between .+|(?:patrol|check|inspect|monitor) .+)[.!]?$/i.test(reason) && !/^patrol(?: duty)?[.!]?$/i.test(reason))
+        text = reason.replace(/[.!]+$/,'')+'.';
       else if (patrol) text = "They didn't say. All I got was where to patrol.";
       else if (!job && !ship.assignment) text = "I'm waiting for someone to give me a job.";
       else text = "That's all the brief says. They didn't tell me why.";
@@ -215,20 +217,34 @@
   function conversationStyle(ref) {
     return ['mock','business','talkative','talkative','talkative','talkative'][crewHash(ref,'channel manners')%6];
   }
+  function focusedTurn(ref,status,raw) {
+    const q=raw.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+    const contact=status.contact, prior=contact.socialStory;
+    if (asksOrders.test(q)) return orders(ref,status.target.entity,false);
+    if (/^who (?:gave you (?:your|those) orders|ordered you to do that|assigned you (?:the|that) (?:job|mission|patrol))$/.test(q))
+      return {text:status.target.entity.task?.status==='active'||status.target.entity.assignment?"I couldn't tell you who signed the order.":"I haven't been given an assignment.",memory:{topic:'duty',beat:'orders'}};
+    if (contact.chat?.topic==='duty' && contact.chat.beat==='orders' && asksReason.test(q))
+      return orders(ref,status.target.entity,true);
+
+    const named=/\byour sister\b/.test(q);
+    const familyActive=contact.chat?.topic==='personalStory' && prior?.id==='family';
+    if ((!named && !familyActive) || conversationStyle(ref)!=='talkative')return null;
+    const misses=/^(?:(?:and|so|but|do you|dont you|did you|you|ever|still|really|sometimes) )*miss (?:her|your sister)(?: (?:much|sometimes|at all|out here|when youre away))?$/.test(q) ||
+      /^is it hard (?:being|to be) away from (?:her|your sister)$/.test(q);
+    const missed=/^(?:(?:and|so|but) )?(?:does|did) (?:she|your sister) (?:ever |still )?miss you(?: (?:too|much|at all))?$/.test(q);
+    if (!misses && !missed)return null;
+    const family=stories.find(story=>story.id==='family');
+    const established=prior?.id==='family' && (prior.relative==='sister' ||
+      /\bmy sister\b/i.test((window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,family)||family.lines)[0]));
+    if (!named && !established)return null;
+    const story=established?prior:{id:'family',relative:'sister',beat:0,visited:{...prior?.visited,family:0}};
+    const text=missed?"She writes. I hope that means she does.":established?"Yeah. Sometimes I play the same letter twice.":"Yeah. She sends me voice letters. Sometimes I play the same one twice.";
+    return {text,memory:{topic:'personalStory'},socialStory:story};
+  }
   function personalTurn(ref,status,raw,follow) {
     const q=raw.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
     if(status.hostile || status.threatened || status.disabled || status.target.entity.playerOwned)return null;
     const contact=status.contact, prior=contact.socialStory, active=contact.chat?.topic==='personalStory';
-    if (asksOrders.test(q)) return orders(ref,status.target.entity,false);
-    if (contact.chat?.topic==='duty' && contact.chat.beat==='orders' && asksReason.test(q))
-      return orders(ref,status.target.entity,true);
-    const sisterQuestion=/^(?:(?:(?:and|so|but|do you|dont you|did you|you|ever|still|really|sometimes) )*miss (?:her|your sister)(?: (?:much|sometimes|at all|out here|when youre away))?|is it hard (?:being|to be) away from her)$/;
-    if (active && prior?.id==='family' && sisterQuestion.test(q)) {
-      const family=stories.find(story=>story.id==='family');
-      const original=window.nativeCaptainPerspectives?.personalLines(ref,status.target.entity,family) || family.lines;
-      if (prior.relative==='sister' || /\bmy sister\b/i.test(original[0]))
-        return {text:"Yeah. Sometimes I play the same letter twice.",memory:contact.chat,socialStory:prior};
-    }
     const explicitFreight=/\b(?:cargo|hold|freight|shipment|crates)\b/.test(q);
     const explicitMusic=/\b(?:music|song|tune|melody|sing)\b/.test(q);
     const explicitLetters=/\b(?:letters?|postcards?|writing to|write to)\b/.test(q);
@@ -319,5 +335,5 @@
     const relative=story.id==='family' && /\bmy sister\b/i.test(lines[0]) ? {relative:'sister'} : {};
     return {text:lines[beat] || "That's about all I have to tell on that one, Captain.",memory:{topic:'personalStory'},socialStory:{id:story.id,beat,...relative,visited:{...visited,[story.id]:beat}}};
   }
-  window.nativeCaptainSocial = Object.freeze({answer,duty,personalTurn,conversationStyle});
+  window.nativeCaptainSocial = Object.freeze({answer,duty,focusedTurn,personalTurn,conversationStyle});
 })();

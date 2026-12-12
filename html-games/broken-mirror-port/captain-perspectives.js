@@ -268,7 +268,8 @@
     const named=restricted.find(([,pattern])=>pattern.test(q));
     const follow=memory?.topic==='knowledge' && /^(?:why|really|who told you|how do you know|were you there|what happened|tell me more|what did i tell you|is (?:it|that) true|what did you see)$/.test(q);
     if(!named && recall && !claims.length)return {text:"I haven't got a report from you in my log. Remind me what it was about?",memory:{topic:'playerReport'}};
-    const hearsay=reportLead.test(raw) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
+    const facilityReport=/^(?:the |our |a |an )?(?:(?:east|west|north|south|main|orbital) )?(?:dock|docks|port|depot|refinery|station|shipyard) (?:is|are|was|were|will be|might be) (?:closed|closing|reopening|shutting down|under attack|out of supplies)\b/.test(q);
+    const hearsay=(reportLead.test(raw) || facilityReport) && !raw.includes('?') && !/\b(?:buy|sell|offer|trade|pay)\b/.test(q);
     const evidence=memory?.topic==='knowledge' && /\b(?:no log|no proof|told me|just hearsay|besides me|apart from me|another source|anyone else|anybody else)\b/.test(q);
     const reportFacet=['source','belief','proof','noEvidence'].includes(context.facet);
     if(status.contact.deal && /^(?:will|would|can|could) you buy (?:it|that)$/.test(q))return null;

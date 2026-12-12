@@ -1876,3 +1876,19 @@ test('a physical local hail relays the player report with dates, once per crew, 
  assert.match(answer('Did you see it yourself?'),/no independent confirmation/);
  w.nativeShipComms.exchangeRumors(s,b,h);assert.equal(s.shipCommunications.contacts[k].rumorLog.length,1);
 });
+
+test('a hail recalls the player and carries a sister question into orders and their reason',async()=>{
+ const {s,h,ref,w,api}=await bargainingFixture({allHails:true});
+ while(w.nativeCaptainSocial.conversationStyle(ref)!=='talkative')h.lifeGeneration=++ref.generation;
+ const ask=q=>api.respond(s,ref,'chat',save,q).text;
+ h.task={status:'active',kind:'patrol',reason:'The relay went silent overnight.',requirements:{fleetPatrol:true},destination:{system:1}};
+ assert.match(ask('The dock is closing.'),/remember/);
+ assert.equal(ask('what did I just tell you?'),'You said, “The dock is closing.”');
+ assert.match(ask('Do you miss your sister?'),/Yeah.*letter/);
+ assert.match(ask('Does she miss you?'),/She writes/);
+ assert.match(ask('Do you miss her?'),/play the same letter twice/);
+ assert.match(ask('Enough about your sister. What are your orders?'),/patroll?ing Sol/i);
+ assert.equal(ask('Why?'),'The relay went silent overnight.');
+ assert.equal(ask('What did you just tell me?'),'I said, “The relay went silent overnight.”');
+ assert.match(ask('What did I just say?'),/dock is closing/);
+});
